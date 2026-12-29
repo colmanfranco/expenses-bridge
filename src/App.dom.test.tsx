@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createProxy } from '../server/handler.ts';
@@ -18,9 +18,11 @@ function json(body: unknown): Response {
 
 describe('paste box to proxy to UI', () => {
   let upstreamCalls: number;
+  let browserFetchCalls: number;
 
   beforeEach(() => {
     upstreamCalls = 0;
+    browserFetchCalls = 0;
     vi.spyOn(console, 'error').mockImplementation(() => {});
 
     // Upstream is always a stub: jsdom's AbortSignal is not Node's, so a real fetch would reject it.
@@ -40,14 +42,21 @@ describe('paste box to proxy to UI', () => {
 
     const proxy = createProxy({ env: ENV, fetch: upstreamStub });
     vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+      browserFetchCalls += 1;
       return proxy.handle(new Request(new URL(String(input), 'http://localhost')));
     });
   });
 
   afterEach(() => {
+    cleanup();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
+
+  // Plain text instead of a Testing Library element error keeps a failing report single-line.
+  function alertText(): string {
+    return screen.queryByRole('alert')?.textContent ?? '';
+  }
 
   function renderApp() {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -71,5 +80,27 @@ describe('paste box to proxy to UI', () => {
     expect(await screen.findByRole('heading', { name: 'Casa (sintético)' })).toBeInTheDocument();
     expect(screen.getByText('12 movimientos')).toBeInTheDocument();
     expect(upstreamCalls).toBe(2);
+  });
+
+  it('(b) tells the user a token outside the allowlist is not authorized, without calling upstream', async () => {
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.type(screen.getByLabelText('Pega el enlace de tu Tricount'), 'tOTHER99999');
+    await user.click(screen.getByRole('button', { name: 'Cargar' }));
+
+    await vi.waitFor(() => expect(alertText()).toContain('TRICOUNT_ALLOWED_TOKENS'));
+    expect(upstreamCalls).toBe(0);
+  });
+
+  it('(c) tells the user a malformed link is not a Tricount link, without any request', async () => {
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.type(screen.getByLabelText('Pega el enlace de tu Tricount'), 'hola');
+    await user.click(screen.getByRole('button', { name: 'Cargar' }));
+
+    await vi.waitFor(() => expect(alertText()).toContain('Ese enlace no parece de Tricount'));
+    expect(browserFetchCalls).toBe(0);
   });
 });
