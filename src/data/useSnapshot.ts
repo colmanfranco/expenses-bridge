@@ -14,11 +14,13 @@ export function useSnapshot(token: string | null) {
 
   return useQuery<Snapshot, ApiError>({
     queryKey: ['snapshot', token],
-    queryFn: async () => {
-      const activeToken = token as string;
-      const snapshot = await fetchSnapshot(activeToken);
-      writeSnapshot(localStorage, activeToken, snapshot, Date.now());
-      useAppStore.getState().setActiveToken(activeToken);
+    queryFn: async ({ signal }) => {
+      const loadedToken = token as string;
+      const snapshot = await fetchSnapshot(loadedToken);
+      writeSnapshot(localStorage, loadedToken, snapshot, Date.now());
+      // Reading `signal` makes TanStack abort it when the token is left (Cambiar) while this
+      // request is in flight; that load must not re-remember the token the user just dropped.
+      if (!signal.aborted) useAppStore.getState().setActiveToken(loadedToken);
       return snapshot;
     },
     initialData: cached?.snapshot,

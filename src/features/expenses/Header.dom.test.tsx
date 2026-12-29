@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
 import { App } from '../../App.tsx';
 import { useAppStore } from '../../state/appStore.ts';
@@ -23,14 +23,16 @@ function advance(ms: number) {
 }
 
 describe('Header', () => {
-  let onRefresh: ReturnType<typeof vi.fn>;
-  let onChange: ReturnType<typeof vi.fn>;
+  let onRefresh: Mock<() => void>;
+  let onChange: Mock<() => void>;
 
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(START);
-    onRefresh = vi.fn();
-    onChange = vi.fn();
+    // Testing Library only drains its async wrapper under fake timers when it sees a global `jest`.
+    vi.stubGlobal('jest', { advanceTimersByTime: vi.advanceTimersByTime });
+    onRefresh = vi.fn<() => void>();
+    onChange = vi.fn<() => void>();
   });
 
   function renderHeader(props: { fetchedAt?: string; isFetching?: boolean } = {}) {

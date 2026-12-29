@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useSnapshot } from './data/useSnapshot.ts';
 import { formatAge } from './domain/format.ts';
+import { Header } from './features/expenses/Header.tsx';
 import { StaleBanner } from './features/expenses/StaleBanner.tsx';
 import { PasteBox } from './features/setup/PasteBox.tsx';
 import { errorMessage, es } from './i18n/es.ts';
@@ -11,6 +12,7 @@ export function App() {
   const [pendingToken, setPendingToken] = useState<string | null>(null);
   const token = pendingToken ?? activeToken;
   const query = useSnapshot(token);
+  const setActiveToken = useAppStore((state) => state.setActiveToken);
 
   // Submitting the same token again after a failure must retry, since the query key is unchanged.
   const submit = (next: string) => {
@@ -52,13 +54,24 @@ export function App() {
 
   return (
     <main className="mx-auto max-w-2xl space-y-3 p-4">
+      <Header
+        title={query.data.registry.title}
+        memberNames={query.data.members.map((member) => member.name)}
+        fetchedAt={query.data.fetchedAt}
+        isFetching={query.isFetching}
+        onRefresh={() => void query.refetch()}
+        onChange={() => {
+          // D-03: only the remembered token is cleared; every stored snapshot stays.
+          setActiveToken(null);
+          setPendingToken(null);
+        }}
+      />
       {query.isError && (
         <StaleBanner
           reason={errorMessage(query.error.code)}
           age={formatAge(query.data.fetchedAt, Date.now())}
         />
       )}
-      <h1 className="text-2xl font-bold">{query.data.registry.title}</h1>
       <p>{es.entries(query.data.entries.length)}</p>
     </main>
   );
