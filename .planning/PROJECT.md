@@ -1,0 +1,85 @@
+# Expenses Bridge
+
+## What This Is
+
+A small Spanish-language web app for two people (the user and their partner) to understand their shared Tricount spending. You paste the Tricount link or ID; the app fetches the expenses live from Tricount's API, lets you tag each expense with a category (predefined or custom), and shows insights charts: spending by category, over time, and by who paid. It replaces the manual JSON export step behind the existing "Pagos y gastos" artifact's Gastos tab.
+
+## Core Value
+
+Paste the Tricount link and immediately see up-to-date, categorized spending — no manual export.
+
+## Requirements
+
+### Validated
+
+(None yet — ship to validate)
+
+### Active
+
+- [ ] User can enter a Tricount sharing link (`https://tricount.com/tABC…`) or bare token (`tABC…`); the app extracts the token and remembers it
+- [ ] App fetches the tricount's expenses live through a thin proxy and shows them normalized (date, description, amount, who paid, split)
+- [ ] Expenses tab lists expenses with search/filter and the category of each
+- [ ] User can assign a category to an expense name ("concepto"); it applies to every expense with that name, including future ones
+- [ ] User can override the category of a single expense as an exception
+- [ ] Predefined category list (seeded from the artifact: transporte, viajes y alojamiento, ocio, regalos, supermercado, restaurantes, hogar, deporte, salud, otros)
+- [ ] User can create, rename and delete custom categories and assign them like predefined ones
+- [ ] App suggests a category for untagged names via keyword rules; user can confirm suggestions in bulk; insights use suggestions until confirmed
+- [ ] Insights tab: spending by category, spending over time (monthly), spending by who paid, with filters (period, category)
+- [ ] Categories and assignments persist in the browser (localStorage), keyed by tricount token
+
+### Out of Scope
+
+- Shared/synced tags between devices — user chose browser-only storage; each person tags on their own device
+- Multiple tricounts / switching between them — only one tricount for now (storage keyed by token keeps the door open)
+- Writing to Tricount (adding/editing expenses) — read-only app; also keeps the proxy safe
+- Mortgage / down-payment tracking from "Pagos y gastos" — not part of this app
+- User accounts / login — two known users, no auth needed beyond the link
+- Python backend or the `tricount-api` Python package at runtime — it can't run in the browser; we reimplement the few HTTP calls it documents
+
+## Context
+
+- **Prior work:** "Pagos y gastos" artifact (single HTML file) has a Gastos tab with: monthly stacked bars, per-category breakdown with monthly average, top places, biggest expenses, balance between the two people, keyword-based category suggestions, and tagging by concept with exceptions. Its data was a manually exported JSON blob. Visual and behavioral reference for this app.
+- **Tricount API:** reverse-engineered bunq API documented by https://github.com/elrandar/tricount-api (Python, MIT; see its `API.md`). Base `https://api.tricount.bunq.com`. Auth: generate an RSA-2048 key + app UUID once, `POST /v1/session-registry-installation` → session token (valid 7 days) + device token for re-login. Since 2026-12-19 an installation UUID can be registered only once. Reading a tricount by share token goes through `registry-synchronization` / `GET /v1/user/{userId}/registry`. Requires an Android-app `User-Agent`; outdated versions get HTTP 422 "please update your app".
+- **CORS verified (2026-12-29):** preflight to the API returns 200 with no `Access-Control-Allow-*` headers → browsers block direct calls. Browsers also won't send a custom `User-Agent`. Hence the proxy.
+- **Users:** the user and their partner. Data is a two-person tricount, mostly 50/50 splits, EUR, ~900 expenses since Sept 2024.
+
+## Constraints
+
+- **Architecture**: Frontend app + one thin serverless proxy function, no database — user wants frontend-only; the proxy exists only because of CORS/User-Agent
+- **Proxy scope**: read-only, forwards only the calls needed to read one tricount; Tricount credentials (installation UUID, keys, device token) live in server env vars, never in the browser
+- **Hosting**: Vercel (frontend + function in one project)
+- **Persistence**: browser localStorage only
+- **Language**: UI in Spanish; code in English
+- **Upstream fragility**: unofficial API — the User-Agent version must be configurable (env var) so a 422 can be fixed without a code change
+
+## Key Decisions
+
+| Decision | Rationale | Outcome |
+|----------|-----------|---------|
+| Thin serverless proxy instead of pure frontend | Tricount API sends no CORS headers and needs an Android User-Agent | — Pending |
+| Reimplement the documented HTTP calls in TypeScript rather than use the Python lib | Python can't run in a browser/Vercel JS function; only ~3 calls needed | — Pending |
+| localStorage, keyed by tricount token | User wants no extra service; per-device tagging accepted | — Pending |
+| Tag by expense name with per-expense exceptions | Proven in the artifact; hundreds of repeated names (Merca, Ametller…) | — Pending |
+| Keyword auto-suggestions, bulk-confirmable | Saves tagging effort; insights useful before full tagging | — Pending |
+| "By person" = who paid | User's choice; shares/balance not needed in v1 | — Pending |
+| Deploy on Vercel | Frontend + function together, free, tooling already installed | — Pending |
+
+## Evolution
+
+This document evolves at phase transitions and milestone boundaries.
+
+**After each phase transition** (via `/gsd-transition`):
+1. Requirements invalidated? → Move to Out of Scope with reason
+2. Requirements validated? → Move to Validated with phase reference
+3. New requirements emerged? → Add to Active
+4. Decisions to log? → Add to Key Decisions
+5. "What This Is" still accurate? → Update if drifted
+
+**After each milestone** (via `/gsd-complete-milestone`):
+1. Full review of all sections
+2. Core Value check — still the right priority?
+3. Audit Out of Scope — reasons still valid?
+4. Update Context with current state
+
+---
+*Last updated: 2026-12-29 after initialization*
