@@ -1,0 +1,74 @@
+# Roadmap: Expenses Bridge
+
+## Overview
+
+Three vertical slices, each usable on its own from the deployed Vercel app. Phase 1 is the walking skeleton through the riskiest path. A one-time local registration script and a live spike against the real tricount settle the upstream unknowns (entry count, pagination, entry types and statuses, date format, payload size). Then a locked-down, read-only proxy and a Spanish single-page app let you paste the link and see live expenses whose totals match Tricount. Phase 2 categorizes those expenses: tag by name with per-expense exceptions, keyword suggestions you can confirm in bulk, custom categories, versioned localStorage and a tags export/import file. Phase 3 turns the categorized expenses into insights: spending by category, by month and by who paid, with period and category filters, average and median, month-over-month and year-over-year changes, top lists, drill-down to the expense list, and per-expense exclusion of one-off expenses.
+
+## Phases
+
+**Phase Numbering:**
+- Integer phases (1, 2, 3): Planned milestone work
+- Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
+
+Decimal phases appear between their surrounding integers in numeric order.
+
+- [ ] **Phase 1: Live Tricount Expenses** - Paste the link on the deployed app and see live expenses, with totals matching Tricount, through a locked-down read-only proxy
+- [ ] **Phase 2: Categorize Expenses** - Tag expenses by name with exceptions, keyword suggestions, custom categories, persistent tags and a tags export/import file
+- [ ] **Phase 3: Spending Insights** - Charts by category, month and who paid, with filters, averages, trends, drill-down and per-expense exclusion
+
+## Phase Details
+
+### Phase 1: Live Tricount Expenses
+**Goal:** As a member of our shared tricount, I want to paste the tricount link into the deployed app and see our expenses loaded live, so that I never export JSON by hand again and the totals I see match Tricount.
+**Mode:** mvp
+**Depends on**: Nothing (first phase)
+**Requirements**: DATA-01, DATA-02, DATA-03, DATA-04, DATA-05, DATA-06, DATA-07, DATA-08, DATA-09, DATA-10, EXP-03
+**Success Criteria** (what must be TRUE):
+  1. User opens the deployed Vercel app, pastes the sharing link (`https://tricount.com/t…`) or bare token, and sees the tricount's expenses loaded live with date, name, amount and who paid, sortable by date or amount; on the next visit the app remembers the tricount without asking again.
+  2. The spending total shown equals the Tricount app's total to the cent: settle-ups never count, income entries are left out with a visible "N ingresos excluidos" count, and the number of entries matches what Tricount shows (nothing truncated).
+  3. User can press refresh and sees when data was last updated; when Tricount rejects the client (422), rate-limits (429) or is down, a clear Spanish message appears and the last loaded expenses stay on screen.
+  4. A token that is not on the server allowlist is rejected without reaching Tricount, and no Tricount credential (app UUID, device token, session token) appears in the browser bundle, any network response or localStorage.
+  5. After the function sits idle (cold start) the app still loads data using only the server env credentials produced by the one-time local registration script, and a 422 caused by a stale User-Agent is fixed by changing one env var and redeploying, with no code change.
+**Notes**: Starts with the one-time local registration script and a live spike against the real tricount: entry count versus the Tricount app, `type_transaction` and `status` distribution (including whether deleted entries appear), pagination or truncation, date format and timezone, and payload size against the 4.5 MB response cap. The spike captures a redacted, git-ignored fixture so later UI work never spends the upstream rate limit.
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 2: Categorize Expenses
+**Goal:** As a member of our shared tricount, I want to tag expense names with predefined or custom categories, override single expenses and confirm keyword suggestions in bulk, so that every expense, including future ones, lands in the right category without retagging.
+**Mode:** mvp
+**Depends on**: Phase 1
+**Requirements**: EXP-01, EXP-02, EXP-04, CAT-01, CAT-02, CAT-03, CAT-04, CAT-05, CAT-06, CAT-07, CAT-08, STOR-01, STOR-02
+**Success Criteria** (what must be TRUE):
+  1. Every expense in the list shows its category (one of the 10 predefined, a custom one, or "Sin categoría") with keyword suggestions visibly marked as unconfirmed and income/transfer entries badged, and user can search by name and filter by category (including "Sin categoría"), payer and period.
+  2. In the group-by-name view (sorted by total, untagged first) user tags a name like "Merca" once and every expense with that name, including ones added to Tricount later, shows that category after a refresh; pending suggestions can be confirmed in bulk.
+  3. When changing one expense's category the app asks "solo este / todos con este nombre"; choosing "solo este" creates an exception that wins over the name rule, and a name rule always wins over a keyword suggestion.
+  4. User can create and rename a custom category with a color and use it like a predefined one; deleting it shows how many expenses use it and moves them to a chosen category (default "Sin categoría"), while predefined categories offer no delete.
+  5. Tags survive a page reload and a refresh from Tricount, and user can export them to a JSON file and import that file on the partner's device to get the same categories and assignments.
+**Notes**: Tune the keyword suggestion table against the real distinct-name list from the Phase 1 fixture.
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 3: Spending Insights
+**Goal:** As a member of our shared tricount, I want to see our spending by category, by month and by who paid, with filters, averages and trends, so that I understand where our money goes and how it changes over time.
+**Mode:** mvp
+**Depends on**: Phase 2
+**Requirements**: INS-01, INS-02, INS-03, INS-04, INS-05, INS-06, INS-07, INS-08, INS-09, INS-10, EXP-05
+**Success Criteria** (what must be TRUE):
+  1. User opens the Insights tab and sees monthly spending as stacked bars by category (empty months shown as zero, categories hideable from the legend), spending by category as ranked bars with totals and share, and spending by who paid ("Pagado por"), with all three adding up to the same total.
+  2. User can narrow every chart with a period preset (this month, last 3/6/12 months, this year, all, custom range) and a category filter, and sees the monthly average (full months only) next to the median, the month-over-month change for the latest full month, and a year-over-year comparison of the same months.
+  3. User sees the top expense names and the biggest single expenses for the current filters, and clicking a category or month opens the Expenses tab filtered to the matching expenses.
+  4. User can mark a single expense "excluir de los gráficos"; it drops out of every chart and figure with a visible count of excluded expenses, and the flag survives a page reload.
+  5. Every amount and date reads in es-ES format (for example "12.345,50 €"), the whole UI is in Spanish, and the charts are readable in both light and dark mode.
+**Plans**: TBD
+**UI hint**: yes
+
+## Progress
+
+**Execution Order:**
+Phases execute in numeric order: 1 → 2 → 3
+
+| Phase | Plans Complete | Status | Completed |
+|-------|----------------|--------|-----------|
+| 1. Live Tricount Expenses | 0/TBD | Not started | - |
+| 2. Categorize Expenses | 0/TBD | Not started | - |
+| 3. Spending Insights | 0/TBD | Not started | - |
