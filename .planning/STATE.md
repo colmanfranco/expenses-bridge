@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Live Tricount Expenses
 status: executing
-stopped_at: Completed 01-04-PLAN.md
-last_updated: "2026-12-29T16:09:35.525Z"
+stopped_at: Completed 01-06-PLAN.md
+last_updated: "2026-12-29T16:16:47.446Z"
 last_activity: 2026-12-29
 last_activity_desc: Phase 01 execution started
-state_head: 1ff1749166723b62df483154224439f1506af3b0
+state_head: ac9501b38b4cb001efbd7457f641dba54cafd152
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 7
-  completed_plans: 4
-  percent: 19
+  completed_plans: 5
+  percent: 24
 ---
 
 # Project State
@@ -28,11 +28,11 @@ See: .planning/PROJECT.md (updated 2026-12-29)
 ## Current Position
 
 Phase: 01 (Live Tricount Expenses) — EXECUTING
-Plan: 5 of 7
+Plan: 6 of 7
 Status: In progress
 Last activity: 2026-12-29 — Phase 01 execution started
 
-Progress: [██░░░░░░░░] 19%
+Progress: [██░░░░░░░░] 24%
 
 ## Performance Metrics
 
@@ -60,6 +60,7 @@ Progress: [██░░░░░░░░] 19%
 | Phase 01 P02 | 14 min | 2 tasks | 14 files |
 | Phase 01 P03 | 10min | 2 tasks | 7 files |
 | Phase 01 P04 | 5 min | 3 tasks | 11 files |
+| Phase 01 P06 | 4 min | 3 tasks | 13 files |
 
 ## Accumulated Context
 
@@ -78,6 +79,8 @@ Recent decisions affecting current work:
 - [Phase 01]: 01-03: dev API fixture mode prefers .private/snapshot.json over the committed synthetic snapshot; live mode only with TRICOUNT_LIVE=1
 - [Phase 01]: 01-04: session manager and 30 s per-token snapshot cache live inside createProxy, keeping createProxy/ProxyDeps signatures; failures (404, 429, auth) are never cached
 - [Phase 01]: 01-04: login 400 maps to UPSTREAM_AUTH, registry 400 to UPSTREAM_UNAVAILABLE; 422 and 429 map the same in both phases
+- [Phase 01]: 01-06: a refresh finishing after Cambiar must not re-remember the dropped token; queryFn reads its signal and skips setActiveToken when aborted
+- [Phase 01]: 01-06: formatAge maps unparseable or future fetchedAt to 'hace unos segundos'; seconds band ends where the minutes band starts, never 'hace 0 min'
 
 ### Pending Todos
 
@@ -100,6 +103,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-29T16:09:35.503Z
-Stopped at: Completed 01-04-PLAN.md
+Last session: 2026-12-29T16:16:47.428Z
+Stopped at: Completed 01-06-PLAN.md
 Resume file: None
