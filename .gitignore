@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.vercel/
+coverage/
+.private/
+.env
+.env.*
+*.local
+.DS_Store
