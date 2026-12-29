@@ -1,18 +1,28 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { fetchSnapshot } from './data/fetchSnapshot.ts';
+import type { Snapshot } from '../shared/snapshot.ts';
+import { type ApiError, fetchSnapshot } from './data/fetchSnapshot.ts';
 import { PasteBox } from './features/setup/PasteBox.tsx';
-import { es } from './i18n/es.ts';
+import { errorMessage, es } from './i18n/es.ts';
 
 export function App() {
   const [token, setToken] = useState<string | null>(null);
-  const query = useQuery({
+  const query = useQuery<Snapshot, ApiError>({
     queryKey: ['snapshot', token],
     queryFn: () => fetchSnapshot(token as string),
     enabled: token !== null,
   });
 
-  if (!query.data) return <PasteBox onSubmit={setToken} busy={query.isFetching} />;
+  // Submitting the same token again after a failure must retry, since the query key is unchanged.
+  const submit = (next: string) => {
+    if (next === token) void query.refetch();
+    else setToken(next);
+  };
+
+  if (!query.data) {
+    const error = query.error ? errorMessage(query.error.code) : null;
+    return <PasteBox onSubmit={submit} busy={query.isFetching} error={error} />;
+  }
 
   return (
     <main className="mx-auto max-w-2xl p-4">

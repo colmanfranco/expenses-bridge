@@ -1,3 +1,30 @@
+const MALFORMED_LINK =
+  'Ese enlace no parece de Tricount. Pega el enlace completo (https://tricount.com/t…) o solo el código que empieza por «t».';
+
+const messages: Record<string, string> = {
+  MALFORMED_INPUT: MALFORMED_LINK,
+  INVALID_TOKEN: MALFORMED_LINK,
+  TOKEN_NOT_ALLOWED:
+    'Este Tricount no está autorizado. Añade su código a TRICOUNT_ALLOWED_TOKENS en Vercel y vuelve a desplegar.',
+  PROXY_NOT_CONFIGURED:
+    'El servidor no está configurado: faltan variables TRICOUNT_* en Vercel. Añádelas y vuelve a desplegar.',
+  TRICOUNT_NOT_FOUND: 'Tricount no encuentra este tricount. Comprueba el enlace.',
+  UPSTREAM_CLIENT_OUTDATED:
+    'Tricount ha rechazado la versión de la app. Hay que actualizar TRICOUNT_USER_AGENT en Vercel y volver a desplegar.',
+  UPSTREAM_RATE_LIMITED:
+    'Tricount está limitando las peticiones. Espera unos minutos antes de volver a pulsar Actualizar.',
+  UPSTREAM_AUTH:
+    'Tricount ha rechazado las credenciales del servidor. Hay que registrar una instalación nueva (npm run register) y actualizar las variables en Vercel.',
+  UPSTREAM_UNAVAILABLE: 'Tricount no responde ahora mismo. Inténtalo de nuevo en un rato.',
+  NETWORK_ERROR: 'Sin conexión con el servidor. Comprueba tu conexión e inténtalo de nuevo.',
+  INVALID_RESPONSE:
+    'El servidor ha devuelto datos inesperados. Inténtalo de nuevo; si sigue pasando, revisa el despliegue.',
+};
+
+export function errorMessage(code: string): string {
+  return messages[code] ?? 'Ha ocurrido un error inesperado.';
+}
+
 export const es = {
   appName: 'Expenses Bridge',
   tagline: 'Pega el enlace de vuestro Tricount y mira los gastos al día.',

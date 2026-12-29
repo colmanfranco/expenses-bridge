@@ -1,17 +1,22 @@
 import { type SubmitEvent, useState } from 'react';
 import { parseTricountInput } from '../../domain/token.ts';
-import { es } from '../../i18n/es.ts';
+import { errorMessage, es } from '../../i18n/es.ts';
 
-type Props = { onSubmit: (token: string) => void; busy: boolean };
+type Props = { onSubmit: (token: string) => void; busy: boolean; error: string | null };
 
 // D-01: one centered card, nothing else. Text is rendered as React text nodes only.
-export function PasteBox({ onSubmit, busy }: Props) {
+export function PasteBox({ onSubmit, busy, error }: Props) {
   const [value, setValue] = useState('');
+  const [localError, setLocalError] = useState<string | null>(null);
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const token = parseTricountInput(value);
-    if (token === null) return;
+    if (token === null) {
+      setLocalError(errorMessage('MALFORMED_INPUT'));
+      return;
+    }
+    setLocalError(null);
     onSubmit(token);
   }
 
@@ -35,6 +40,9 @@ export function PasteBox({ onSubmit, busy }: Props) {
             className="w-full rounded border border-gray-300 p-2"
           />
         </div>
+        <p role="alert" className="text-sm text-red-700">
+          {localError ?? error}
+        </p>
         <button
           type="submit"
           disabled={busy}
