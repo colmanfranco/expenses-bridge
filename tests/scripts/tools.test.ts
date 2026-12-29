@@ -183,11 +183,18 @@ describe('check-bundle CLI fails closed', () => {
     mkdirSync(join(root, '.private'), { recursive: true });
     writeFileSync(join(root, '.private', name), body);
   };
-  const writeFakeCreds = () =>
-    writeCreds(
-      'tricount-creds.env',
-      `TRICOUNT_APP_ID=${FAKE_APP}\nTRICOUNT_DEVICE_TOKEN=${FAKE_DEVICE}\nTRICOUNT_ALLOWED_TOKENS=tFAKECLI123\n`,
-    );
+  const FAKE_DEV_DEVICE = 'DEVICE-FAKE-DEV-555';
+  const FAKE_DEV_APP = 'APPID-FAKE-DEV-666';
+  const PROD_FILE = 'tricount-creds.env';
+  const DEV_FILE = 'tricount-creds.dev.env';
+  const prodBody = `TRICOUNT_APP_ID=${FAKE_APP}\nTRICOUNT_DEVICE_TOKEN=${FAKE_DEVICE}\n`;
+  const devBody = (extra = 'TRICOUNT_ALLOWED_TOKENS=tFAKECLI123\n') =>
+    `TRICOUNT_APP_ID=${FAKE_DEV_APP}\nTRICOUNT_DEVICE_TOKEN=${FAKE_DEV_DEVICE}\n${extra}`;
+  // The complete layout of 01-05 Task 1: prod has app id + device token, dev adds the allowlist.
+  const writeFakeCreds = () => {
+    writeCreds(PROD_FILE, prodBody);
+    writeCreds(DEV_FILE, devBody());
+  };
   const writeDist = (body: string) => {
     mkdirSync(join(root, 'dist'), { recursive: true });
     writeFileSync(join(root, 'dist', 'index.js'), body);
@@ -217,6 +224,109 @@ describe('check-bundle CLI fails closed', () => {
     expect(result.out).not.toContain('clean (');
     expect(result.err).toContain('TRICOUNT_APP_ID');
     expect(result.err).toContain('TRICOUNT_DEVICE_TOKEN');
+  });
+
+  describe('partial credential layouts', () => {
+    const expectRefused = (result: ReturnType<typeof run>) => {
+      expect(result.status).toBe(2);
+      expect(result.out).not.toContain('clean (');
+    };
+
+    it('refuses when only TRICOUNT_APP_ID is set in both files, naming TRICOUNT_DEVICE_TOKEN', () => {
+      writeDist('const a = 1;');
+      writeCreds(PROD_FILE, `TRICOUNT_APP_ID=${FAKE_APP}\n`);
+      writeCreds(DEV_FILE, `TRICOUNT_APP_ID=${FAKE_DEV_APP}\nTRICOUNT_ALLOWED_TOKENS=tFAKECLI123\n`);
+      const result = run([]);
+      expectRefused(result);
+      expect(result.err).toContain('.private/tricount-creds.env: TRICOUNT_DEVICE_TOKEN');
+      expect(result.err).toContain('.private/tricount-creds.dev.env: TRICOUNT_DEVICE_TOKEN');
+      expect(result.all).not.toContain(FAKE_APP);
+      expect(result.all).not.toContain(FAKE_DEV_APP);
+    });
+
+    it('refuses when the device token is missing in just the dev file, naming that file', () => {
+      writeDist('const a = 1;');
+      writeCreds(PROD_FILE, prodBody);
+      writeCreds(
+        DEV_FILE,
+        `TRICOUNT_APP_ID=${FAKE_DEV_APP}\nTRICOUNT_DEVICE_TOKEN=\nTRICOUNT_ALLOWED_TOKENS=tFAKECLI123\n`,
+      );
+      const result = run([]);
+      expectRefused(result);
+      expect(result.err).toContain('.private/tricount-creds.dev.env: TRICOUNT_DEVICE_TOKEN');
+      expect(result.err).not.toContain('.private/tricount-creds.env:');
+    });
+
+    it('refuses when the prod file is absent and the dev file is complete', () => {
+      writeDist('const a = 1;');
+      writeCreds(DEV_FILE, devBody());
+      const result = run([]);
+      expectRefused(result);
+      expect(result.err).toContain('.private/tricount-creds.env');
+      expect(result.err).toContain('not found');
+    });
+
+    it('refuses when the dev file is absent and the prod file is complete', () => {
+      writeDist('const a = 1;');
+      writeCreds(PROD_FILE, prodBody);
+      const result = run([]);
+      expectRefused(result);
+      expect(result.err).toContain('.private/tricount-creds.dev.env');
+    });
+
+    it('refuses when TRICOUNT_ALLOWED_TOKENS is set in neither file', () => {
+      writeDist('const a = 1;');
+      writeCreds(PROD_FILE, prodBody);
+      writeCreds(DEV_FILE, devBody(''));
+      const result = run([]);
+      expectRefused(result);
+      expect(result.err).toContain('TRICOUNT_ALLOWED_TOKENS');
+    });
+
+    it('accepts the allowlist in the prod file instead of the dev file', () => {
+      writeDist('const a = 1;');
+      writeCreds(PROD_FILE, `${prodBody}TRICOUNT_ALLOWED_TOKENS=tFAKECLI123\n`);
+      writeCreds(DEV_FILE, devBody(''));
+      expect(run([]).status).toBe(0);
+    });
+
+    it('lists every problem at once, with a hint, and never a value', () => {
+      writeDist('const a = 1;');
+      writeCreds(PROD_FILE, `TRICOUNT_APP_ID=${FAKE_APP}\n`);
+      const result = run([]);
+      expectRefused(result);
+      expect(result.err).toContain('.private/tricount-creds.env: TRICOUNT_DEVICE_TOKEN');
+      expect(result.err).toContain('.private/tricount-creds.dev.env');
+      expect(result.err).toContain('TRICOUNT_ALLOWED_TOKENS');
+      expect(result.err).toContain('npm run register');
+      expect(result.err).toContain('--markers-only');
+      expect(result.all).not.toContain(FAKE_APP);
+    });
+
+    it('applies the same checks to --secrets-only', () => {
+      writeFileSync(join(root, 'README.md'), 'hello');
+      writeCreds(PROD_FILE, `TRICOUNT_APP_ID=${FAKE_APP}\n`);
+      writeCreds(DEV_FILE, devBody());
+      const result = run(['--secrets-only', 'README.md']);
+      expectRefused(result);
+      expect(result.err).toContain('.private/tricount-creds.env: TRICOUNT_DEVICE_TOKEN');
+    });
+
+    it('reports a planted device token by label only under a complete layout', () => {
+      writeFakeCreds();
+      writeDist(`const t = "${FAKE_DEVICE}";`);
+      const result = run([]);
+      expect(result.status).toBe(1);
+      expect(result.out).not.toContain('clean (');
+      expect(result.all).toContain('TRICOUNT_DEVICE_TOKEN');
+      expect(result.all).not.toContain(FAKE_DEVICE);
+    });
+
+    it('--markers-only still passes with a partial credential layout', () => {
+      writeDist('const a = 1;');
+      writeCreds(PROD_FILE, `TRICOUNT_APP_ID=${FAKE_APP}\n`);
+      expect(run(['--markers-only']).status).toBe(0);
+    });
   });
 
   it('refuses --secrets-only with no paths', () => {
@@ -250,7 +360,7 @@ describe('check-bundle CLI fails closed', () => {
     writeDist('const a = 1;');
     const result = run([]);
     expect(result.status).toBe(0);
-    expect(result.out).toMatch(/^clean \(1 files, 7 needles/);
+    expect(result.out).toMatch(/^clean \(1 files, 9 needles/);
   });
 
   it('errors, naming it, on a path that does not exist', () => {
