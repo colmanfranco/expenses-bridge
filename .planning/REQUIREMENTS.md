@@ -9,9 +9,9 @@
 
 - [ ] **DATA-01**: User can paste a Tricount sharing link (`https://tricount.com/t…`) or bare token; the app extracts and validates the token and remembers it
 - [ ] **DATA-02**: App loads the tricount's expenses live through a read-only Vercel proxy (`GET /api/tricount?token=`) — no manual export
-- [ ] **DATA-03**: Proxy only serves tokens listed in a server-side allowlist env var; any other token is rejected
+- [x] **DATA-03**: Proxy only serves tokens listed in a server-side allowlist env var; any other token is rejected
 - [ ] **DATA-04**: Proxy authenticates to Tricount with server-side credentials (app UUID + device token from a one-time local registration script), reuses the session and re-logs in once on expiry; no credentials reach the browser
-- [ ] **DATA-05**: Proxy returns a slim, validated projection (date, description, amount, type, status, payer, members) rather than the raw upstream payload
+- [x] **DATA-05**: Proxy returns a slim, validated projection (date, description, amount, type, status, payer, members) rather than the raw upstream payload
 - [ ] **DATA-06**: When Tricount rejects the client version (HTTP 422), rate-limits (429) or is down, the user sees a clear Spanish error, and the last successfully loaded data is still shown
 - [ ] **DATA-07**: The Tricount User-Agent is configurable via env var so a 422 is fixed without a code change
 - [ ] **DATA-08**: User can refresh manually and sees when data was last updated
@@ -86,9 +86,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 |-------------|-------|--------|
 | DATA-01 | Phase 1 | Pending |
 | DATA-02 | Phase 1 | Pending |
-| DATA-03 | Phase 1 | Pending |
+| DATA-03 | Phase 1 | Complete |
 | DATA-04 | Phase 1 | Pending |
-| DATA-05 | Phase 1 | Pending |
+| DATA-05 | Phase 1 | Complete |
 | DATA-06 | Phase 1 | Pending |
 | DATA-07 | Phase 1 | Pending |
 | DATA-08 | Phase 1 | Pending |

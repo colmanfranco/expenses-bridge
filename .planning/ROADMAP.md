@@ -30,7 +30,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   4. A token that is not on the server allowlist is rejected without reaching Tricount, and no Tricount credential (app UUID, device token, session token) appears in the browser bundle, any network response or localStorage.
   5. After the function sits idle (cold start) the app still loads data using only the server env credentials produced by the one-time local registration script, and a 422 caused by a stale User-Agent is fixed by changing one env var and redeploying, with no code change.
 **Notes**: Starts with the one-time local registration script and a live spike against the real tricount: entry count versus the Tricount app, `type_transaction` and `status` distribution (including whether deleted entries appear), pagination or truncation, date format and timezone, and payload size against the 4.5 MB response cap. The spike captures a redacted, git-ignored fixture so later UI work never spends the upstream rate limit.
-**Plans**: 2/7 plans executed
+**Plans**: 3/7 plans executed
 
 Plans:
 **Wave 1**
@@ -40,7 +40,7 @@ Plans:
 - [x] 01-02-PLAN.md — Walking skeleton tracer: paste box, allowlisted read-only proxy and stubbed upstream to title and entry count
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 01-03-PLAN.md — Local dev fixture API (live mode opt-in) and lock-down tests for the proxy gate, projection, deployed entry and token parser
+- [x] 01-03-PLAN.md — Local dev fixture API (live mode opt-in) and lock-down tests for the proxy gate, projection, deployed entry and token parser
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 01-04-PLAN.md — Registration and capture scripts, session handling, status mapping and snapshot cache, smoke and bundle-secret checks
@@ -89,6 +89,6 @@ Phases execute in numeric order: 1 → 2 → 3
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Live Tricount Expenses | 2/7 | In Progress | - |
+| 1. Live Tricount Expenses | 3/7 | In Progress | - |
 | 2. Categorize Expenses | 0/TBD | Not started | - |
 | 3. Spending Insights | 0/TBD | Not started | - |
