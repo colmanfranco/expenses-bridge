@@ -1,6 +1,7 @@
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { scanPaths } from '../../scripts/check-bundle.ts';
 import { runSmoke } from '../../scripts/smoke.ts';
@@ -160,5 +161,140 @@ describe('scanPaths', () => {
     expect(scanPaths([file], [{ label: 'TRICOUNT_ALLOWED_TOKENS', value: 'tSYNTH12345' }])).toEqual(
       [{ file, label: 'TRICOUNT_ALLOWED_TOKENS' }],
     );
+  });
+});
+
+describe('check-bundle CLI fails closed', () => {
+  const script = resolve(process.cwd(), 'scripts/check-bundle.ts');
+  const FAKE_DEVICE = 'DEVICE-FAKE-CLI-777';
+  const FAKE_APP = 'APPID-FAKE-CLI-888';
+  let root: string;
+
+  const run = (args: string[]) => {
+    const result = spawnSync(process.execPath, [script, ...args], { cwd: root, encoding: 'utf8' });
+    return {
+      status: result.status,
+      out: result.stdout,
+      err: result.stderr,
+      all: `${result.stdout}${result.stderr}`,
+    };
+  };
+  const writeCreds = (name: string, body: string) => {
+    mkdirSync(join(root, '.private'), { recursive: true });
+    writeFileSync(join(root, '.private', name), body);
+  };
+  const writeFakeCreds = () =>
+    writeCreds(
+      'tricount-creds.env',
+      `TRICOUNT_APP_ID=${FAKE_APP}\nTRICOUNT_DEVICE_TOKEN=${FAKE_DEVICE}\nTRICOUNT_ALLOWED_TOKENS=tFAKECLI123\n`,
+    );
+  const writeDist = (body: string) => {
+    mkdirSync(join(root, 'dist'), { recursive: true });
+    writeFileSync(join(root, 'dist', 'index.js'), body);
+  };
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'eb-cli-'));
+  });
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it('refuses a default run when no credential file exists, naming the missing files', () => {
+    writeDist('const a = 1;');
+    const result = run([]);
+    expect(result.status).not.toBe(0);
+    expect(result.out).not.toContain('clean (');
+    expect(result.err).toContain('.private/tricount-creds.env');
+    expect(result.err).toContain('.private/tricount-creds.dev.env');
+  });
+
+  it('refuses when a credential file exists but every variable is empty, naming the variables', () => {
+    writeDist('const a = 1;');
+    writeCreds('tricount-creds.env', 'TRICOUNT_APP_ID=\nTRICOUNT_DEVICE_TOKEN=\n');
+    const result = run([]);
+    expect(result.status).not.toBe(0);
+    expect(result.out).not.toContain('clean (');
+    expect(result.err).toContain('TRICOUNT_APP_ID');
+    expect(result.err).toContain('TRICOUNT_DEVICE_TOKEN');
+  });
+
+  it('refuses --secrets-only with no paths', () => {
+    writeFakeCreds();
+    const result = run(['--secrets-only']);
+    expect(result.status).not.toBe(0);
+    expect(result.out).not.toContain('clean (');
+    expect(result.err.toLowerCase()).toContain('usage');
+  });
+
+  it('scans a path given before --secrets-only', () => {
+    writeFakeCreds();
+    writeFileSync(join(root, 'README.md'), `leaked ${FAKE_DEVICE}`);
+    const result = run(['README.md', '--secrets-only']);
+    expect(result.status).toBe(1);
+    expect(result.all).toContain('README.md: TRICOUNT_DEVICE_TOKEN');
+    expect(result.all).not.toContain(FAKE_DEVICE);
+  });
+
+  it('reports a seeded credential in dist/ by label only', () => {
+    writeFakeCreds();
+    writeDist(`const a = "${FAKE_APP}";`);
+    const result = run([]);
+    expect(result.status).toBe(1);
+    expect(result.all).toContain('TRICOUNT_APP_ID');
+    expect(result.all).not.toContain(FAKE_APP);
+  });
+
+  it('prints clean when credentials are loaded and nothing leaks', () => {
+    writeFakeCreds();
+    writeDist('const a = 1;');
+    const result = run([]);
+    expect(result.status).toBe(0);
+    expect(result.out).toMatch(/^clean \(1 files, 3 needles?/);
+  });
+
+  it('errors, naming it, on a path that does not exist', () => {
+    writeFakeCreds();
+    const result = run(['--secrets-only', 'no-such-file.md']);
+    expect(result.status).not.toBe(0);
+    expect(result.out).not.toContain('clean (');
+    expect(result.err).toContain('no-such-file.md');
+  });
+
+  it('errors when zero files were scanned', () => {
+    writeFakeCreds();
+    mkdirSync(join(root, 'empty'));
+    const secrets = run(['--secrets-only', 'empty']);
+    expect(secrets.status).not.toBe(0);
+    expect(secrets.out).not.toContain('clean (');
+    mkdirSync(join(root, 'dist'));
+    const dist = run([]);
+    expect(dist.status).not.toBe(0);
+    expect(dist.out).not.toContain('clean (');
+  });
+
+  it('--markers-only passes without credentials and says secrets were NOT checked', () => {
+    writeDist('const a = 1;');
+    const result = run(['--markers-only']);
+    expect(result.status).toBe(0);
+    expect(result.out.startsWith('clean (')).toBe(false);
+    expect(result.out).toContain('markers only');
+    expect(result.out).toContain('NOT checked');
+  });
+
+  it('--markers-only still fails on an upstream marker', () => {
+    writeDist('fetch("https://api.tricount.bunq.com/v1")');
+    const result = run(['--markers-only']);
+    expect(result.status).toBe(1);
+    expect(result.all).toContain('api.tricount.bunq.com');
+  });
+
+  it('rejects --markers-only combined with --secrets-only', () => {
+    writeFakeCreds();
+    writeFileSync(join(root, 'README.md'), 'hello');
+    const result = run(['--markers-only', '--secrets-only', 'README.md']);
+    expect(result.status).not.toBe(0);
+    expect(result.out).not.toContain('clean (');
+    expect(result.err.toLowerCase()).toContain('usage');
   });
 });
