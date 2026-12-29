@@ -192,7 +192,17 @@ status: complete
 
 ## Deviations from Plan
 
-None - plan executed exactly as written. One internal typing adjustment, allowed by the plan's "adjust internals if tests demand it": `fetchRegistry`'s session parameter became `Pick<Session, 'token' | 'userId'>` (backward compatible), and `scripts/capture.ts` still works unchanged against it.
+### Auto-fixed Issues
+
+**1. [Rule 2 - Missing critical security hardening] check-bundle failed open (post-plan follow-up from security review)**
+- **Found during:** automated security review after plan completion
+- **Issue:** `scripts/check-bundle.ts` skipped missing credential files, so with none present it loaded zero secret needles and still printed `clean (` and exited 0. In `--secrets-only` mode, arguments before the flag were ignored, no paths was accepted, and a run that scanned 0 files printed `clean (0 files, ...)`.
+- **Fix:** all non-flag arguments are paths wherever they sit; `--secrets-only` without paths is a usage error; a nonexistent path, zero scanned files, or zero secret needles exits non-zero (the last names the absent credential files / empty variable names, never a value). New explicit opt-in `--markers-only` (dist/ mode only) scans the generic upstream markers without credentials and prints `clean (markers only: credential values NOT checked; N files, M needles)`; combining it with `--secrets-only` is a usage error. `scanPaths`, `collectFiles` and label-only output are unchanged.
+- **Files modified:** scripts/check-bundle.ts, tests/scripts/tools.test.ts
+- **Commits:** 36c541e (RED tests), f9bd7b3 (fix)
+- **Consequence:** `npm run check:bundle` now requires the credential files (`.private/tricount-creds.env` and/or `.private/tricount-creds.dev.env`), available after plan 01-05; until then it fails closed. `node scripts/check-bundle.ts --markers-only` after `vite build` passes without credentials. The earlier "check:bundle exit 0" evidence in this summary reflects the pre-fix behaviour.
+
+Otherwise the plan was executed as written. One internal typing adjustment, allowed by the plan's "adjust internals if tests demand it": `fetchRegistry`'s session parameter became `Pick<Session, 'token' | 'userId'>` (backward compatible), and `scripts/capture.ts` still works unchanged against it.
 
 ## Issues Encountered
 
