@@ -33,12 +33,23 @@ Decimal phases appear between their surrounding integers in numeric order.
 **Plans**: 7 plans
 
 Plans:
+**Wave 1**
 - [ ] 01-01-PLAN.md — Walking skeleton scaffold: package-legitimacy gate, Vite/React/TypeScript toolchain, Vitest projects, Biome, public-registry lockfile, function region cdg1
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 01-02-PLAN.md — Walking skeleton tracer: paste box, allowlisted read-only proxy and stubbed upstream to title and entry count
+
+**Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 01-03-PLAN.md — Local dev fixture API (live mode opt-in) and lock-down tests for the proxy gate, projection, deployed entry and token parser
+
+**Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 01-04-PLAN.md — Registration and capture scripts, session handling, status mapping and snapshot cache, smoke and bundle-secret checks
-- [ ] 01-05-PLAN.md — User registers and deploys to Vercel, live spike against the real tricount, deployed smoke tracer, 01-SPIKE.md and README runbook
 - [ ] 01-06-PLAN.md — Remembered tricount, cached last snapshot, refresh with cooldown, Spanish stale/error banner and header
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 01-05-PLAN.md — User registers and deploys to Vercel, live spike against the real tricount, deployed smoke tracer, 01-SPIKE.md and README runbook
+
+**Wave 6** *(blocked on Wave 5 completion)*
 - [ ] 01-07-PLAN.md — Counting-policy decision against the Tricount app, cent-exact ledger, month-grouped list sortable by date or amount, excluded counts
 **UI hint**: yes
 
