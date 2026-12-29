@@ -43,34 +43,58 @@ export function scanPaths(paths: string[], needles: Needle[]): { file: string; l
   return hits;
 }
 
-// Values are labelled with the variable NAME only.
-function secretNeedles(root: string): Needle[] {
+// Values are labelled with the variable NAME only. `problems` names what was absent or empty so a
+// run that checked no secret value can fail closed; it never holds a value.
+function secretNeedles(root: string): { needles: Needle[]; problems: string[] } {
   const needles: Needle[] = [];
+  const problems: string[] = [];
   for (const relative of CREDENTIAL_FILES) {
     const path = resolve(root, relative);
-    if (!existsSync(path)) continue;
+    if (!existsSync(path)) {
+      problems.push(`${relative}: file not found`);
+      continue;
+    }
     const parsed = parseEnv(readFileSync(path, 'utf8'));
     for (const name of ['TRICOUNT_APP_ID', 'TRICOUNT_DEVICE_TOKEN']) {
       const value = parsed[name]?.trim();
       if (value) needles.push({ label: name, value });
+      else problems.push(`${relative}: ${name} is empty`);
     }
-    for (const token of readAllowedTokens(parsed)) {
+    const tokens = readAllowedTokens(parsed);
+    if (tokens.size === 0) problems.push(`${relative}: TRICOUNT_ALLOWED_TOKENS is empty`);
+    for (const token of tokens) {
       needles.push({ label: 'TRICOUNT_ALLOWED_TOKENS', value: token });
     }
   }
-  return needles;
+  return { needles, problems };
 }
 
+const USAGE =
+  'usage: node scripts/check-bundle.ts [--markers-only]\n' +
+  '       node scripts/check-bundle.ts --secrets-only <path...>';
+
 function main(argv: string[]): number {
-  const secretsOnlyIndex = argv.indexOf('--secrets-only');
-  const secretsOnly = secretsOnlyIndex >= 0;
+  const flags = argv.filter((arg) => arg.startsWith('--'));
+  const args = argv.filter((arg) => !arg.startsWith('--'));
+  const unknown = flags.filter((flag) => flag !== '--secrets-only' && flag !== '--markers-only');
+  const secretsOnly = flags.includes('--secrets-only');
+  const markersOnly = flags.includes('--markers-only');
+  if (
+    unknown.length > 0 ||
+    (secretsOnly && markersOnly) ||
+    (secretsOnly && args.length === 0) ||
+    (!secretsOnly && args.length > 0)
+  ) {
+    console.error(USAGE);
+    return 2;
+  }
   const root = process.cwd();
 
   let paths: string[];
   let needles: Needle[];
   if (secretsOnly) {
-    paths = argv.slice(secretsOnlyIndex + 1).map((path) => resolve(root, path));
-    needles = secretNeedles(root);
+    paths = args.map((path) => resolve(root, path));
+    needles = [];
   } else {
     const dist = resolve(root, 'dist');
     if (!existsSync(dist)) {
@@ -78,20 +102,46 @@ function main(argv: string[]): number {
       return 2;
     }
     paths = [dist];
-    needles = [
-      ...GENERIC_MARKERS.map((marker) => ({ label: marker, value: marker })),
-      ...secretNeedles(root),
-    ];
+    needles = GENERIC_MARKERS.map((marker) => ({ label: marker, value: marker }));
+  }
+
+  const missing = paths.filter((path) => !existsSync(path));
+  if (missing.length > 0) {
+    for (const path of missing) console.error(`path not found: ${path}`);
+    return 2;
+  }
+
+  if (!markersOnly) {
+    const secrets = secretNeedles(root);
+    if (secrets.needles.length === 0) {
+      console.error('no credential value was loaded, so no secret could be checked (fail closed):');
+      for (const problem of secrets.problems) console.error(`  ${problem}`);
+      console.error(
+        'create the credential files (npm run register) or pass --markers-only for dist/',
+      );
+      return 2;
+    }
+    needles = [...needles, ...secrets.needles];
   }
 
   const files = collectFiles(paths).length;
-  const hits = scanPaths(paths, needles);
-  if (hits.length === 0) {
-    console.log(`clean (${files} files, ${needles.length} needles)`);
-    return 0;
+  if (files === 0) {
+    console.error('no files were scanned (fail closed)');
+    return 2;
   }
-  for (const hit of hits) console.log(`${hit.file}: ${hit.label}`);
-  return 1;
+  const hits = scanPaths(paths, needles);
+  if (hits.length > 0) {
+    for (const hit of hits) console.log(`${hit.file}: ${hit.label}`);
+    return 1;
+  }
+  if (markersOnly) {
+    console.log(
+      `clean (markers only: credential values NOT checked; ${files} files, ${needles.length} needles)`,
+    );
+  } else {
+    console.log(`clean (${files} files, ${needles.length} needles)`);
+  }
+  return 0;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

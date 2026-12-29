@@ -250,7 +250,7 @@ describe('check-bundle CLI fails closed', () => {
     writeDist('const a = 1;');
     const result = run([]);
     expect(result.status).toBe(0);
-    expect(result.out).toMatch(/^clean \(1 files, 3 needles?/);
+    expect(result.out).toMatch(/^clean \(1 files, 7 needles/);
   });
 
   it('errors, naming it, on a path that does not exist', () => {
@@ -277,7 +277,7 @@ describe('check-bundle CLI fails closed', () => {
     writeDist('const a = 1;');
     const result = run(['--markers-only']);
     expect(result.status).toBe(0);
-    expect(result.out.startsWith('clean (')).toBe(false);
+    expect(result.out).not.toMatch(/^clean \(\d/);
     expect(result.out).toContain('markers only');
     expect(result.out).toContain('NOT checked');
   });
