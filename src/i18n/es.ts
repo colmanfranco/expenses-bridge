@@ -32,4 +32,13 @@ export const es = {
   load: 'Cargar',
   loading: 'Cargando…',
   entries: (n: number) => (n === 1 ? '1 movimiento' : `${n} movimientos`),
+  loadingExpenses: 'Cargando gastos…',
+  // D-07: `reason` comes from errorMessage and already ends with a period.
+  staleBanner: (reason: string, age: string) =>
+    `No se pudo actualizar: ${reason} Mostrando datos de ${age}.`,
+  noData: (reason: string) => `No se pudieron cargar los gastos: ${reason}`,
+  refresh: '↻ Actualizar',
+  updated: (age: string) => `Actualizado ${age}`,
+  change: 'Cambiar',
+  refreshCooldown: 'Espera unos segundos antes de volver a actualizar',
 };

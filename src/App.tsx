@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { useSnapshot } from './data/useSnapshot.ts';
+import { formatAge } from './domain/format.ts';
+import { StaleBanner } from './features/expenses/StaleBanner.tsx';
 import { PasteBox } from './features/setup/PasteBox.tsx';
 import { errorMessage, es } from './i18n/es.ts';
 import { useAppStore } from './state/appStore.ts';
@@ -17,12 +19,45 @@ export function App() {
   };
 
   if (!query.data) {
+    const remembered = token !== null && pendingToken === null;
+    // D-07: a remembered tricount with nothing saved gets the message in place of the data.
+    if (remembered && query.error) {
+      return (
+        <main className="mx-auto max-w-2xl space-y-3 p-4">
+          <p role="alert" className="rounded border border-red-300 bg-red-50 p-3 text-red-800">
+            {es.noData(errorMessage(query.error.code))}
+          </p>
+          {/* D-08: only the user retries, never an automatic refetch. */}
+          <button
+            type="button"
+            onClick={() => void query.refetch()}
+            disabled={query.isFetching}
+            className="rounded bg-black px-3 py-2 text-white disabled:opacity-50"
+          >
+            {es.refresh}
+          </button>
+        </main>
+      );
+    }
+    if (remembered && query.isFetching) {
+      return (
+        <main className="mx-auto max-w-2xl p-4">
+          <p className="animate-pulse text-gray-600">{es.loadingExpenses}</p>
+        </main>
+      );
+    }
     const error = query.error ? errorMessage(query.error.code) : null;
     return <PasteBox onSubmit={submit} busy={query.isFetching} error={error} />;
   }
 
   return (
-    <main className="mx-auto max-w-2xl p-4">
+    <main className="mx-auto max-w-2xl space-y-3 p-4">
+      {query.isError && (
+        <StaleBanner
+          reason={errorMessage(query.error.code)}
+          age={formatAge(query.data.fetchedAt, Date.now())}
+        />
+      )}
       <h1 className="text-2xl font-bold">{query.data.registry.title}</h1>
       <p>{es.entries(query.data.entries.length)}</p>
     </main>
