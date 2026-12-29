@@ -11,6 +11,8 @@
     "preview": "vite preview",
     "register": "node scripts/register.ts",
     "capture": "node scripts/capture.ts",
+    "smoke": "node scripts/smoke.ts",
+    "check:bundle": "vite build && node scripts/check-bundle.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.app.json",
     "test": "vitest run",
     "lint": "biome check .",
