@@ -43,11 +43,14 @@ export function scanPaths(paths: string[], needles: Needle[]): { file: string; l
   return hits;
 }
 
-// Values are labelled with the variable NAME only. `problems` names what was absent or empty so a
-// run that checked no secret value can fail closed; it never holds a value.
+// Values are labelled with the variable NAME only. Both credential files must exist and each must
+// hold TRICOUNT_APP_ID and TRICOUNT_DEVICE_TOKEN; TRICOUNT_ALLOWED_TOKENS must yield a token in at
+// least one of them. `problems` lists EVERY gap (file + variable name, never a value) so a run that
+// did not check every secret fails closed.
 function secretNeedles(root: string): { needles: Needle[]; problems: string[] } {
   const needles: Needle[] = [];
   const problems: string[] = [];
+  let allowedTokens = 0;
   for (const relative of CREDENTIAL_FILES) {
     const path = resolve(root, relative);
     if (!existsSync(path)) {
@@ -58,13 +61,16 @@ function secretNeedles(root: string): { needles: Needle[]; problems: string[] } 
     for (const name of ['TRICOUNT_APP_ID', 'TRICOUNT_DEVICE_TOKEN']) {
       const value = parsed[name]?.trim();
       if (value) needles.push({ label: name, value });
-      else problems.push(`${relative}: ${name} is empty`);
+      else problems.push(`${relative}: ${name} is missing or empty`);
     }
     const tokens = readAllowedTokens(parsed);
-    if (tokens.size === 0) problems.push(`${relative}: TRICOUNT_ALLOWED_TOKENS is empty`);
+    allowedTokens += tokens.size;
     for (const token of tokens) {
       needles.push({ label: 'TRICOUNT_ALLOWED_TOKENS', value: token });
     }
+  }
+  if (allowedTokens === 0) {
+    problems.push('TRICOUNT_ALLOWED_TOKENS: no token in either credential file');
   }
   return { needles, problems };
 }
@@ -113,11 +119,14 @@ function main(argv: string[]): number {
 
   if (!markersOnly) {
     const secrets = secretNeedles(root);
-    if (secrets.needles.length === 0) {
-      console.error('no credential value was loaded, so no secret could be checked (fail closed):');
+    if (secrets.problems.length > 0) {
+      console.error(
+        'credential files are incomplete, so not every secret could be checked (fail closed):',
+      );
       for (const problem of secrets.problems) console.error(`  ${problem}`);
       console.error(
-        'create the credential files (npm run register) or pass --markers-only for dist/',
+        'run npm run register (production) and npm run register -- --out .private/tricount-creds.dev.env, ' +
+          'add TRICOUNT_ALLOWED_TOKENS=<token> to the dev file, or pass --markers-only for dist/',
       );
       return 2;
     }

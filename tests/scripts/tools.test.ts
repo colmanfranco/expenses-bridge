@@ -235,7 +235,10 @@ describe('check-bundle CLI fails closed', () => {
     it('refuses when only TRICOUNT_APP_ID is set in both files, naming TRICOUNT_DEVICE_TOKEN', () => {
       writeDist('const a = 1;');
       writeCreds(PROD_FILE, `TRICOUNT_APP_ID=${FAKE_APP}\n`);
-      writeCreds(DEV_FILE, `TRICOUNT_APP_ID=${FAKE_DEV_APP}\nTRICOUNT_ALLOWED_TOKENS=tFAKECLI123\n`);
+      writeCreds(
+        DEV_FILE,
+        `TRICOUNT_APP_ID=${FAKE_DEV_APP}\nTRICOUNT_ALLOWED_TOKENS=tFAKECLI123\n`,
+      );
       const result = run([]);
       expectRefused(result);
       expect(result.err).toContain('.private/tricount-creds.env: TRICOUNT_DEVICE_TOKEN');
