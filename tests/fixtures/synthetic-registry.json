@@ -1,0 +1,248 @@
+{
+  "id": 1,
+  "uuid": "reg-synthetic",
+  "title": "Casa (sintético)",
+  "currency": "EUR",
+  "description": "Datos fabricados",
+  "public_identifier_token": "tSYNTH12345",
+  "memberships": [
+    {
+      "RegistryMembership": {
+        "id": 1,
+        "uuid": "mem-a",
+        "status": "ACTIVE",
+        "alias": {
+          "display_name": "Persona A",
+          "pointer": {
+            "type": "EMAIL",
+            "value": "persona.a@example.invalid"
+          }
+        }
+      }
+    },
+    {
+      "RegistryMembership": {
+        "id": 2,
+        "uuid": "mem-b",
+        "status": "ACTIVE",
+        "alias": {
+          "display_name": "Persona B",
+          "pointer": {
+            "type": "EMAIL",
+            "value": "persona.b@example.invalid"
+          }
+        }
+      }
+    }
+  ],
+  "all_registry_entry": [
+    {
+      "RegistryEntry": {
+        "uuid": "e-01",
+        "id": 101,
+        "date": "2026-11-30 23:59:59.000000",
+        "description": "Supermercado",
+        "amount": {
+          "value": "-395.00",
+          "currency": "EUR"
+        },
+        "type_transaction": "NORMAL",
+        "status": "ACTIVE",
+        "membership_uuid_owner": "mem-a"
+      }
+    },
+    {
+      "RegistryEntry": {
+        "uuid": "e-02",
+        "id": 102,
+        "date": "2026-12-01 00:00:01.000000",
+        "description": "Alquiler",
+        "amount": {
+          "value": "-507",
+          "currency": "EUR"
+        },
+        "type_transaction": "NORMAL",
+        "status": "ACTIVE",
+        "membership_owned": {
+          "RegistryMembership": {
+            "uuid": "mem-b",
+            "id": 7
+          }
+        }
+      }
+    },
+    {
+      "RegistryEntry": {
+        "uuid": "e-03",
+        "id": 103,
+        "date": "2026-12-02 10:00:00.000000",
+        "description": "Reembolso",
+        "amount": {
+          "value": "15.5",
+          "currency": "EUR"
+        },
+        "type_transaction": "NORMAL",
+        "status": "ACTIVE",
+        "membership_uuid_owner": "mem-a"
+      }
+    },
+    {
+      "RegistryEntry": {
+        "uuid": "e-04",
+        "id": 104,
+        "date": "2026-12-03 09:00:00.000000",
+        "description": "Nómina compartida",
+        "amount": {
+          "value": "1000.00",
+          "currency": "EUR"
+        },
+        "type_transaction": "INCOME",
+        "status": "ACTIVE",
+        "membership_uuid_owner": "mem-b"
+      }
+    },
+    {
+      "RegistryEntry": {
+        "uuid": "e-05",
+        "id": 105,
+        "date": "2026-12-04 09:00:00.000000",
+        "description": "Liquidación",
+        "amount": {
+          "value": "-50.00",
+          "currency": "EUR"
+        },
+        "type_transaction": "BALANCE",
+        "status": "ACTIVE",
+        "membership_uuid_owner": "mem-a"
+      }
+    },
+    {
+      "RegistryEntry": {
+        "uuid": "e-06",
+        "id": 106,
+        "date": "2026-12-05 09:00:00.000000",
+        "description": "Gasto anulado",
+        "amount": {
+          "value": "-20.00",
+          "currency": "EUR"
+        },
+        "type_transaction": "NORMAL",
+        "status": "INACTIVE",
+        "membership_uuid_owner": "mem-a"
+      }
+    },
+    {
+      "RegistryEntry": {
+        "uuid": "e-07",
+        "id": 107,
+        "date": "2026-12-06 09:00:00.000000",
+        "description": "Gasto saldado",
+        "amount": {
+          "value": "-30.00",
+          "currency": "EUR"
+        },
+        "type_transaction": "NORMAL",
+        "status": "SETTLED",
+        "membership_uuid_owner": "mem-b"
+      }
+    },
+    {
+      "RegistryEntry": {
+        "uuid": "e-08",
+        "id": 108,
+        "date": "2026-12-07 09:00:00.000000",
+        "description": "Estado raro",
+        "amount": {
+          "value": "-12.00",
+          "currency": "EUR"
+        },
+        "type_transaction": "NORMAL",
+        "status": "WEIRD",
+        "membership_uuid_owner": "mem-a"
+      }
+    },
+    {
+      "RegistryEntry": {
+        "uuid": "e-09",
+        "id": 109,
+        "date": "2026-12-08 09:00:00.000000",
+        "description": "Compra en dólares",
+        "amount": {
+          "value": "-40.00",
+          "currency": "USD"
+        },
+        "type_transaction": "NORMAL",
+        "status": "ACTIVE",
+        "membership_uuid_owner": "mem-b"
+      }
+    },
+    {
+      "RegistryEntry": {
+        "id": 110,
+        "date": "2026-12-09 09:00:00.000000",
+        "description": "Sin uuid (se descarta)",
+        "amount": {
+          "value": "-5.00",
+          "currency": "EUR"
+        },
+        "type_transaction": "NORMAL",
+        "status": "ACTIVE",
+        "membership_uuid_owner": "mem-a"
+      }
+    },
+    {
+      "RegistryEntry": {
+        "uuid": "e-11",
+        "id": 111,
+        "date": "2026-12-10 09:00:00.000000",
+        "description": "Con adjunto",
+        "amount": {
+          "value": "-25.00",
+          "currency": "EUR"
+        },
+        "type_transaction": "NORMAL",
+        "status": "ACTIVE",
+        "membership_uuid_owner": "mem-a",
+        "attachment": [
+          {
+            "id": 99,
+            "attachment": {
+              "uuid": "att-1",
+              "content_type": "image/png"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "RegistryEntry": {
+        "uuid": "e-12",
+        "id": 112,
+        "date": "2026-12-11 12:00:00.000000",
+        "description": "Café",
+        "amount": {
+          "value": "-3.50",
+          "currency": "EUR"
+        },
+        "type_transaction": "NORMAL",
+        "status": "ACTIVE",
+        "membership_uuid_owner": "mem-a"
+      }
+    },
+    {
+      "RegistryEntry": {
+        "uuid": "e-13",
+        "id": 113,
+        "date": "2026-12-11 12:00:00.000000",
+        "description": "Té",
+        "amount": {
+          "value": "-3.50",
+          "currency": "EUR"
+        },
+        "type_transaction": "NORMAL",
+        "status": "ACTIVE",
+        "membership_uuid_owner": "mem-b"
+      }
+    }
+  ]
+}
