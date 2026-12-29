@@ -39,6 +39,10 @@ Not in this phase: categories, the category column/pill and category filters (Ph
 - **D-15:** Deploy via Vercel's GitHub integration: pushes to `main` deploy to production, PRs get preview URLs. The user connects the repo in Vercel (human action).
 - **D-16:** Use the default `*.vercel.app` URL (e.g. expenses-bridge.vercel.app); no custom domain.
 - **D-17:** The spike saves a redacted copy of the real tricount response as a git-ignored fixture. Local development reads that fixture by default; an env switch enables live proxy calls with separate dev credentials (dev and prod never share a device token).
+- **D-18:** The entry-count and "matches Tricount" counting policy (which rows count: expenses only vs. all visible rows) is decided during execution at the plan 01-07 checkpoint (the counting-policy checkpoint, numbered 01-05 before plan 01-01 was split into three plans), by comparing candidate totals and counts with the Tricount app on real data. The chosen policy is then recorded in the plan SUMMARY.
+- **D-19:** `TRICOUNT_ALLOWED_TOKENS` is stored as a Vercel env var of type **Secret** (share tokens act as bearer secrets).
+- **D-20:** The `/api/tricount` function runs in Vercel region `cdg1` (Paris).
+- **D-21:** Keep both refresh rate-limit guards: the "Actualizar" button is disabled for 30 s after each press, and the proxy caches each token's snapshot for 30 s with in-flight request de-duplication. Both exist to avoid Tricount 429s.
 
 ### Claude's Discretion
 - Visual style (colors, typography, dark mode details) within a clean, phone-first look; may borrow from the "Pagos y gastos" artifact's palette.

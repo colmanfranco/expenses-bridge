@@ -30,14 +30,16 @@ Decimal phases appear between their surrounding integers in numeric order.
   4. A token that is not on the server allowlist is rejected without reaching Tricount, and no Tricount credential (app UUID, device token, session token) appears in the browser bundle, any network response or localStorage.
   5. After the function sits idle (cold start) the app still loads data using only the server env credentials produced by the one-time local registration script, and a 422 caused by a stale User-Agent is fixed by changing one env var and redeploying, with no code change.
 **Notes**: Starts with the one-time local registration script and a live spike against the real tricount: entry count versus the Tricount app, `type_transaction` and `status` distribution (including whether deleted entries appear), pagination or truncation, date format and timezone, and payload size against the 4.5 MB response cap. The spike captures a redacted, git-ignored fixture so later UI work never spends the upstream rate limit.
-**Plans**: 5 plans
+**Plans**: 7 plans
 
 Plans:
-- [ ] 01-01-PLAN.md — Walking skeleton: package-legitimacy gate, scaffold, allowlisted read-only proxy and paste-to-list tracer with a stubbed upstream, dev fixture mode
-- [ ] 01-02-PLAN.md — Registration and capture scripts, session handling, status mapping and snapshot cache, smoke and bundle-secret checks
-- [ ] 01-03-PLAN.md — User registers and deploys to Vercel, live spike against the real tricount, deployed smoke tracer, 01-SPIKE.md and README runbook
-- [ ] 01-04-PLAN.md — Remembered tricount, cached last snapshot, refresh with cooldown, Spanish stale/error banner and header
-- [ ] 01-05-PLAN.md — Counting-policy decision against the Tricount app, cent-exact ledger, month-grouped list sortable by date or amount, excluded counts
+- [ ] 01-01-PLAN.md — Walking skeleton scaffold: package-legitimacy gate, Vite/React/TypeScript toolchain, Vitest projects, Biome, public-registry lockfile, function region cdg1
+- [ ] 01-02-PLAN.md — Walking skeleton tracer: paste box, allowlisted read-only proxy and stubbed upstream to title and entry count
+- [ ] 01-03-PLAN.md — Local dev fixture API (live mode opt-in) and lock-down tests for the proxy gate, projection, deployed entry and token parser
+- [ ] 01-04-PLAN.md — Registration and capture scripts, session handling, status mapping and snapshot cache, smoke and bundle-secret checks
+- [ ] 01-05-PLAN.md — User registers and deploys to Vercel, live spike against the real tricount, deployed smoke tracer, 01-SPIKE.md and README runbook
+- [ ] 01-06-PLAN.md — Remembered tricount, cached last snapshot, refresh with cooldown, Spanish stale/error banner and header
+- [ ] 01-07-PLAN.md — Counting-policy decision against the Tricount app, cent-exact ledger, month-grouped list sortable by date or amount, excluded counts
 **UI hint**: yes
 
 ### Phase 2: Categorize Expenses

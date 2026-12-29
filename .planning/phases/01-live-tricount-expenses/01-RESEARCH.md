@@ -558,14 +558,17 @@ Not applicable: greenfield phase, no rename or migration.
 1. **Which entries count toward the "entry count" in the header (D-02) and the "matches Tricount" check?**
    - What we know: the app shows a list; BALANCE and INCOME are shown greyed (D-11); INACTIVE presumably hidden.
    - What's unclear: whether the app's own count includes settlements and income.
-   - Recommendation: the spike prints counts per kind and status; the user states which count the app shows. The user rules on the definition. No CONTEXT.md decision covers it.
+   - Recommendation: the spike prints counts per kind and status; the user states which count the app shows. The user rules on the definition.
+   - **RESOLVED (D-18):** the counting policy and the entry-count definition are decided during execution at the counting-policy checkpoint (plan 01-07), by comparing candidate totals and counts with the Tricount app on real data; the chosen policy is recorded in that plan's SUMMARY.
 2. **Should the `?token=` share token be treated as a secret in env (Secret type) for `TRICOUNT_ALLOWED_TOKENS`?**
    - What we know: tokens act as bearer secrets for the tricount.
    - What's unclear: the user's preference; the CONTEXT only names the variable.
    - Recommendation: Secret type; user confirms.
+   - **RESOLVED (D-19):** `TRICOUNT_ALLOWED_TOKENS` is stored as a Vercel env var of type Secret.
 3. **Function region.** Hobby allows one region [CITED: vercel.com/docs/functions/configuring-functions/region]; default is `iad1`. Suggest a European region (for example `cdg1`) via `vercel.json` `"regions"`, but whether Tricount's backend or egress prefers one is unmeasured; the spike measures latency. User ruling or accept the recommendation.
+   - **RESOLVED (D-20):** the `/api/tricount` function runs in Vercel region `cdg1` (Paris).
 
-No CONTEXT.md decision resolves these (D-01 to D-17 do not cover them).
+The user ruled on all three questions; the rulings are recorded as D-18, D-19 and D-20 in 01-CONTEXT.md.
 
 ## Sources
 
