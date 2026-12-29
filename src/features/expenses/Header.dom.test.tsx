@@ -1,0 +1,147 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
+import { App } from '../../App.tsx';
+import { useAppStore } from '../../state/appStore.ts';
+import { Header, REFRESH_COOLDOWN_MS } from './Header.tsx';
+
+const TOKEN = 'tSYNTH12345';
+const START = Date.parse('2026-12-29T12:00:00.000Z');
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+function advance(ms: number) {
+  act(() => {
+    vi.advanceTimersByTime(ms);
+  });
+}
+
+describe('Header', () => {
+  let onRefresh: ReturnType<typeof vi.fn>;
+  let onChange: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(START);
+    onRefresh = vi.fn();
+    onChange = vi.fn();
+  });
+
+  function renderHeader(props: { fetchedAt?: string; isFetching?: boolean } = {}) {
+    const element = (isFetching: boolean) => (
+      <Header
+        title="Casa (sintético)"
+        memberNames={['Persona A', 'Persona B']}
+        fetchedAt={props.fetchedAt ?? new Date(START - 5 * 60_000).toISOString()}
+        isFetching={isFetching}
+        onRefresh={onRefresh}
+        onChange={onChange}
+      />
+    );
+    const view = render(element(props.isFetching ?? false));
+    return { ...view, setFetching: (value: boolean) => view.rerender(element(value)) };
+  }
+
+  it('shows the title and both member names', () => {
+    renderHeader();
+    expect(screen.getByRole('heading', { name: 'Casa (sintético)' })).toBeInTheDocument();
+    expect(screen.getByText('Persona A y Persona B')).toBeInTheDocument();
+  });
+
+  it('shows how long ago the data was fetched', () => {
+    renderHeader();
+    expect(screen.getByText('Actualizado hace 5 min')).toBeInTheDocument();
+  });
+
+  it('disables refresh for exactly 30 s after a press that falls between two clock ticks', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderHeader();
+    advance(400);
+
+    const button = screen.getByRole('button', { name: '↻ Actualizar' });
+    await user.click(button);
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('title', 'Espera unos segundos antes de volver a actualizar');
+
+    advance(REFRESH_COOLDOWN_MS - 1);
+    expect(button).toBeDisabled();
+    advance(1);
+    expect(button).toBeEnabled();
+  });
+
+  it('disables refresh while a fetch runs', () => {
+    const { setFetching } = renderHeader({ isFetching: true });
+    expect(screen.getByRole('button', { name: '↻ Actualizar' })).toBeDisabled();
+    setFetching(false);
+    expect(screen.getByRole('button', { name: '↻ Actualizar' })).toBeEnabled();
+  });
+
+  it('calls onChange when Cambiar is pressed', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderHeader();
+    await user.click(screen.getByRole('button', { name: 'Cambiar' }));
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Cambiar in the app', () => {
+  let fetchResponse: () => Promise<Response>;
+
+  beforeEach(() => {
+    localStorage.clear();
+    useAppStore.setState({ activeToken: null });
+    localStorage.setItem('eb:app', JSON.stringify({ state: { activeToken: TOKEN }, version: 1 }));
+    localStorage.setItem(
+      `eb:snap:${TOKEN}`,
+      JSON.stringify({ v: 1, data: { savedAtMs: Date.now(), snapshot: syntheticSnapshot } }),
+    );
+    void useAppStore.persist.rehydrate();
+    fetchResponse = async () => new Response(JSON.stringify(syntheticSnapshot), { status: 200 });
+    vi.stubGlobal('fetch', () => fetchResponse());
+  });
+
+  function renderApp() {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <App />
+      </QueryClientProvider>,
+    );
+  }
+
+  it('returns to the paste box and keeps every stored key of the previous token', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await user.click(await screen.findByRole('button', { name: 'Cambiar' }));
+
+    expect(screen.getByLabelText('Pega el enlace de tu Tricount')).toBeInTheDocument();
+    expect(useAppStore.getState().activeToken).toBeNull();
+    expect(JSON.parse(localStorage.getItem('eb:app') as string).state.activeToken).toBeNull();
+    expect(localStorage.getItem(`eb:snap:${TOKEN}`)).not.toBeNull();
+  });
+
+  it('does not re-remember the token when a background refresh finishes after Cambiar', async () => {
+    let resolveFetch!: (response: Response) => void;
+    fetchResponse = () =>
+      new Promise<Response>((resolve) => {
+        resolveFetch = resolve;
+      });
+    const user = userEvent.setup();
+    renderApp();
+    await user.click(await screen.findByRole('button', { name: 'Cambiar' }));
+
+    await act(async () => {
+      resolveFetch(new Response(JSON.stringify(syntheticSnapshot), { status: 200 }));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(useAppStore.getState().activeToken).toBeNull();
+    expect(screen.getByLabelText('Pega el enlace de tu Tricount')).toBeInTheDocument();
+  });
+});
