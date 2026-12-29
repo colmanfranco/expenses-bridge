@@ -1,0 +1,32 @@
+import { useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import type { Snapshot } from '../../shared/snapshot.ts';
+import { useAppStore } from '../state/appStore.ts';
+import { readSnapshot, writeSnapshot } from '../storage/snapshotCache.ts';
+import { type ApiError, fetchSnapshot } from './fetchSnapshot.ts';
+
+// Stale-while-revalidate (D-05): the cached snapshot is the initial data, and staleTime 0 makes
+// TanStack Query refetch on mount in the background. The cache write and the remembered token
+// happen inside queryFn, so a token is remembered only after a successful load (DATA-01).
+// No retries and no automatic refetches (D-08, T-01-24).
+export function useSnapshot(token: string | null) {
+  const cached = useMemo(() => (token ? readSnapshot(localStorage, token) : null), [token]);
+
+  return useQuery<Snapshot, ApiError>({
+    queryKey: ['snapshot', token],
+    queryFn: async () => {
+      const activeToken = token as string;
+      const snapshot = await fetchSnapshot(activeToken);
+      writeSnapshot(localStorage, activeToken, snapshot, Date.now());
+      useAppStore.getState().setActiveToken(activeToken);
+      return snapshot;
+    },
+    initialData: cached?.snapshot,
+    initialDataUpdatedAt: cached?.savedAtMs,
+    staleTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    enabled: token !== null,
+  });
+}

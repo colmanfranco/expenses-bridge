@@ -4,7 +4,9 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createProxy } from '../server/handler.ts';
 import syntheticRegistry from '../tests/fixtures/synthetic-registry.json';
+import syntheticSnapshot from '../tests/fixtures/synthetic-snapshot.json';
 import { App } from './App.tsx';
+import { useAppStore } from './state/appStore.ts';
 
 const ENV = {
   TRICOUNT_ALLOWED_TOKENS: 'tSYNTH12345',
@@ -12,17 +14,42 @@ const ENV = {
   TRICOUNT_DEVICE_TOKEN: 'DEVICE-FAKE-222',
 };
 
+const TOKEN = 'tSYNTH12345';
+
 function json(body: unknown): Response {
   return new Response(JSON.stringify(body), { status: 200 });
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+// Seeds what a previous successful load leaves behind, then rehydrates the store from it.
+function seedRemembered(token = TOKEN, snapshot: unknown = syntheticSnapshot) {
+  localStorage.setItem('eb:app', JSON.stringify({ state: { activeToken: token }, version: 1 }));
+  localStorage.setItem(
+    `eb:snap:${token}`,
+    JSON.stringify({ v: 1, data: { savedAtMs: Date.now(), snapshot } }),
+  );
+  void useAppStore.persist.rehydrate();
 }
 
 describe('paste box to proxy to UI', () => {
   let upstreamCalls: number;
   let browserFetchCalls: number;
+  // When set, replaces the in-process proxy as the browser's fetch.
+  let browserFetchOverride: ((input: RequestInfo | URL) => Promise<Response>) | null;
 
   beforeEach(() => {
     upstreamCalls = 0;
     browserFetchCalls = 0;
+    browserFetchOverride = null;
+    localStorage.clear();
+    useAppStore.setState({ activeToken: null });
     vi.spyOn(console, 'error').mockImplementation(() => {});
 
     // Upstream is always a stub: jsdom's AbortSignal is not Node's, so a real fetch would reject it.
@@ -43,6 +70,7 @@ describe('paste box to proxy to UI', () => {
     const proxy = createProxy({ env: ENV, fetch: upstreamStub });
     vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
       browserFetchCalls += 1;
+      if (browserFetchOverride) return browserFetchOverride(input);
       return proxy.handle(new Request(new URL(String(input), 'http://localhost')));
     });
   });
@@ -60,7 +88,7 @@ describe('paste box to proxy to UI', () => {
 
   function renderApp() {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(
+    return render(
       <QueryClientProvider client={client}>
         <App />
       </QueryClientProvider>,
@@ -102,5 +130,69 @@ describe('paste box to proxy to UI', () => {
 
     await vi.waitFor(() => expect(alertText()).toContain('Ese enlace no parece de Tricount'));
     expect(browserFetchCalls).toBe(0);
+  });
+
+  it('(d) shows the remembered tricount at once and swaps in fresh data quietly', async () => {
+    seedRemembered();
+    const pending = deferred<Response>();
+    browserFetchOverride = () => pending.promise;
+    renderApp();
+
+    expect(screen.getByRole('heading', { name: 'Casa (sintético)' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Pega el enlace de tu Tricount')).not.toBeInTheDocument();
+
+    pending.resolve(
+      json({
+        ...syntheticSnapshot,
+        registry: { ...syntheticSnapshot.registry, title: 'Casa (actualizado)' },
+      }),
+    );
+    expect(await screen.findByRole('heading', { name: 'Casa (actualizado)' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Pega el enlace de tu Tricount')).not.toBeInTheDocument();
+    expect(localStorage.getItem(`eb:snap:${TOKEN}`)).toContain('Casa (actualizado)');
+  });
+
+  it('(e) remembers a token after a successful load and reopens without the paste box', async () => {
+    const user = userEvent.setup();
+    const first = renderApp();
+    await user.type(screen.getByLabelText('Pega el enlace de tu Tricount'), TOKEN);
+    await user.click(screen.getByRole('button', { name: 'Cargar' }));
+    await screen.findByRole('heading', { name: 'Casa (sintético)' });
+
+    expect(localStorage.getItem('eb:app')).toContain(TOKEN);
+    expect(localStorage.getItem(`eb:snap:${TOKEN}`)).not.toBeNull();
+
+    first.unmount();
+    browserFetchOverride = () => deferred<Response>().promise;
+    renderApp();
+    expect(screen.getByRole('heading', { name: 'Casa (sintético)' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Pega el enlace de tu Tricount')).not.toBeInTheDocument();
+  });
+
+  it('(f) never remembers a token the proxy rejects', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await user.type(screen.getByLabelText('Pega el enlace de tu Tricount'), 'tOTHER99999');
+    await user.click(screen.getByRole('button', { name: 'Cargar' }));
+    await vi.waitFor(() => expect(alertText()).toContain('TRICOUNT_ALLOWED_TOKENS'));
+
+    expect(useAppStore.getState().activeToken).toBeNull();
+    expect(localStorage.getItem('eb:snap:tOTHER99999')).toBeNull();
+  });
+
+  it('(g) stores no Tricount credential in localStorage', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await user.type(screen.getByLabelText('Pega el enlace de tu Tricount'), TOKEN);
+    await user.click(screen.getByRole('button', { name: 'Cargar' }));
+    await screen.findByRole('heading', { name: 'Casa (sintético)' });
+
+    expect(localStorage.length).toBeGreaterThan(0);
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const value = localStorage.getItem(localStorage.key(i) as string) ?? '';
+      expect(value).not.toContain('APPID-FAKE-111');
+      expect(value).not.toContain('DEVICE-FAKE-222');
+      expect(value).not.toContain('SESSION-FAKE-333');
+    }
   });
 });

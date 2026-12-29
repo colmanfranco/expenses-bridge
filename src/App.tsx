@@ -1,22 +1,19 @@
-import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import type { Snapshot } from '../shared/snapshot.ts';
-import { type ApiError, fetchSnapshot } from './data/fetchSnapshot.ts';
+import { useSnapshot } from './data/useSnapshot.ts';
 import { PasteBox } from './features/setup/PasteBox.tsx';
 import { errorMessage, es } from './i18n/es.ts';
+import { useAppStore } from './state/appStore.ts';
 
 export function App() {
-  const [token, setToken] = useState<string | null>(null);
-  const query = useQuery<Snapshot, ApiError>({
-    queryKey: ['snapshot', token],
-    queryFn: () => fetchSnapshot(token as string),
-    enabled: token !== null,
-  });
+  const activeToken = useAppStore((state) => state.activeToken);
+  const [pendingToken, setPendingToken] = useState<string | null>(null);
+  const token = pendingToken ?? activeToken;
+  const query = useSnapshot(token);
 
   // Submitting the same token again after a failure must retry, since the query key is unchanged.
   const submit = (next: string) => {
     if (next === token) void query.refetch();
-    else setToken(next);
+    else setPendingToken(next);
   };
 
   if (!query.data) {
