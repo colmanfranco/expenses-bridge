@@ -81,7 +81,7 @@ export async function login(creds: Credentials, fetchFn: typeof fetch): Promise<
 // Returns the Registry value, or null when upstream answered with no Registry (unknown token).
 export async function fetchRegistry(
   shareToken: string,
-  session: Session,
+  session: Pick<Session, 'token' | 'userId'>,
   creds: Credentials,
   fetchFn: typeof fetch,
 ): Promise<unknown | null> {

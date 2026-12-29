@@ -107,6 +107,16 @@ describe('proxy session, cache and status mapping', () => {
       expect(first.fetchedAt).toBe(second.fetchedAt);
     });
 
+    it('shares one login between concurrent requests for different allowlisted tokens', async () => {
+      const s = setup({}, { ...ENV, TRICOUNT_ALLOWED_TOKENS: 'tSYNTH12345,tSYNTH67890' });
+      const [a, b] = await Promise.all([
+        s.get(),
+        s.proxy.handle(new Request('http://localhost/api/tricount?token=tSYNTH67890')),
+      ]);
+      expect([a.status, b.status]).toEqual([200, 200]);
+      expect(s.counts).toEqual({ login: 1, registry: 2 });
+    });
+
     it('serves a second call within 30 s from the cache with zero upstream calls', async () => {
       const s = setup();
       const first = await (await s.get()).json();
