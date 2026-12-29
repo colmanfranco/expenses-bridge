@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Live Tricount Expenses
 status: executing
-stopped_at: Completed 01-03-PLAN.md
-last_updated: "2026-12-29T16:02:51.148Z"
+stopped_at: Completed 01-04-PLAN.md
+last_updated: "2026-12-29T16:09:35.525Z"
 last_activity: 2026-12-29
 last_activity_desc: Phase 01 execution started
-state_head: 79390163f33dbe74cd22a22492e4978a373df619
+state_head: 1ff1749166723b62df483154224439f1506af3b0
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 7
-  completed_plans: 3
-  percent: 14
+  completed_plans: 4
+  percent: 19
 ---
 
 # Project State
@@ -28,11 +28,11 @@ See: .planning/PROJECT.md (updated 2026-12-29)
 ## Current Position
 
 Phase: 01 (Live Tricount Expenses) — EXECUTING
-Plan: 4 of 7
+Plan: 5 of 7
 Status: In progress
 Last activity: 2026-12-29 — Phase 01 execution started
 
-Progress: [█░░░░░░░░░] 14%
+Progress: [██░░░░░░░░] 19%
 
 ## Performance Metrics
 
@@ -59,6 +59,7 @@ Progress: [█░░░░░░░░░] 14%
 | Phase 01 P01 | 12 min | 2 tasks | 14 files |
 | Phase 01 P02 | 14 min | 2 tasks | 14 files |
 | Phase 01 P03 | 10min | 2 tasks | 7 files |
+| Phase 01 P04 | 5 min | 3 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -75,6 +76,8 @@ Recent decisions affecting current work:
 - [Phase 01]: Plan 01-02: Snapshot v1 kept minimal with string enum-like fields; errors after the credentials check map to 503 UPSTREAM_UNAVAILABLE until plan 01-04; re-submitting the same token after a failure calls query.refetch()
 - [Phase 01]: 01-03: dev server fs.deny restates all Vite 8.4.6 defaults plus '**/.private/**' because setting deny replaces the defaults
 - [Phase 01]: 01-03: dev API fixture mode prefers .private/snapshot.json over the committed synthetic snapshot; live mode only with TRICOUNT_LIVE=1
+- [Phase 01]: 01-04: session manager and 30 s per-token snapshot cache live inside createProxy, keeping createProxy/ProxyDeps signatures; failures (404, 429, auth) are never cached
+- [Phase 01]: 01-04: login 400 maps to UPSTREAM_AUTH, registry 400 to UPSTREAM_UNAVAILABLE; 422 and 429 map the same in both phases
 
 ### Pending Todos
 
@@ -97,6 +100,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-29T16:02:51.131Z
-Stopped at: Completed 01-03-PLAN.md
+Last session: 2026-12-29T16:09:35.503Z
+Stopped at: Completed 01-04-PLAN.md
 Resume file: None
