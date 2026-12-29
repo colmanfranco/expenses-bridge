@@ -195,4 +195,63 @@ describe('paste box to proxy to UI', () => {
       expect(value).not.toContain('SESSION-FAKE-333');
     }
   });
+
+  describe('when Tricount fails', () => {
+    function errorResponse(status: number, code: string): Response {
+      return new Response(JSON.stringify({ error: { code } }), { status });
+    }
+
+    function twoHoursAgoSnapshot() {
+      return {
+        ...syntheticSnapshot,
+        fetchedAt: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+      };
+    }
+
+    it('keeps cached data and explains a 429 with the data age, without retrying', async () => {
+      seedRemembered(TOKEN, twoHoursAgoSnapshot());
+      browserFetchOverride = async () => errorResponse(429, 'UPSTREAM_RATE_LIMITED');
+      renderApp();
+
+      await vi.waitFor(() => expect(alertText()).toContain('No se pudo actualizar'));
+      expect(alertText()).toContain('Tricount está limitando');
+      expect(alertText()).toContain('Mostrando datos de hace 2 h');
+      expect(screen.getByRole('heading', { name: 'Casa (sintético)' })).toBeInTheDocument();
+
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(browserFetchCalls).toBe(1);
+    });
+
+    it('names TRICOUNT_USER_AGENT when Tricount rejects the app version', async () => {
+      seedRemembered(TOKEN, twoHoursAgoSnapshot());
+      browserFetchOverride = async () => errorResponse(502, 'UPSTREAM_CLIENT_OUTDATED');
+      renderApp();
+
+      await vi.waitFor(() => expect(alertText()).toContain('TRICOUNT_USER_AGENT'));
+    });
+
+    it('replaces the data with the message and a retry button when nothing is saved', async () => {
+      const user = userEvent.setup();
+      localStorage.setItem('eb:app', JSON.stringify({ state: { activeToken: TOKEN }, version: 1 }));
+      void useAppStore.persist.rehydrate();
+      browserFetchOverride = async () => errorResponse(503, 'UPSTREAM_UNAVAILABLE');
+      renderApp();
+
+      await vi.waitFor(() => expect(alertText()).toContain('No se pudieron cargar los gastos'));
+      expect(screen.queryByLabelText('Pega el enlace de tu Tricount')).not.toBeInTheDocument();
+      expect(browserFetchCalls).toBe(1);
+
+      await user.click(screen.getByRole('button', { name: '↻ Actualizar' }));
+      await vi.waitFor(() => expect(browserFetchCalls).toBe(2));
+    });
+
+    it('shows a loading state while the remembered tricount loads for the first time', () => {
+      localStorage.setItem('eb:app', JSON.stringify({ state: { activeToken: TOKEN }, version: 1 }));
+      void useAppStore.persist.rehydrate();
+      browserFetchOverride = () => deferred<Response>().promise;
+      renderApp();
+
+      expect(screen.getByText('Cargando gastos…')).toBeInTheDocument();
+    });
+  });
 });
