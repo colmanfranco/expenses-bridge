@@ -22,7 +22,8 @@ const messages: Record<string, string> = {
 };
 
 export function errorMessage(code: string): string {
-  return messages[code] ?? 'Ha ocurrido un error inesperado.';
+  // `code` comes from the response body, so it must not reach inherited keys such as `constructor`.
+  return Object.hasOwn(messages, code) ? messages[code] : 'Ha ocurrido un error inesperado.';
 }
 
 export const es = {
