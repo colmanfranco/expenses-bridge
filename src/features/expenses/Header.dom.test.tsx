@@ -28,6 +28,22 @@ function advance(ms: number) {
   });
 }
 
+// The plan 01-06 props plus the plan 01-07 ones; every direct render spreads it and overrides only
+// what its case tests.
+const baseProps = {
+  title: 'Casa (sintético)',
+  memberNames: ['Persona A', 'Persona B'],
+  fetchedAt: toIsoInstant(START - 5 * 60_000),
+  isFetching: false,
+  onRefresh: () => {},
+  onChange: () => {},
+  clock,
+  totalSpentMinor: 0,
+  entryCount: 0,
+  incomeExcludedCount: 0,
+  warnings: { unreadable: 0, unknownStatus: 0 },
+};
+
 describe('Header', () => {
   let onRefresh: Mock<() => void>;
   let onChange: Mock<() => void>;
@@ -41,19 +57,20 @@ describe('Header', () => {
     onChange = vi.fn<() => void>();
   });
 
-  function renderHeader(props: { fetchedAt?: string; isFetching?: boolean } = {}) {
+  function renderHeader(
+    props: { fetchedAt?: string; isFetching?: boolean } & Partial<typeof baseProps> = {},
+  ) {
+    const { isFetching: initiallyFetching = false, ...overrides } = props;
     const element = (isFetching: boolean) => (
       <Header
-        title="Casa (sintético)"
-        memberNames={['Persona A', 'Persona B']}
-        fetchedAt={props.fetchedAt ?? toIsoInstant(START - 5 * 60_000)}
+        {...baseProps}
+        {...overrides}
         isFetching={isFetching}
         onRefresh={onRefresh}
         onChange={onChange}
-        clock={clock}
       />
     );
-    const view = render(element(props.isFetching ?? false));
+    const view = render(element(initiallyFetching));
     return { ...view, setFetching: (value: boolean) => view.rerender(element(value)) };
   }
 
@@ -90,6 +107,67 @@ describe('Header', () => {
     expect(screen.getByRole('button', { name: '↻ Actualizar' })).toBeDisabled();
     setFetching(false);
     expect(screen.getByRole('button', { name: '↻ Actualizar' })).toBeEnabled();
+  });
+
+  it('shows the total spent and the entry count', () => {
+    renderHeader({ totalSpentMinor: 123_450, entryCount: 12 });
+    // queryBy + not.toBeNull keeps the failure message on one line, which RED-evidence parsing needs.
+    expect(screen.queryByText(/^Total gastado 1\.234,50\s€$/)).not.toBeNull();
+    expect(screen.queryByText('12 movimientos')).not.toBeNull();
+  });
+
+  it('uses the singular for one entry', () => {
+    renderHeader({ entryCount: 1 });
+    expect(screen.getByText('1 movimiento')).toBeInTheDocument();
+  });
+
+  it('shows a zero total and no entries for an empty tricount', () => {
+    renderHeader();
+    expect(screen.getByText(/^Total gastado 0,00\s€$/)).toBeInTheDocument();
+    expect(screen.getByText('0 movimientos')).toBeInTheDocument();
+  });
+
+  it.each([
+    [0, null],
+    [1, '1 ingreso excluido'],
+    [3, '3 ingresos excluidos'],
+  ])('shows %i excluded income as %j', (count, text) => {
+    renderHeader({ incomeExcludedCount: count });
+    if (text === null) expect(screen.queryByText(/excluido/)).toBeNull();
+    else expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it('warns about entries that could not be read and do not count', () => {
+    renderHeader({ warnings: { unreadable: 2, unknownStatus: 0 } });
+    expect(
+      screen.getByText(
+        'Atención: 2 movimientos no se han podido leer o no se reconocen y no cuentan en el total.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/estado nuevo/)).toBeNull();
+  });
+
+  it('uses the singular when exactly one entry is unreadable', () => {
+    renderHeader({ warnings: { unreadable: 1, unknownStatus: 0 } });
+    expect(
+      screen.getByText(
+        'Atención: 1 movimiento no se ha podido leer o no se reconoce y no cuenta en el total.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('warns about entries with a new status that do count', () => {
+    renderHeader({ warnings: { unreadable: 0, unknownStatus: 3 } });
+    expect(
+      screen.getByText('3 movimientos tienen un estado nuevo y sí cuentan en el total.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Atención/)).toBeNull();
+  });
+
+  it('shows no warning when everything was read', () => {
+    renderHeader();
+    expect(screen.queryByText(/Atención/)).toBeNull();
+    expect(screen.queryByText(/estado nuevo/)).toBeNull();
   });
 
   it('calls onChange when Cambiar is pressed', async () => {
