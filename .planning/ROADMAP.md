@@ -69,26 +69,46 @@ Plans:
   4. User can create and rename a custom category with a color and use it like a predefined one; deleting it shows how many expenses use it and moves them to a chosen category (default "Sin categoría"), while predefined categories offer no delete.
   5. Tags survive a page reload and a refresh from Tricount, and user can export them to a JSON file and import that file on the partner's device to get the same categories and assignments.
 **Notes**: Tune the keyword suggestion table against the real distinct-name list from the Phase 1 fixture.
-**Plans**: 6 plans
+**Plans**: 14 plans
 
 Plans:
 **Wave 1**
-- [ ] 02-01-PLAN.md — Tracer: category pill and bottom sheet tag a name with a predefined category, persisted per tricount in versioned, validated 'eb:tags' with backups
+- [ ] 02-01-PLAN.md — Tracer contract: Tricount category and custom text travel through the proxy snapshot into every ledger row
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 02-02-PLAN.md — "Solo este | Todos" exceptions, Tricount category and custom text through the proxy shown locked ("desde Tricount"), D-02 precedence
+- [ ] 02-02-PLAN.md — Categorization resolver: name key, category catalog, tags reducers, Tricount > exception > rule > none precedence (SHOPPING/INSURANCE/OTHER unmapped)
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 02-03-PLAN.md — Keyword suggestions as dashed pills, pending strip and review sheet to confirm in bulk (table tuned locally, brand and generic words only)
+- [ ] 02-03-PLAN.md — Persisted 'eb:tags' store and a category pill on every expense row (exception dot, locked "desde Tricount", SETTLED taggable)
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 02-04-PLAN.md — Search and category/payer/period filters for both views, group-by-name view with undecided names first and inline expansion
+- [ ] 02-04-PLAN.md — Tag a name from its row through the bottom sheet, with the explicit "Sin categoría" chip
+- [ ] 02-05-PLAN.md — Stored tags validated per tricount, broken entries backed up, v1 fixture and migrate step
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 02-05-PLAN.md — Custom categories: create from the tagging sheet, Categorías screen to rename, recolor and delete with a move target
+- [ ] 02-06-PLAN.md — "Solo este | Todos" scope toggle: per-expense exceptions from the row's sheet
+- [ ] 02-07-PLAN.md — Keyword suggestions as dashed pills and pending names (table tuned locally, brand and generic words only)
 
 **Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 02-06-PLAN.md — Tags export/import JSON file with validation and replace confirmation, end-of-phase iPhone Safari check
+- [ ] 02-08-PLAN.md — Suggestion strip and review sheet to confirm suggestions in bulk
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 02-09-PLAN.md — Search and category/payer/period filters with a summary line
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [ ] 02-10-PLAN.md — Group-by-name view: undecided names first, inline expansion, tag whole names
+
+**Wave 9** *(blocked on Wave 8 completion)*
+- [ ] 02-11-PLAN.md — Create a custom category from the tagging sheet and assign it in one step
+
+**Wave 10** *(blocked on Wave 9 completion)*
+- [ ] 02-12-PLAN.md — Categorías screen from the header: usage per category, create, predefined not deletable
+
+**Wave 11** *(blocked on Wave 10 completion)*
+- [ ] 02-13-PLAN.md — Rename, recolor and delete custom categories with a move target
+
+**Wave 12** *(blocked on Wave 11 completion)*
+- [ ] 02-14-PLAN.md — Tags export/import JSON file with validation and replace confirmation, end-of-phase iPhone Safari check
 **UI hint**: yes
 
 ### Phase 3: Spending Insights
