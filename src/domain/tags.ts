@@ -47,6 +47,19 @@ export function setException(tags: TagsData, rowId: string, categoryId: string):
   return { ...tags, exceptions: { ...tags.exceptions, [rowId]: categoryId } };
 }
 
+// Bulk confirm (D-12, CAT-06): every choice becomes a name rule in one spread-built map (fromEntries
+// and spread both define own properties), so a name such as 'constructor' stays an own key and the input is never touched. Exceptions, categories and
+// `excluded` are kept; the same choices twice give deep-equal tags.
+export function confirmSuggestions(
+  tags: TagsData,
+  choices: readonly { nameKey: string; categoryId: string }[],
+): TagsData {
+  const written = Object.fromEntries(
+    choices.map(({ nameKey, categoryId }) => [nameKey, categoryId]),
+  );
+  return { ...tags, nameRules: { ...tags.nameRules, ...written } };
+}
+
 // Persisted shape of one tricount's entry (STOR-01). Max lengths and array caps bound what a
 // hand-edited or corrupted blob can make the app hold, except for the record KEYS: a name key comes
 // from a Tricount description and an exception key from an entry id, both unbounded text the writer

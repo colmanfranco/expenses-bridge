@@ -1,6 +1,11 @@
 import { useMemo, useState } from 'react';
 import { categoryById } from '../../domain/categories.ts';
-import { type CategorizedRow, categorizeRows, scopeCount } from '../../domain/categorize.ts';
+import {
+  type CategorizedRow,
+  categorizeRows,
+  pendingSuggestions,
+  scopeCount,
+} from '../../domain/categorize.ts';
 import { formatEur, monthLabel } from '../../domain/format.ts';
 import { groupByMonth, sortExpenses } from '../../domain/list.ts';
 import type { Ledger } from '../../domain/normalize.ts';
@@ -8,6 +13,8 @@ import { es } from '../../i18n/es.ts';
 import { useTags, useTagsStore } from '../../state/tagsStore.ts';
 import { CategorySheet } from './CategorySheet.tsx';
 import { ExpenseRow } from './ExpenseRow.tsx';
+import { ReviewSheet } from './ReviewSheet.tsx';
+import { SuggestionStrip } from './SuggestionStrip.tsx';
 
 type SortBy = 'date' | 'amount';
 
@@ -18,9 +25,13 @@ export function ExpenseList({ ledger, token }: { ledger: Ledger; token: string }
   const tags = useTags(token);
   const assignName = useTagsStore((s) => s.assignName);
   const setException = useTagsStore((s) => s.setException);
+  const confirmSuggestions = useTagsStore((s) => s.confirmSuggestions);
+  const [reviewOpen, setReviewOpen] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const [target, setTarget] = useState<CategorizedRow | null>(null);
   const rows = useMemo(() => categorizeRows(ledger.rows, tags), [ledger.rows, tags]);
+  // Derived over every row: the strip ignores any filter and nothing here is stored (D-12).
+  const pending = useMemo(() => pendingSuggestions(rows), [rows]);
 
   if (ledger.rows.length === 0) {
     return <p className="text-gray-600">{es.noMovements}</p>;
@@ -33,6 +44,7 @@ export function ExpenseList({ ledger, token }: { ledger: Ledger; token: string }
 
   return (
     <div className="space-y-3">
+      <SuggestionStrip count={pending.length} onOpen={() => setReviewOpen(true)} />
       <div className="flex items-center gap-2 text-sm">
         {options.map(({ by, label }) => (
           <button
@@ -76,6 +88,17 @@ export function ExpenseList({ ledger, token }: { ledger: Ledger; token: string }
       <p role="status" className="sr-only">
         {announcement}
       </p>
+      {reviewOpen && (
+        <ReviewSheet
+          pending={pending}
+          custom={tags.customCategories}
+          onConfirm={(choices) => {
+            confirmSuggestions(token, choices);
+            setReviewOpen(false);
+          }}
+          onClose={() => setReviewOpen(false)}
+        />
+      )}
       {target !== null && (
         <CategorySheet
           key={target.id}

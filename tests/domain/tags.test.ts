@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assignName, EMPTY_TAGS, setException } from '../../src/domain/tags.ts';
+import { assignName, confirmSuggestions, EMPTY_TAGS, setException } from '../../src/domain/tags.ts';
 
 describe('assignName', () => {
   it('returns a new object and leaves its input unchanged', () => {
@@ -85,5 +85,56 @@ describe('assignName with fromRowId (D-06)', () => {
   it('leaves exceptions alone when no row id is given', () => {
     const pinned = pinnedTags();
     expect(assignName(pinned, 'lorem', 'std:ocio').exceptions).toEqual(pinned.exceptions);
+  });
+});
+
+describe('confirmSuggestions (D-12, CAT-06)', () => {
+  const base = () => setException(assignName(EMPTY_TAGS, 'ruled', 'std:salud'), 'x-1', 'std:hogar');
+
+  it('writes every choice and keeps the other rules and exceptions', () => {
+    const next = confirmSuggestions(base(), [
+      { nameKey: 'mercadona', categoryId: 'std:supermercado' },
+      { nameKey: 'taxi', categoryId: 'std:transporte' },
+    ]);
+    expect(next.nameRules).toEqual({
+      ruled: 'std:salud',
+      mercadona: 'std:supermercado',
+      taxi: 'std:transporte',
+    });
+    expect(next.exceptions).toEqual({ 'x-1': 'std:hogar' });
+    expect(next.customCategories).toEqual([]);
+    expect(next.excluded).toEqual([]);
+  });
+
+  it('returns a new object and leaves its input deep-equal to a copy taken before', () => {
+    const input = base();
+    const before = structuredClone(input);
+    const next = confirmSuggestions(input, [{ nameKey: 'taxi', categoryId: 'std:transporte' }]);
+    expect(next).not.toBe(input);
+    expect(next.nameRules).not.toBe(input.nameRules);
+    expect(input).toEqual(before);
+  });
+
+  it("keeps 'constructor' and '__proto__' as own keys without touching the prototype", () => {
+    const next = confirmSuggestions(EMPTY_TAGS, [
+      { nameKey: 'constructor', categoryId: 'std:ocio' },
+      { nameKey: '__proto__', categoryId: 'std:salud' },
+    ]);
+    expect(Object.hasOwn(next.nameRules, 'constructor')).toBe(true);
+    expect(next.nameRules.constructor).toBe('std:ocio');
+    expect(Object.hasOwn(next.nameRules, '__proto__')).toBe(true);
+    expect(Object.getPrototypeOf(next.nameRules)).toBe(Object.prototype);
+  });
+
+  it('gives deep-equal tags when the same choices are confirmed twice', () => {
+    const choices = [{ nameKey: 'taxi', categoryId: 'std:transporte' }];
+    const once = confirmSuggestions(base(), choices);
+    expect(confirmSuggestions(once, choices)).toEqual(once);
+  });
+
+  it('writes an explicit none as a rule', () => {
+    expect(
+      confirmSuggestions(EMPTY_TAGS, [{ nameKey: 'taxi', categoryId: 'none' }]).nameRules,
+    ).toEqual({ taxi: 'none' });
   });
 });

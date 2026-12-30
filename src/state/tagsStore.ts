@@ -3,6 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { isValidToken } from '../../shared/token.ts';
 import {
   assignName,
+  confirmSuggestions,
   EMPTY_TAGS,
   setException,
   type TagsData,
@@ -20,6 +21,10 @@ type TagsState = {
   quarantine: Quarantine;
   assignName: (token: string, nameKey: string, categoryId: string, fromRowId?: string) => void;
   setException: (token: string, rowId: string, categoryId: string) => void;
+  confirmSuggestions: (
+    token: string,
+    choices: readonly { nameKey: string; categoryId: string }[],
+  ) => void;
 };
 
 // The token is the share token, which is untrusted text once it is a map key: it is read through
@@ -124,6 +129,13 @@ export const useTagsStore = create<TagsState>()(
           byToken: {
             ...s.byToken,
             [token]: setException(tagsFor(s.byToken, token), rowId, categoryId),
+          },
+        })),
+      confirmSuggestions: (token, choices) =>
+        set((s) => ({
+          byToken: {
+            ...s.byToken,
+            [token]: confirmSuggestions(tagsFor(s.byToken, token), choices),
           },
         })),
     }),

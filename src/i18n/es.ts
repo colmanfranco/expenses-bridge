@@ -84,5 +84,18 @@ export const es = {
   crashed:
     'Algo ha fallado al mostrar la app. Pulsa «Volver al inicio» para pegar de nuevo el enlace de tu Tricount.',
   backToStart: 'Volver al inicio',
+  pendingStrip: (n: number) =>
+    n === 1 ? '1 sugerencia pendiente · ' : `${n} sugerencias pendientes · `,
+  reviewAction: 'Revisar',
+  reviewLabel: 'Revisar sugerencias pendientes',
+  reviewTitle: 'Revisar sugerencias',
+  reviewHint: 'Desmarca las que no quieras confirmar o toca la categoría para elegir otra.',
+  selectedCount: (k: number, n: number) => `${k} de ${n} seleccionadas`,
+  selectAll: 'Marcar todas',
+  selectNone: 'Desmarcar todas',
+  confirmSelected: 'Confirmar seleccionadas',
+  noPending: 'No quedan sugerencias pendientes.',
+  namesCount: (n: number) => (n === 1 ? '1 nombre' : `${n} nombres`),
+  timesTotal: (count: number, total: string) => `${count} × · ${total}`,
   refreshCooldown: 'Espera unos segundos antes de volver a actualizar',
 };
