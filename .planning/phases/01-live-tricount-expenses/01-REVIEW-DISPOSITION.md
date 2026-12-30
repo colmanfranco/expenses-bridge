@@ -3,6 +3,34 @@ phase: 01
 review: 01-REVIEW.md
 titles: json
 findings:
+  - id: WR-09
+    severity: warning
+    disposition: open
+    title: "D-24 crash recovery misses a crashed tricount that is not the remembered one"
+  - id: WR-10
+    severity: warning
+    disposition: open
+    title: "D-24's `queryClient.clear()` path has no test, and removing it would not fail any test"
+  - id: WR-11
+    severity: warning
+    disposition: open
+    title: "An in-flight load can silently re-create the snapshot that crash recovery just deleted"
+  - id: WR-12
+    severity: warning
+    disposition: open
+    title: "`errorMessage` looks up server-supplied codes on a plain object, so inherited keys leak through"
+  - id: IN-08
+    severity: info
+    disposition: open
+    title: "Stale polyfill comment left behind by the D-23 change"
+  - id: IN-09
+    severity: info
+    disposition: open
+    title: "Unreachable `disabled={query.isFetching}` on the error-screen retry button"
+  - id: IN-10
+    severity: info
+    disposition: open
+    title: "Test hygiene in `main.dom.test.tsx`: React roots are never unmounted"
   - id: WR-01
     severity: warning
     disposition: fixed
@@ -63,30 +91,37 @@ findings:
     severity: info
     disposition: open
     title: "Small tooling hazards"
-open: 15
-total: 15
-recorded: 2026-12-30T11:21:05.451Z
+open: 17
+total: 22
+recorded: 2026-12-30T12:57:13.698Z
 ---
 
 # Phase 01: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-01 | warning | fixed | Fixed by 01-08 (7455e11); confirmed in 01-REVIEW-GAPS.md |
-| WR-02 | warning | fixed | Fixed by 01-08 (78cf8f5) and 01-09 (f3797ce); confirmed in 01-REVIEW-GAPS.md |
-| WR-03 | warning | fixed | Fixed by 01-09 (cbc6ed6); reload-only per D-22; confirmed in 01-REVIEW-GAPS.md |
-| WR-04 | warning | open | - |
-| WR-05 | warning | open | - |
-| WR-06 | warning | skipped | User decision 2026-12-30: good enough as is |
-| WR-07 | warning | open | - |
-| WR-08 | warning | skipped | User decision 2026-12-30: EUR-only formatting is fine |
-| IN-01 | info | open | - |
-| IN-02 | info | open | - |
-| IN-03 | info | open | - |
-| IN-04 | info | open | - |
-| IN-05 | info | open | - |
-| IN-06 | info | open | - |
-| IN-07 | info | open | - |
+| WR-09 | warning | open | - |
+| WR-10 | warning | open | - |
+| WR-11 | warning | open | - |
+| WR-12 | warning | open | - |
+| IN-08 | info | open | - |
+| IN-09 | info | open | - |
+| IN-10 | info | open | - |
+| WR-01 | warning | fixed | Fixed by 01-08 (7455e11); confirmed in 01-REVIEW-GAPS.md (not in the current review) |
+| WR-02 | warning | fixed | Fixed by 01-08 (78cf8f5) and 01-09 (f3797ce); confirmed in 01-REVIEW-GAPS.md (not in the current review) |
+| WR-03 | warning | fixed | Fixed by 01-09 (cbc6ed6); reload-only per D-22; confirmed in 01-REVIEW-GAPS.md (not in the current review) |
+| WR-04 | warning | open | - (not in the current review) |
+| WR-05 | warning | open | - (not in the current review) |
+| WR-06 | warning | skipped | User decision 2026-12-30: good enough as is (not in the current review) |
+| WR-07 | warning | open | - (not in the current review) |
+| WR-08 | warning | skipped | User decision 2026-12-30: EUR-only formatting is fine (not in the current review) |
+| IN-01 | info | open | - (not in the current review) |
+| IN-02 | info | open | - (not in the current review) |
+| IN-03 | info | open | - (not in the current review) |
+| IN-04 | info | open | - (not in the current review) |
+| IN-05 | info | open | - (not in the current review) |
+| IN-06 | info | open | - (not in the current review) |
+| IN-07 | info | open | - (not in the current review) |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
 Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.
