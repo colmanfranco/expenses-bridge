@@ -97,3 +97,27 @@ export function projectRegistry(registry: unknown, fetchedAt: string): Snapshot 
     diagnostics: { dropped, totalUpstreamEntries: total },
   });
 }
+
+export type EntryIndex = {
+  registryId: number;
+  entries: ReadonlyMap<string, { id: number; type: string; status: string }>;
+};
+
+// Maps each entry uuid to its integer id, type and status, from the same raw registry the snapshot
+// is projected from. The index stays in server memory: numeric ids never enter a Snapshot or a
+// response. A numeric string id is not accepted, so a malformed id can never reach an upstream URL.
+export function indexRegistry(registry: unknown): EntryIndex | null {
+  if (!isObj(registry) || !Number.isSafeInteger(registry.id)) return null;
+  const entries = new Map<string, { id: number; type: string; status: string }>();
+  for (const { key, value } of wrapped(registry.all_registry_entry)) {
+    if (key !== 'RegistryEntry') continue;
+    const uuid = str(value.uuid);
+    if (uuid === '' || !Number.isSafeInteger(value.id)) continue;
+    entries.set(uuid, {
+      id: value.id as number,
+      type: str(value.type_transaction),
+      status: str(value.status),
+    });
+  }
+  return { registryId: registry.id as number, entries };
+}

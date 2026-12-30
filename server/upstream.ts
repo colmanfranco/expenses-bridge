@@ -1,7 +1,8 @@
 import type { Credentials } from './config.ts';
 
-// Host and paths are constants. These two calls (device-token login, registry read) are the only
-// upstream calls in the codebase; the proxy never forwards arbitrary paths or methods.
+// Host and paths are constants. These three calls (device-token login, registry read, category edit
+// of one entry) are the only upstream calls in the codebase; the proxy never forwards arbitrary
+// paths or methods.
 export const TRICOUNT_BASE = 'https://api.tricount.bunq.com';
 
 export class UpstreamError extends Error {
@@ -100,4 +101,31 @@ export async function fetchRegistry(
     }
   }
   return null;
+}
+
+// Integers only (D-15): the ids come from the raw registry, never from the browser, and a
+// non-integer argument must never reach the URL.
+export function registryEntryUrl(userId: number, registryId: number, entryId: number): string {
+  if (![userId, registryId, entryId].every(Number.isSafeInteger)) {
+    throw new Error('non-integer id');
+  }
+  return `${TRICOUNT_BASE}/v1/user/${userId}/registry/${registryId}/registry-entry/${entryId}`;
+}
+
+// Category edit of one entry (D-15). The body is rebuilt from exactly the two category fields, so
+// nothing else about the entry can be sent. The upstream body is never read or returned.
+export async function putRegistryEntry(
+  session: Pick<Session, 'token' | 'userId'>,
+  creds: Credentials,
+  fetchFn: typeof fetch,
+  ids: { registryId: number; entryId: number },
+  write: { category: string; categoryCustom: string },
+): Promise<void> {
+  const response = await fetchFn(registryEntryUrl(session.userId, ids.registryId, ids.entryId), {
+    method: 'PUT',
+    headers: upstreamHeaders(creds, session.token),
+    body: JSON.stringify({ category: write.category, category_custom: write.categoryCustom }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) throw new UpstreamError(response.status);
 }
