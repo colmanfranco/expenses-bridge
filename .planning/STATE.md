@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 current_phase: 02
 current_phase_name: Categorize Expenses
 status: executing
-stopped_at: Completed 02-04-PLAN.md
-last_updated: "2026-12-30T15:48:10.911Z"
+stopped_at: Completed 02-05-PLAN.md
+last_updated: "2026-12-30T15:50:27.580Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 02 execution started
-state_head: 0fc08235ad03b0ec16bd2e95cc307e3432620206
+state_head: 3fc2d373129ea4d50a63e9fd36c96ef7bcea3165
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 23
-  completed_plans: 13
-  percent: 43
+  completed_plans: 14
+  percent: 45
 ---
 
 # Project State
@@ -28,11 +28,11 @@ See: .planning/PROJECT.md (updated 2026-12-30)
 ## Current Position
 
 Phase: 02 (Categorize Expenses) — EXECUTING
-Plan: 5 of 14
+Plan: 6 of 14
 Status: In progress
 Last activity: 2026-12-30 — Phase 02 execution started
 
-Progress: [████░░░░░░] 43%
+Progress: [█████░░░░░] 45%
 
 ## Performance Metrics
 
@@ -69,6 +69,7 @@ Progress: [████░░░░░░] 43%
 | Phase 02 P02 | 14min | 3 tasks | 9 files |
 | Phase 02 P03 | 7 min | 2 tasks | 9 files |
 | Phase 02 P04 | 9min | 2 tasks | 10 files |
+| Phase 02 P05 | 12 min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -103,6 +104,7 @@ Recent decisions affecting current work:
 - [Phase 02]: 02-02: setException always stores the pinned category (D-06); scopeCount leaves Tricount-locked rows out
 - [Phase 02]: 02-03: eb:tags stores byToken[token] = { customCategories, nameRules, exceptions, excluded }; tagsFor reads through Object.hasOwn; non-counting rows dim name/badge/amount/meta, never the pill
 - [Phase 02]: Sheet ref callback is memoized and its onClose ignores a close event that arrives while the dialog is open again (StrictMode re-attach)
+- [Phase 02]: 02-05: invalid stored tags entries are backed up to eb:tags-backup:<key>:<epochMs> then dropped; backup stamp is 0 without native Temporal; v1 migrate is identity, pinned by tests/fixtures/tags.v1.json
 
 ### Pending Todos
 
@@ -132,6 +134,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-30T15:48:10.830Z
-Stopped at: Completed 02-04-PLAN.md
+Last session: 2026-12-30T15:50:27.499Z
+Stopped at: Completed 02-05-PLAN.md
 Resume file: None
