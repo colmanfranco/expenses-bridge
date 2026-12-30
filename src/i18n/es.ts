@@ -33,6 +33,23 @@ export const es = {
   loading: 'Cargando…',
   entries: (n: number) => (n === 1 ? '1 movimiento' : `${n} movimientos`),
   noMovements: 'No hay movimientos en este tricount.',
+  sortDate: 'Fecha',
+  sortAmount: 'Importe',
+  badgeIncome: 'Ingreso',
+  badgeTransfer: 'Liquidación',
+  badgeNotCounted: 'No cuenta',
+  paidBy: (name: string) => `pagó ${name}`,
+  totalSpent: (amount: string) => `Total gastado ${amount}`,
+  incomeExcluded: (n: number) => (n === 1 ? '1 ingreso excluido' : `${n} ingresos excluidos`),
+  // D-02/DATA-09: nothing is left out of the total silently, so each kind of leftover is announced.
+  unreadableWarning: (n: number) =>
+    n === 1
+      ? 'Atención: 1 movimiento no se ha podido leer o no se reconoce y no cuenta en el total.'
+      : `Atención: ${n} movimientos no se han podido leer o no se reconocen y no cuentan en el total.`,
+  unknownStatusWarning: (n: number) =>
+    n === 1
+      ? '1 movimiento tiene un estado nuevo y sí cuenta en el total.'
+      : `${n} movimientos tienen un estado nuevo y sí cuentan en el total.`,
   loadingExpenses: 'Cargando gastos…',
   // D-07: `reason` comes from errorMessage and already ends with a period.
   staleBanner: (reason: string, age: string) =>

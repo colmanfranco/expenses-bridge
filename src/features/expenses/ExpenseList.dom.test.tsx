@@ -20,7 +20,9 @@ function inline(entries: Snapshot['entries']): Ledger {
 }
 
 function rowNamed(name: string): HTMLElement {
-  const item = screen.getAllByRole('listitem').find((li) => within(li).queryByText(name) !== null);
+  const item = screen
+    .getAllByRole('listitem')
+    .find((li) => within(li).queryAllByText(name).length > 0);
   if (!item) throw new Error(`no row named ${name}`);
   return item;
 }

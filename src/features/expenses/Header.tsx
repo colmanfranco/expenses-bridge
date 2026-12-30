@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { formatAge } from '../../domain/format.ts';
+import { formatAge, formatEur } from '../../domain/format.ts';
 import { useNow } from '../../hooks/useNow.ts';
 import { es } from '../../i18n/es.ts';
 
@@ -14,6 +14,10 @@ type Props = {
   isFetching: boolean;
   onRefresh(): void;
   onChange(): void;
+  totalSpentMinor: number;
+  entryCount: number;
+  incomeExcludedCount: number;
+  warnings: { unreadable: number; unknownStatus: number };
   // Injectable clock for the age label; tests pass one because fake timers do not move Temporal.
   clock?: () => number;
 };
@@ -26,6 +30,10 @@ export function Header({
   isFetching,
   onRefresh,
   onChange,
+  totalSpentMinor,
+  entryCount,
+  incomeExcludedCount,
+  warnings,
   clock,
 }: Props) {
   // The clock only drives the age label; the cooldown below does not depend on its ticks.
@@ -69,6 +77,17 @@ export function Header({
           {es.change}
         </button>
       </div>
+      <p className="text-lg font-semibold">{es.totalSpent(formatEur(totalSpentMinor))}</p>
+      <p className="flex flex-wrap gap-x-3 text-sm text-gray-600">
+        <span>{es.entries(entryCount)}</span>
+        {incomeExcludedCount >= 1 && <span>{es.incomeExcluded(incomeExcludedCount)}</span>}
+      </p>
+      {warnings.unreadable > 0 && (
+        <p className="text-sm text-amber-800">{es.unreadableWarning(warnings.unreadable)}</p>
+      )}
+      {warnings.unknownStatus > 0 && (
+        <p className="text-sm text-amber-800">{es.unknownStatusWarning(warnings.unknownStatus)}</p>
+      )}
     </header>
   );
 }

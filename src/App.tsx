@@ -64,6 +64,16 @@ export function App() {
         fetchedAt={query.data.fetchedAt}
         isFetching={query.isFetching}
         onRefresh={() => void query.refetch()}
+        totalSpentMinor={ledger.totalSpentMinor}
+        entryCount={ledger.entryCount}
+        incomeExcludedCount={ledger.incomeExcludedCount}
+        warnings={{
+          unreadable:
+            ledger.diagnostics.dropped +
+            ledger.diagnostics.unknownKindCount +
+            ledger.diagnostics.foreignCurrencyCount,
+          unknownStatus: ledger.diagnostics.unknownStatusCount,
+        }}
         onChange={() => {
           // D-03: only the remembered token is cleared; every stored snapshot stays.
           setActiveToken(null);
@@ -76,7 +86,6 @@ export function App() {
           age={formatAge(query.data.fetchedAt, nowMs())}
         />
       )}
-      <p>{es.entries(query.data.entries.length)}</p>
       <ExpenseList ledger={ledger} />
     </main>
   );

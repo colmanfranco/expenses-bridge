@@ -107,7 +107,11 @@ describe('paste box to proxy to UI', () => {
     await user.click(screen.getByRole('button', { name: 'Cargar' }));
 
     expect(await screen.findByRole('heading', { name: 'Casa (sintético)' })).toBeInTheDocument();
-    expect(screen.getByText('12 movimientos')).toBeInTheDocument();
+    // 12 entries upstream, one INACTIVE hidden: 11 rows are listed and counted in the header.
+    expect(screen.getByText('11 movimientos')).toBeInTheDocument();
+    expect(screen.getByText(/^Total gastado 930,50\s€$/)).toBeInTheDocument();
+    expect(screen.getByText('1 ingreso excluido')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Importe' })).toBeInTheDocument();
     expect(upstreamCalls).toBe(2);
   });
 
