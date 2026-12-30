@@ -65,9 +65,9 @@ export function Header({
         <ArrowLeftIcon />
         {es.back}
       </button>
-      <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
-        <div className="min-w-0 grow basis-40">
-          <h1 className="text-2xl font-bold wrap-break-word">{title}</h1>
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-xl font-bold wrap-break-word sm:text-2xl">{title}</h1>
           <p className="text-lg font-semibold">{es.totalSpent(formatEur(totalSpentMinor))}</p>
           {incomeExcludedCount >= 1 && (
             <p className="text-sm text-gray-600">{es.incomeExcluded(incomeExcludedCount)}</p>
@@ -85,7 +85,9 @@ export function Header({
             disabled={isFetching}
             className="whitespace-nowrap rounded border border-gray-300 px-2 py-1 text-sm disabled:opacity-50"
           >
-            <span aria-hidden="true">{es.refreshGlyph}</span> {es.refresh}
+            <span aria-hidden="true">{es.refreshGlyph}</span>{' '}
+            {/* Icon only on phones so the row fits beside the title; the label stays the accessible name. */}
+            <span className="sr-only sm:not-sr-only">{es.refresh}</span>
           </button>
         </div>
       </div>
