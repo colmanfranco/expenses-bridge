@@ -51,6 +51,7 @@ export function Header({
     timer.current = setTimeout(() => setCoolingDown(false), REFRESH_COOLDOWN_MS);
   }
 
+  // Browser timer (the refresh cooldown setTimeout): clear it on unmount.
   useEffect(
     () => () => {
       if (timer.current !== null) clearTimeout(timer.current);
