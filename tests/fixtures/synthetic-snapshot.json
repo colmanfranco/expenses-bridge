@@ -28,7 +28,9 @@
         "value": "-395.00",
         "currency": "EUR"
       },
-      "payerUuid": "mem-a"
+      "payerUuid": "mem-a",
+      "category": "GROCERIES",
+      "categoryCustom": ""
     },
     {
       "id": "e-02",
@@ -40,7 +42,9 @@
         "value": "-507",
         "currency": "EUR"
       },
-      "payerUuid": "mem-b"
+      "payerUuid": "mem-b",
+      "category": "",
+      "categoryCustom": ""
     },
     {
       "id": "e-03",
@@ -52,7 +56,9 @@
         "value": "15.5",
         "currency": "EUR"
       },
-      "payerUuid": "mem-a"
+      "payerUuid": "mem-a",
+      "category": "UNCATEGORIZED",
+      "categoryCustom": ""
     },
     {
       "id": "e-04",
@@ -64,7 +70,9 @@
         "value": "1000.00",
         "currency": "EUR"
       },
-      "payerUuid": "mem-b"
+      "payerUuid": "mem-b",
+      "category": "UNCATEGORIZED",
+      "categoryCustom": ""
     },
     {
       "id": "e-05",
@@ -76,7 +84,9 @@
         "value": "-50.00",
         "currency": "EUR"
       },
-      "payerUuid": "mem-a"
+      "payerUuid": "mem-a",
+      "category": "UNCATEGORIZED",
+      "categoryCustom": ""
     },
     {
       "id": "e-06",
@@ -88,7 +98,9 @@
         "value": "-20.00",
         "currency": "EUR"
       },
-      "payerUuid": "mem-a"
+      "payerUuid": "mem-a",
+      "category": "UNCATEGORIZED",
+      "categoryCustom": ""
     },
     {
       "id": "e-07",
@@ -100,7 +112,9 @@
         "value": "-30.00",
         "currency": "EUR"
       },
-      "payerUuid": "mem-b"
+      "payerUuid": "mem-b",
+      "category": "UNCATEGORIZED",
+      "categoryCustom": ""
     },
     {
       "id": "e-08",
@@ -112,7 +126,9 @@
         "value": "-12.00",
         "currency": "EUR"
       },
-      "payerUuid": "mem-a"
+      "payerUuid": "mem-a",
+      "category": "UNCATEGORIZED",
+      "categoryCustom": ""
     },
     {
       "id": "e-09",
@@ -124,7 +140,9 @@
         "value": "-40.00",
         "currency": "USD"
       },
-      "payerUuid": "mem-b"
+      "payerUuid": "mem-b",
+      "category": "UNCATEGORIZED",
+      "categoryCustom": ""
     },
     {
       "id": "e-11",
@@ -136,7 +154,9 @@
         "value": "-25.00",
         "currency": "EUR"
       },
-      "payerUuid": "mem-a"
+      "payerUuid": "mem-a",
+      "category": "OTHER",
+      "categoryCustom": "Mascotas 🐶"
     },
     {
       "id": "e-12",
@@ -148,7 +168,9 @@
         "value": "-3.50",
         "currency": "EUR"
       },
-      "payerUuid": "mem-a"
+      "payerUuid": "mem-a",
+      "category": "UNCATEGORIZED",
+      "categoryCustom": ""
     },
     {
       "id": "e-13",
@@ -160,7 +182,9 @@
         "value": "-3.50",
         "currency": "EUR"
       },
-      "payerUuid": "mem-b"
+      "payerUuid": "mem-b",
+      "category": "UNCATEGORIZED",
+      "categoryCustom": ""
     }
   ],
   "diagnostics": {

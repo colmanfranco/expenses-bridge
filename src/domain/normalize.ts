@@ -30,6 +30,8 @@ export type LedgerRow = {
   payerName: string;
   counts: boolean;
   excludedReason: 'income' | 'transfer' | 'status' | 'currency' | 'unknown' | null;
+  // Tricount's own category as sent upstream (D-01); the resolver maps it (D-04).
+  tricount: { standard: string; custom: string };
 };
 
 export type Ledger = {
@@ -150,6 +152,7 @@ export function normalize(snapshot: Snapshot): Ledger {
       payerName: memberNamesByUuid.get(entry.payerUuid) ?? '—',
       counts,
       excludedReason: reason,
+      tricount: { standard: entry.category, custom: entry.categoryCustom },
     });
   }
 

@@ -105,6 +105,8 @@ describe('ExpenseList', () => {
             status: 'ACTIVE',
             amount: { value: '-10.00', currency: 'EUR' },
             payerUuid: 'mem-a',
+            category: 'UNCATEGORIZED',
+            categoryCustom: '',
           },
         ])}
       />,

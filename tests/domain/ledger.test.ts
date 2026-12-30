@@ -28,6 +28,8 @@ function entry(overrides: Partial<Snapshot['entries'][number]> = {}): Snapshot['
     status: 'ACTIVE',
     amount: { value: '-10.00', currency: 'EUR' },
     payerUuid: 'mem-a',
+    category: 'UNCATEGORIZED',
+    categoryCustom: '',
     ...overrides,
   };
 }
@@ -45,6 +47,7 @@ function row(overrides: Partial<LedgerRow> = {}): LedgerRow {
     payerName: 'Persona A',
     counts: true,
     excludedReason: null,
+    tricount: { standard: '', custom: '' },
     ...overrides,
   };
 }
@@ -92,6 +95,11 @@ describe('normalize the synthetic snapshot', () => {
       ),
     );
     expect(without.totalSpentMinor - ledger.totalSpentMinor).toBe(1_550);
+  });
+
+  it("carries Tricount's own category into every row's tricount field (D-01)", () => {
+    expect(byId('e-01')?.tricount).toEqual({ standard: 'GROCERIES', custom: '' });
+    expect(byId('e-11')?.tricount).toEqual({ standard: 'OTHER', custom: 'Mascotas 🐶' });
   });
 
   it('lists the BALANCE row as a transfer that does not count', () => {

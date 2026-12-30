@@ -37,8 +37,8 @@ function payerOf(entry: Obj): string {
 }
 
 // Tolerant extraction: the raw payload is unofficial and untrusted, so only the projected output is
-// validated. Copies nothing beyond the Snapshot fields (no alias pointer, attachments, allocations,
-// amount_local, category or numeric ids).
+// validated. Copies nothing beyond the Snapshot fields: category and category_custom travel as plain
+// strings (D-01), while the alias pointer, attachments, allocations, amount_local and numeric ids do not.
 export function projectRegistry(registry: unknown, fetchedAt: string): Snapshot {
   const reg: Obj = isObj(registry) ? registry : {};
 
@@ -82,6 +82,8 @@ export function projectRegistry(registry: unknown, fetchedAt: string): Snapshot 
         status: str(value.status, 'UNKNOWN'),
         amount: { value: amountValue, currency: str(amount.currency) },
         payerUuid: payerOf(value),
+        category: str(value.category),
+        categoryCustom: str(value.category_custom),
       });
     }
   }

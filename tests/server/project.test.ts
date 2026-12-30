@@ -47,6 +47,15 @@ describe('projectRegistry', () => {
     expect(payer('e-02')).toBe('mem-b');
   });
 
+  it("copies Tricount's category and custom text into the entries (D-01)", () => {
+    const category = (id: string) => {
+      const found = projected.entries.find((e) => e.id === id);
+      return [found?.category, found?.categoryCustom];
+    };
+    expect(category('e-01')).toEqual(['GROCERIES', '']);
+    expect(category('e-11')).toEqual(['OTHER', 'Mascotas 🐶']);
+  });
+
   it('uses the member uuid as name when display_name is missing', () => {
     const registry = {
       memberships: [{ RegistryMembership: { uuid: 'mem-z', status: 'ACTIVE', alias: {} } }],

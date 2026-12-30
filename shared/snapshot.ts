@@ -16,6 +16,9 @@ export const snapshotSchema = z.object({
       status: z.string(),
       amount: z.object({ value: z.string(), currency: z.string() }),
       payerUuid: z.string(),
+      // Tricount's own category (D-01). Absent in snapshots cached by Phase 1, hence the default.
+      category: z.string().default(''),
+      categoryCustom: z.string().default(''),
     }),
   ),
   diagnostics: z.object({ dropped: z.number(), totalUpstreamEntries: z.number() }),
