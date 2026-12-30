@@ -76,7 +76,7 @@ created: "2026-12-30"
 | T-01-34 (01-08) | Denial of service | permanently failing token | medium | mitigate | Error screen has Cambiar sharing the header's handler; test | closed |
 | T-01-SC (01-08) | Tampering | npm installs | high | mitigate | No dependency change in 01-08 | closed |
 | T-01-35 (01-09) | Denial of service | polyfill chunk load | medium | mitigate | Superseded by D-23: no polyfill chunk exists; a browser without native Temporal gets a fixed Spanish unsupported-browser screen (`src/main.tsx`, `main.dom.test.tsx`) | closed |
-| T-01-36 (01-09) | Denial of service | render error | medium | mitigate | `AppErrorBoundary` wraps App; Volver al inicio clears the remembered token. Residual: 01-REVIEW-GAPS WR-01 | closed |
+| T-01-36 (01-09) | Denial of service | render error | medium | mitigate | `AppErrorBoundary` wraps App; Volver al inicio clears the remembered token. crash loop fixed by quick task 261230-j68 (D-24) | closed |
 | T-01-37 (01-09) | Information disclosure | fallback screens | low | mitigate | No error logging or error text; fixed copy only | closed |
 | T-01-SC (01-09) | Tampering | npm installs | high | mitigate | `package.json`/lockfile unchanged since d7b2c09 in 01-09 | closed |
 
@@ -88,7 +88,7 @@ created: "2026-12-30"
 - T-01-11: `capture` prints up to 4 near-midnight rows (date + amount) to the local console; `--creds` accepts the production file and `--out` can write outside `.private/` (01-REVIEW IN-02).
 - T-01-24: the no-data screen's Actualizar and re-submitting the same token have no 30 s cooldown; the proxy does not cache failures, so after a 429 each click reaches Tricount once.
 - T-01-26: 01-REVIEW WR-05 (unrecognised upstream items are neither counted nor dropped) and WR-04 (the "sí cuenta" warning also counts rows that don't count) remain open.
-- T-01-36: 01-REVIEW-GAPS WR-01 — a crash caused by a stored snapshot recurs if the same token is pasted again; the user can always get back to the paste box. Pending user decision.
+- T-01-36: 01-REVIEW-GAPS WR-01 (crash loop from a stored snapshot) was fixed by quick task 261230-j68 (D-24).
 
 ---
 
