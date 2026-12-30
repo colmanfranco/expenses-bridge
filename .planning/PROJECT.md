@@ -12,12 +12,12 @@ Paste the Tricount link and immediately see up-to-date, categorized spending —
 
 ### Validated
 
-(None yet — ship to validate)
+- ✓ User can enter a Tricount sharing link (`https://tricount.com/tABC…`) or bare token (`tABC…`); the app extracts the token and remembers it — Phase 1
+- ✓ App fetches the tricount's expenses live through a thin proxy and shows them normalized (date, description, amount, who paid, split); the total matches Tricount (0.04 EUR ARS-conversion rounding accepted) — Phase 1
+- ✓ Every failure state offers a way back to the paste box (except the unsupported-browser screen, D-23) — Phase 1
 
 ### Active
 
-- [ ] User can enter a Tricount sharing link (`https://tricount.com/tABC…`) or bare token (`tABC…`); the app extracts the token and remembers it
-- [ ] App fetches the tricount's expenses live through a thin proxy and shows them normalized (date, description, amount, who paid, split)
 - [ ] Expenses tab lists expenses with search/filter and the category of each
 - [ ] User can assign a category to an expense name ("concepto"); it applies to every expense with that name, including future ones
 - [ ] User can override the category of a single expense as an exception
@@ -56,13 +56,15 @@ Paste the Tricount link and immediately see up-to-date, categorized spending —
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
-| Thin serverless proxy instead of pure frontend | Tricount API sends no CORS headers and needs an Android User-Agent | — Pending |
-| Reimplement the documented HTTP calls in TypeScript rather than use the Python lib | Python can't run in a browser/Vercel JS function; only ~3 calls needed | — Pending |
+| Thin serverless proxy instead of pure frontend | Tricount API sends no CORS headers and needs an Android User-Agent | ✓ Good — Phase 1 (read-only, token allowlist, credentials only in env) |
+| Reimplement the documented HTTP calls in TypeScript rather than use the Python lib | Python can't run in a browser/Vercel JS function; only ~3 calls needed | ✓ Good — Phase 1 (two calls: device-token login and registry read) |
 | localStorage, keyed by tricount token | User wants no extra service; per-device tagging accepted | — Pending |
 | Tag by expense name with per-expense exceptions | Proven in the artifact; hundreds of repeated names (Merca, Ametller…) | — Pending |
 | Keyword auto-suggestions, bulk-confirmable | Saves tagging effort; insights useful before full tagging | — Pending |
 | "By person" = who paid | User's choice; shares/balance not needed in v1 | — Pending |
-| Deploy on Vercel | Frontend + function together, free, tooling already installed | — Pending |
+| Deploy on Vercel | Frontend + function together, free, tooling already installed | ✓ Good — Phase 1 (deploys from main) |
+| Node 26 and native Temporal for all dates; no browser polyfill (D-23) | Wall-clock dates must not shift buckets; polyfill download was a failure path | ✓ Good — Phase 1; older browsers see an update-your-browser screen |
+| Crash recovery resets the crashed tricount's snapshot and the query cache (D-24) | A cached snapshot that crashes rendering must not trap the user | ✓ Good — Phase 1 |
 
 ## Evolution
 
@@ -82,4 +84,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-29 after initialization*
+*Last updated: 2026-12-30 after Phase 1*

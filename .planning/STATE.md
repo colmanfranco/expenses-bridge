@@ -1,16 +1,16 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 01
-current_phase_name: Live Tricount Expenses
-status: verifying
-stopped_at: Completed 01-09-PLAN.md
-last_updated: "2026-12-30T13:11:05.199Z"
+current_phase: 2
+current_phase_name: Categorize Expenses
+status: planning
+stopped_at: Phase 01 complete, ready to plan Phase 2
+last_updated: "2026-12-30T13:20:42.243Z"
 last_activity: 2026-12-30
-last_activity_desc: Phase 01 execution started
-state_head: e23fec59212526cef7256e69ba4662f8a233d0bd
+last_activity_desc: Phase 01 complete, transitioned to Phase 2
+state_head: dba33b2976f8256913329c64ffa1eae1772cde30
 progress:
   total_phases: 3
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 9
   completed_plans: 9
   percent: 33
@@ -20,24 +20,24 @@ progress:
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-12-29)
+See: .planning/PROJECT.md (updated 2026-12-30)
 
 **Core value:** Paste the Tricount link and immediately see up-to-date, categorized spending — no manual export.
-**Current focus:** Phase 01 — Live Tricount Expenses
+**Current focus:** Phase 2 — Categorize Expenses
 
 ## Current Position
 
-Phase: 01 (Live Tricount Expenses) — EXECUTING
-Plan: 7 of 7
-Status: Phase complete — ready for verification
-Last activity: 2026-12-30 - Completed quick task 261230-j68: Volver al inicio also deletes the crashed tricount's snapshot (D-24)
+Phase: 2 — Categorize Expenses
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-30 — Phase 01 complete, transitioned to Phase 2
 
 Progress: [███░░░░░░░] 33%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 0
+- Total plans completed: 9
 - Average duration: -
 - Total execution time: 0.0 hours
 
@@ -45,7 +45,7 @@ Progress: [███░░░░░░░] 33%
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| - | - | - | - |
+| 01 | 9 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -88,7 +88,9 @@ Recent decisions affecting current work:
 - [Phase 01]: 01-05: real tricount not truncated (Pagination links null, 958 entries, earliest 2024-09-22, projection 239224 bytes of 4.5 MB cap); no pagination support needed
 - [Phase 01]: 01-05: live tricount holds only NORMAL/ACTIVE EUR rows; INCOME/BALANCE/SETTLED/INACTIVE handling in the normalizer stays research- and fixture-based
 - [Phase 01]: D-18 counting policy: option-active (ACTIVE counts, INACTIVE hidden, SETTLED shown but not counted, header count = rows); user said 'midnight ok'; app total not explicitly confirmed
-- [Phase 01]: Runtime moved to Node 26 with Temporal for all dates (user-directed); temporal-polyfill 1.0.9 loaded lazily in the browser only when Temporal is missing; clocks injectable because fake timers do not move Temporal.Now
+- [Phase 01]: Runtime moved to Node 26 with Temporal for all dates (user-directed); clocks injectable because fake timers do not move Temporal.Now
+- [Phase 01]: D-23 native Temporal required in the browser, no polyfill; D-24 crash recovery deletes the crashed tricount's snapshot and clears the query cache
+- [Phase 01]: Closed 2026-12-30: UAT 8/8 (test 8 re-checked live), verification passed, code review WR-04..WR-12 fixed
 - [Phase 01]: Upstream wall-clock dates are read as Temporal.PlainDateTime so no time zone can shift a day or month bucket
 - [Phase 01]: 01-08: snapshotCache.ts left unchanged; storage errors guarded at the browserStorage port (store and snapshot hook both use it)
 - [Phase 01]: 01-08: remembered token validated via persist merge (not migrate), since a corrupt token still carries version 1
@@ -100,9 +102,8 @@ None yet.
 
 ### Blockers/Concerns
 
-- [Phase 1]: Needs the real tricount token and a one-time local registration run by the user; an installation UUID registers only once, so keep the device token in a password manager
-- [Phase 1]: Unofficial API: User-Agent drift (422) and rate limiting (429, no Retry-After); never hit live upstream in the dev loop beyond the spike
-- [Phase 1]: Spike must settle pagination/truncation, `type_transaction`/`status` values, date timezone and payload size before the normalizer is treated as final
+- [Phase 1]: Unofficial API: User-Agent drift (422) and rate limiting (429, no Retry-After); never hit live upstream in the dev loop. TRICOUNT_USER_AGENT fixes a 422 without a code change
+- [Phase 1]: Keep the device token in a password manager; an installation UUID registers only once
 - [Phase 2]: Safari can evict localStorage after about 7 days without a visit; tags export/import (STOR-02) is the mitigation
 
 ### Quick Tasks Completed
@@ -123,6 +124,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-30T12:22:12.962Z
-Stopped at: Completed 01-09-PLAN.md
+Last session: 2026-12-30T13:21:12Z
+Stopped at: Phase 01 complete, ready to plan Phase 2
 Resume file: None
