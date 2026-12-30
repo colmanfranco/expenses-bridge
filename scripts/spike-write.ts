@@ -547,6 +547,185 @@ async function runShape(
   return result;
 }
 
+const GROUPS: { gapMs: number; count: number; readEvery: number }[] = [
+  { gapMs: 5000, count: 20, readEvery: 0 },
+  { gapMs: 2000, count: 40, readEvery: 0 },
+  { gapMs: 1000, count: 20, readEvery: 5 },
+  { gapMs: 500, count: 20, readEvery: 0 },
+];
+const GROUP_PAUSE_MS = 120_000;
+const PROBE_OFFSETS_MS = [60_000, 300_000, 600_000, 900_000, 1_800_000];
+const SLOW_GAP_MS = 30_000;
+const SLOW_COUNT = 10;
+const BULK_LOCKOUT_LIMIT_MS = 900_000;
+
+async function runRate(
+  opts: SpikeOptions,
+  ctx: {
+    token: string;
+    credentials: NonNullable<ReturnType<typeof readCredentials>>;
+    client: Client;
+    session: Session;
+    registry: unknown;
+    index: EntryIndex;
+    categoryOnlyVerified: boolean;
+  },
+): Promise<RateResult> {
+  const { token, credentials, client, session, index } = ctx;
+  const a = pickEntries(ctx.registry, index).writable[0];
+  if (a === undefined) {
+    throw new Error('Need one NORMAL, ACTIVE uncategorized entry in the throwaway tricount');
+  }
+  const startedAt = opts.now();
+  let calls = 0;
+  let current = 'UNCATEGORIZED';
+  let nextCategory = 'GROCERIES';
+
+  // One toggle PUT, or one registry read. True when answered; false on a 429.
+  const call = async (read: boolean): Promise<boolean> => {
+    calls += 1;
+    try {
+      if (read) {
+        await fetchRegistry(token, session, credentials, client.fetch);
+      } else {
+        await putRegistryEntry(
+          session,
+          credentials,
+          client.fetch,
+          { registryId: index.registryId, entryId: a.id },
+          { category: nextCategory, categoryCustom: '' },
+        );
+        current = nextCategory;
+        nextCategory = nextCategory === 'GROCERIES' ? 'TRANSPORT' : 'GROCERIES';
+      }
+      return true;
+    } catch (error) {
+      if (error instanceof UpstreamError) {
+        if (error.status === 429) return false;
+        throw new Error(`The rate step stopped on HTTP ${error.status}`);
+      }
+      throw error;
+    }
+  };
+
+  const groups: RateGroup[] = [];
+  let rateLimit: RateResult['rateLimit'] = null;
+
+  for (const [position, spec] of GROUPS.entries()) {
+    if (position > 0) await opts.sleep(GROUP_PAUSE_MS);
+    const group: RateGroup = { gapMs: spec.gapMs, planned: spec.count, ok: 0, rateLimited: false };
+    groups.push(group);
+    for (let i = 1; i <= spec.count; i++) {
+      if (i > 1) await opts.sleep(spec.gapMs);
+      const onRead = spec.readEvery > 0 && i % spec.readEvery === 0;
+      if (await call(onRead)) {
+        group.ok += 1;
+        continue;
+      }
+      group.rateLimited = true;
+      const retryAfter = client.lastRetryAfter();
+      rateLimit = {
+        gapMs: spec.gapMs,
+        indexInGroup: i,
+        callsSinceStart: calls,
+        elapsedMs: opts.now() - startedAt,
+        onRead,
+        retryAfterPresent: retryAfter !== null,
+        retryAfterSeconds:
+          retryAfter !== null && /^\d+$/.test(retryAfter) ? Number(retryAfter) : null,
+      };
+      break;
+    }
+    opts.log(
+      `group gap=${spec.gapMs}ms: ok=${group.ok}/${group.planned} rateLimited=${group.rateLimited}`,
+    );
+    if (rateLimit !== null) break;
+  }
+
+  // Lockout: one PUT at +1, +5, +10, +15 and +30 minutes after the 429, until one succeeds.
+  const probes: RateResult['probes'] = [];
+  let lockoutMs: number | null = null;
+  if (rateLimit !== null) {
+    let waited = 0;
+    for (const offsetMs of PROBE_OFFSETS_MS) {
+      await opts.sleep(offsetMs - waited);
+      waited = offsetMs;
+      const ok = await call(false);
+      probes.push({ offsetMs, ok });
+      if (ok) {
+        lockoutMs = offsetMs;
+        break;
+      }
+    }
+    opts.log(`lockout: probes=${probes.length} lockoutMs=${lockoutMs ?? 'none within 30 min'}`);
+  }
+
+  const passed = (group: RateGroup) => group.ok === group.planned;
+  const bulkHolds =
+    ctx.categoryOnlyVerified &&
+    groups.some((group) => group.gapMs === 2000 && passed(group)) &&
+    (rateLimit === null || (lockoutMs !== null && lockoutMs <= BULK_LOCKOUT_LIMIT_MS));
+
+  // Single writes 30 s apart: run whenever a 429 was survived and the bulk design does not hold.
+  let slowGroup: RateResult['slowGroup'] = null;
+  if (rateLimit !== null && lockoutMs !== null && !bulkHolds) {
+    const slow = { gapMs: SLOW_GAP_MS, planned: SLOW_COUNT, ok: 0, rateLimited: false };
+    let rateLimitedCount = 0;
+    for (let i = 1; i <= SLOW_COUNT; i++) {
+      await opts.sleep(SLOW_GAP_MS);
+      if (await call(false)) slow.ok += 1;
+      else rateLimitedCount += 1;
+    }
+    slow.rateLimited = rateLimitedCount > 0;
+    slowGroup = { ...slow, rateLimitedCount };
+    opts.log(
+      `slow group gap=${SLOW_GAP_MS}ms: ok=${slow.ok}/${SLOW_COUNT} rateLimited=${rateLimitedCount}`,
+    );
+  }
+
+  // Leave A on GROCERIES when the budget allows.
+  let leftMidToggle = false;
+  if (current !== 'GROCERIES') {
+    nextCategory = 'GROCERIES';
+    if (!(await call(false))) {
+      leftMidToggle = true;
+      opts.log('entry A was left mid-toggle: the last write was rate limited');
+    }
+  }
+
+  const passedGaps = [...groups, ...(slowGroup === null ? [] : [slowGroup])]
+    .filter(passed)
+    .map((group) => group.gapMs);
+  const smallest = passedGaps.length === 0 ? null : Math.min(...passedGaps);
+  const recommended = {
+    WRITE_GAP_MS:
+      smallest === null ? null : Math.max(1500, Math.ceil((smallest * 1.5) / 500) * 500),
+    // A lockout longer than the longest probe is recorded as that probe: a lower bound.
+    WRITE_LOCKOUT_MS:
+      rateLimit === null ? BULK_LOCKOUT_LIMIT_MS : (lockoutMs ?? PROBE_OFFSETS_MS.at(-1) ?? 0),
+  };
+  const verdict: RateResult['verdict'] = bulkHolds
+    ? 'GO-BULK'
+    : slowGroup !== null && passed(slowGroup)
+      ? 'GO-SINGLE'
+      : 'NO-GO';
+  opts.log(
+    `verdict=${verdict} WRITE_GAP_MS=${recommended.WRITE_GAP_MS ?? 'none'} WRITE_LOCKOUT_MS=${recommended.WRITE_LOCKOUT_MS}`,
+  );
+
+  return {
+    groups,
+    rateLimit,
+    probes,
+    lockoutMs,
+    slowGroup,
+    categoryOnlyVerified: ctx.categoryOnlyVerified,
+    recommended,
+    verdict,
+    leftMidToggle,
+  };
+}
+
 export async function runSpike(opts: SpikeOptions): Promise<SpikeSummary> {
   const { token, credentials } = readTarget(opts);
   const client = makeClient(opts.fetch, opts.sleep, opts.step === 'shape' ? SHAPE_PAUSE_MS : 0);
@@ -568,7 +747,11 @@ export async function runSpike(opts: SpikeOptions): Promise<SpikeSummary> {
   if (opts.step === 'shape') {
     summary.shape = await runShape(opts, ctx);
   } else {
-    opts.log('rate step: not implemented yet');
+    const categoryOnlyVerified = summary.shape?.categoryOnlyVerified === true;
+    if (!categoryOnlyVerified) {
+      opts.log('no verified category-only write in the summary: run --step shape first');
+    }
+    summary.rate = await runRate(opts, { ...ctx, categoryOnlyVerified });
   }
 
   mkdirSync(opts.outDir, { recursive: true, mode: 0o700 });
