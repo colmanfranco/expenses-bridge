@@ -1,11 +1,87 @@
-import { useMemo, useState } from 'react';
-import { type Category, PREDEFINED_CATEGORIES } from '../../domain/categories.ts';
+import { useId, useMemo, useState } from 'react';
+import {
+  allCategories,
+  type Category,
+  PREDEFINED_CATEGORIES,
+  UNCATEGORIZED_ID,
+} from '../../domain/categories.ts';
 import { categorizeRows, categoryUsage } from '../../domain/categorize.ts';
 import type { Ledger } from '../../domain/normalize.ts';
 import { es } from '../../i18n/es.ts';
 import { useTags, useTagsStore } from '../../state/tagsStore.ts';
 import { Sheet } from '../../ui/Sheet.tsx';
 import { CategoryForm } from './CategoryForm.tsx';
+
+// Where the expenses of a custom category go when it is deleted (CAT-08). Mounted only while the
+// dialog is open, so the target starts at 'Sin categoría' (D-16) each time. Nothing is written
+// until 'Eliminar categoría'; keep, Escape and the backdrop only close it.
+function DeleteDialog({
+  category,
+  custom,
+  assigned,
+  onConfirm,
+  onClose,
+}: {
+  category: Category;
+  custom: readonly Category[];
+  assigned: number;
+  onConfirm(targetId: string): void;
+  onClose(): void;
+}) {
+  const [target, setTarget] = useState(UNCATEGORIZED_ID);
+  const selectId = useId();
+  return (
+    <Sheet
+      title={es.deleteTitle(category.label)}
+      variant="dialog"
+      onClose={onClose}
+      footer={
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-11 rounded border border-gray-300 px-4 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+          >
+            {es.keepCategory}
+          </button>
+          <button
+            type="button"
+            onClick={() => onConfirm(assigned === 0 ? UNCATEGORIZED_ID : target)}
+            className="min-h-11 rounded bg-red-700 px-4 font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+          >
+            {es.confirmDelete}
+          </button>
+        </div>
+      }
+    >
+      <div className="space-y-3">
+        <p>{assigned === 0 ? es.deleteNone : es.deleteBody(assigned)}</p>
+        {assigned > 0 && (
+          <div className="space-y-1">
+            <label htmlFor={selectId} className="block text-sm font-medium">
+              {es.moveTo}
+            </label>
+            <select
+              id={selectId}
+              value={target}
+              onChange={(event) => setTarget(event.target.value)}
+              className="min-h-11 w-full rounded border border-gray-500 bg-white px-3 text-base"
+            >
+              <option value={UNCATEGORIZED_ID}>{es.uncategorized}</option>
+              {allCategories(custom)
+                .filter((other) => other.id !== category.id)
+                .map((other) => (
+                  <option key={other.id} value={other.id}>
+                    {other.label}
+                  </option>
+                ))}
+            </select>
+          </div>
+        )}
+      </div>
+    </Sheet>
+  );
+}
 
 // Every category with how many expenses use it (CAT-07). The labels are untrusted text: React text
 // nodes only. The color goes through the literal class bg-(--cat) plus data-cat, never a class name
@@ -21,24 +97,41 @@ export function CategoriesScreen({
 }) {
   const tags = useTags(token);
   const createCategory = useTagsStore((s) => s.createCategory);
+  const deleteCategory = useTagsStore((s) => s.deleteCategory);
   const [creating, setCreating] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const deleting = tags.customCategories.find((category) => category.id === deletingId) ?? null;
   const usage = useMemo(
     () => categoryUsage(categorizeRows(ledger.rows, tags)),
     [ledger.rows, tags],
   );
 
-  function row(category: Category) {
+  function row(category: Category, manage = false) {
     return (
-      <li key={category.id} className="flex items-center gap-3 py-2">
-        <span
-          data-cat={category.color}
-          aria-hidden="true"
-          className="size-4 shrink-0 rounded-full bg-(--cat)"
-        />
-        <span className="min-w-0 flex-1 truncate">{category.label}</span>
-        <span className="shrink-0 text-sm text-gray-600">
-          {es.usage(usage.get(category.id)?.total ?? 0)}
-        </span>
+      <li key={category.id} className="py-2">
+        <div className="flex items-center gap-3">
+          <span
+            data-cat={category.color}
+            aria-hidden="true"
+            className="size-4 shrink-0 rounded-full bg-(--cat)"
+          />
+          <span className="min-w-0 flex-1 truncate">{category.label}</span>
+          <span className="shrink-0 text-sm text-gray-600">
+            {es.usage(usage.get(category.id)?.total ?? 0)}
+          </span>
+        </div>
+        {manage && (
+          <div className="mt-1 flex justify-end">
+            <button
+              type="button"
+              aria-label={es.removeLabel(category.label)}
+              onClick={() => setDeletingId(category.id)}
+              className="min-h-11 px-3 font-semibold text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+            >
+              {es.remove}
+            </button>
+          </div>
+        )}
       </li>
     );
   }
@@ -70,17 +163,33 @@ export function CategoriesScreen({
           <section className="space-y-1">
             <h3 className="text-lg font-semibold">{es.predefined}</h3>
             <p className="text-sm text-gray-600">{es.predefinedHelp}</p>
-            <ul className="divide-y divide-gray-200">{PREDEFINED_CATEGORIES.map(row)}</ul>
+            <ul className="divide-y divide-gray-200">
+              {PREDEFINED_CATEGORIES.map((category) => row(category))}
+            </ul>
           </section>
           <section className="space-y-1">
             <h3 className="text-lg font-semibold">{es.customSection}</h3>
             {tags.customCategories.length === 0 ? (
               <p className="text-sm text-gray-600">{es.noCustom}</p>
             ) : (
-              <ul className="divide-y divide-gray-200">{tags.customCategories.map(row)}</ul>
+              <ul className="divide-y divide-gray-200">
+                {tags.customCategories.map((category) => row(category, true))}
+              </ul>
             )}
           </section>
         </div>
+      )}
+      {deleting !== null && (
+        <DeleteDialog
+          category={deleting}
+          custom={tags.customCategories}
+          assigned={usage.get(deleting.id)?.assigned ?? 0}
+          onConfirm={(targetId) => {
+            deleteCategory(token, deleting.id, targetId);
+            setDeletingId(null);
+          }}
+          onClose={() => setDeletingId(null)}
+        />
       )}
     </Sheet>
   );

@@ -117,4 +117,53 @@ describe('CategoriesScreen', () => {
     expect(container.querySelector('b')).toBeNull();
     expect(document.querySelector('dialog b')).toBeNull();
   });
+
+  describe('deleting a custom category (CAT-08)', () => {
+    function createMascotas(): string {
+      const id = 'cus:00000000-0000-0000-0000-0000000000aa';
+      const store = useTagsStore.getState();
+      store.createCategory(TOKEN, { id, label: 'Mascotas', color: 'teal' }, null);
+      store.assignName(TOKEN, nameKey('Alquiler'), id);
+      store.setException(TOKEN, 'e-12', id);
+      return id;
+    }
+
+    it('counts, keeps on Mantener categoría, and moves everything in one write on confirm', async () => {
+      const user = userEvent.setup();
+      const id = createMascotas();
+      renderScreen();
+      expect(
+        within(section('Personalizadas')).getByText('Mascotas').closest('li'),
+      ).toHaveTextContent('3 movimientos');
+
+      await user.click(screen.getByRole('button', { name: 'Eliminar categoría «Mascotas»' }));
+      let dialog = screen.getByRole('dialog', { name: 'Eliminar «Mascotas»' });
+      expect(
+        within(dialog).getByText('2 movimientos usan esta categoría. Se moverán a:'),
+      ).toBeVisible();
+      const select = within(dialog).getByLabelText('Mover a');
+      expect(select).toHaveValue('none');
+      expect(within(select).getAllByRole('option')[0]).toHaveTextContent('Sin categoría');
+      expect(within(select).queryByRole('option', { name: 'Mascotas' })).not.toBeInTheDocument();
+
+      const before = structuredClone(useTagsStore.getState().byToken[TOKEN]);
+      await user.click(within(dialog).getByRole('button', { name: 'Mantener categoría' }));
+      expect(screen.queryByRole('dialog', { name: 'Eliminar «Mascotas»' })).not.toBeInTheDocument();
+      expect(useTagsStore.getState().byToken[TOKEN]).toEqual(before);
+
+      await user.click(screen.getByRole('button', { name: 'Eliminar categoría «Mascotas»' }));
+      dialog = screen.getByRole('dialog', { name: 'Eliminar «Mascotas»' });
+      await user.selectOptions(within(dialog).getByLabelText('Mover a'), 'Hogar');
+      await user.click(within(dialog).getByRole('button', { name: 'Eliminar categoría' }));
+
+      const stored = useTagsStore.getState().byToken[TOKEN];
+      expect(stored?.customCategories.some((c) => c.id === id)).toBe(false);
+      expect(stored?.nameRules[nameKey('Alquiler')]).toBe('std:hogar');
+      expect(stored?.exceptions['e-12']).toBe('std:hogar');
+      expect(screen.queryByRole('dialog', { name: 'Eliminar «Mascotas»' })).not.toBeInTheDocument();
+      expect(
+        within(section('Personalizadas')).getByText(/Aún no tienes categorías personalizadas/),
+      ).toBeVisible();
+    });
+  });
 });

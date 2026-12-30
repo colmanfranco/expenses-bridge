@@ -6,6 +6,7 @@ import {
   assignName,
   confirmSuggestions,
   createCategory,
+  deleteCategory,
   EMPTY_TAGS,
   setException,
   type TagsData,
@@ -33,6 +34,7 @@ type TagsState = {
     choices: readonly { nameKey: string; categoryId: string }[],
   ) => void;
   createCategory: (token: string, category: Category, assignment: Assignment | null) => void;
+  deleteCategory: (token: string, id: string, targetId: string) => void;
 };
 
 // The token is the share token, which is untrusted text once it is a map key: it is read through
@@ -162,6 +164,15 @@ export const useTagsStore = create<TagsState>()(
                 : assignName(created, assignment.nameKey, category.id, assignment.fromRowId);
           return { byToken: { ...s.byToken, [token]: next } };
         }),
+      // One `set`: the moved rules, the moved exceptions and the removed category are persisted
+      // together, so a reload never sees a half-applied delete (CAT-08).
+      deleteCategory: (token, id, targetId) =>
+        set((s) => ({
+          byToken: {
+            ...s.byToken,
+            [token]: deleteCategory(tagsFor(s.byToken, token), id, targetId),
+          },
+        })),
     }),
     {
       name: 'eb:tags',

@@ -58,6 +58,26 @@ export function createCategory(tags: TagsData, category: Category): TagsData {
   return { ...tags, customCategories: [...tags.customCategories, category] };
 }
 
+// Delete a custom category (CAT-08, D-16): every rule and exception that points to it moves to
+// `targetId` (the explicit 'none' for Sin categoría, so the names do not fall back to keyword
+// suggestions) and the category is removed, all in one returned value. A std: id, 'none' or an id
+// already gone is not in customCategories, so the tags come back unchanged (a double tap is a
+// no-op). Exceptions stay exceptions even when they now equal their name's rule (D-06). New maps
+// are built from own entries; the input is never touched.
+export function deleteCategory(tags: TagsData, id: string, targetId: string): TagsData {
+  if (!tags.customCategories.some((category) => category.id === id)) return tags;
+  const moved = (map: Record<string, string>): Record<string, string> =>
+    Object.fromEntries(
+      Object.entries(map).map(([key, value]) => [key, value === id ? targetId : value]),
+    );
+  return {
+    ...tags,
+    customCategories: tags.customCategories.filter((category) => category.id !== id),
+    nameRules: moved(tags.nameRules),
+    exceptions: moved(tags.exceptions),
+  };
+}
+
 // Bulk confirm (D-12, CAT-06): every choice becomes a name rule in one spread-built map (fromEntries
 // and spread both define own properties), so a name such as 'constructor' stays an own key and the input is never touched. Exceptions, categories and
 // `excluded` are kept; the same choices twice give deep-equal tags.
