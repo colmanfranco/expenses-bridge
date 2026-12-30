@@ -2,6 +2,7 @@ import { type ReactNode, useState } from 'react';
 import { nowMs } from '../../../shared/clock.ts';
 import { formatEur, updatedAt } from '../../domain/format.ts';
 import { es } from '../../i18n/es.ts';
+import { ArrowLeftIcon } from '../../ui/icons.tsx';
 
 // D-21: the user chose to keep this 30 s button cooldown, together with the proxy's 30 s cache,
 // to avoid Tricount 429s.
@@ -14,10 +15,9 @@ type Props = {
   onRefresh(): void;
   onChange(): void;
   totalSpentMinor: number;
-  entryCount: number;
   incomeExcludedCount: number;
   warnings: { unreadable: number; unknownStatus: number };
-  // Extra controls in a row under the count line.
+  // Extra controls in a row under the title row.
   actions?: ReactNode;
   // Injectable clock for the update time and the cooldown; tests pass one because fake timers do not
   // move Temporal.
@@ -32,7 +32,6 @@ export function Header({
   onRefresh,
   onChange,
   totalSpentMinor,
-  entryCount,
   incomeExcludedCount,
   warnings,
   actions,
@@ -58,35 +57,43 @@ export function Header({
 
   return (
     <header className="space-y-1">
-      <h1 className="text-2xl font-bold">{title}</h1>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-        <button
-          type="button"
-          onClick={refresh}
-          disabled={isFetching}
-          className="rounded border border-gray-300 px-2 py-1 disabled:opacity-50"
-        >
-          <span aria-hidden="true">{es.refreshGlyph}</span> {es.refresh}
-        </button>
-        <span className="text-gray-600">
-          {updated.day === null
-            ? es.updatedToday(updated.time)
-            : es.updatedOn(updated.day, updated.time)}
-        </span>
-        <button type="button" onClick={onChange} className="text-blue-700 underline">
-          {es.change}
-        </button>
+      <button
+        type="button"
+        onClick={onChange}
+        className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded px-2 text-sm text-gray-600 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+      >
+        <ArrowLeftIcon />
+        {es.back}
+      </button>
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
+        <div className="min-w-0 grow basis-40">
+          <h1 className="text-2xl font-bold wrap-break-word">{title}</h1>
+          <p className="text-lg font-semibold">{es.totalSpent(formatEur(totalSpentMinor))}</p>
+          {incomeExcludedCount >= 1 && (
+            <p className="text-sm text-gray-600">{es.incomeExcluded(incomeExcludedCount)}</p>
+          )}
+        </div>
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          <span className="whitespace-nowrap text-xs text-gray-600">
+            {updated.day === null
+              ? es.updatedToday(updated.time)
+              : es.updatedOn(updated.day, updated.time)}
+          </span>
+          <button
+            type="button"
+            onClick={refresh}
+            disabled={isFetching}
+            className="whitespace-nowrap rounded border border-gray-300 px-2 py-1 text-sm disabled:opacity-50"
+          >
+            <span aria-hidden="true">{es.refreshGlyph}</span> {es.refresh}
+          </button>
+        </div>
       </div>
       {tooSoon && (
         <p role="status" className="text-sm text-amber-800">
           {es.refreshCooldown}
         </p>
       )}
-      <p className="text-lg font-semibold">{es.totalSpent(formatEur(totalSpentMinor))}</p>
-      <p className="flex flex-wrap gap-x-3 text-sm text-gray-600">
-        <span>{es.entries(entryCount)}</span>
-        {incomeExcludedCount >= 1 && <span>{es.incomeExcluded(incomeExcludedCount)}</span>}
-      </p>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       {warnings.unreadable > 0 && (
         <p className="text-sm text-amber-800">{es.unreadableWarning(warnings.unreadable)}</p>

@@ -38,7 +38,6 @@ const baseProps = {
   onChange: () => {},
   clock,
   totalSpentMinor: 0,
-  entryCount: 0,
   incomeExcludedCount: 0,
   warnings: { unreadable: 0, unknownStatus: 0 },
 };
@@ -86,17 +85,29 @@ describe('Header', () => {
     expect(glyph?.textContent).toBe('↻');
   });
 
-  it('renders its actions under the count line, and no extra row without them', () => {
-    const { unmount } = render(
+  it('renders its actions under the total, and no extra row without them', () => {
+    const { container, unmount } = render(
       <Header {...baseProps} actions={<button type="button">Categorías</button>} />,
     );
-    const count = screen.getByText('0 movimientos').parentElement;
-    expect(count?.nextElementSibling).toContainElement(
-      screen.getByRole('button', { name: 'Categorías' }),
-    );
+    const total = screen.getByText(/^Total gastado/);
+    const categories = screen.getByRole('button', { name: 'Categorías' });
+    expect(
+      total.compareDocumentPosition(categories) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(container.querySelectorAll('header > div')).toHaveLength(2);
     unmount();
     const { container: bare } = render(<Header {...baseProps} />);
     expect(bare.querySelectorAll('header > div')).toHaveLength(1);
+  });
+
+  it('shows the update time just left of Actualizar on the title row', () => {
+    renderHeader();
+    const heading = screen.getByRole('heading', { name: 'Casa (sintético)' });
+    const refresh = screen.getByRole('button', { name: 'Actualizar' });
+    const time = screen.getByText(/^Actualizado a las \d{2}:\d{2}$/);
+    expect(heading.closest('header > div')).toContainElement(refresh);
+    expect(time.nextElementSibling).toBe(refresh);
+    expect(refresh.parentElement).not.toContainElement(heading);
   });
 
   it('shows the time of the last update when it was today', () => {
@@ -138,22 +149,16 @@ describe('Header', () => {
     expect(screen.getByRole('button', { name: 'Actualizar' })).toBeEnabled();
   });
 
-  it('shows the total spent and the entry count', () => {
-    renderHeader({ totalSpentMinor: 123_450, entryCount: 12 });
-    // queryBy + not.toBeNull keeps the failure message on one line, which RED-evidence parsing needs.
-    expect(screen.queryByText(/^Total gastado 1\.234,50\s€$/)).not.toBeNull();
-    expect(screen.queryByText('12 movimientos')).not.toBeNull();
+  it('shows the total spent directly under the title and no entry count', () => {
+    renderHeader({ totalSpentMinor: 123_450 });
+    const heading = screen.getByRole('heading', { name: 'Casa (sintético)' });
+    expect(heading.nextElementSibling?.textContent).toMatch(/^Total gastado 1\.234,50\s€$/);
+    expect(screen.queryByText(/movimiento/)).toBeNull();
   });
 
-  it('uses the singular for one entry', () => {
-    renderHeader({ entryCount: 1 });
-    expect(screen.getByText('1 movimiento')).toBeInTheDocument();
-  });
-
-  it('shows a zero total and no entries for an empty tricount', () => {
+  it('shows a zero total for an empty tricount', () => {
     renderHeader();
     expect(screen.getByText(/^Total gastado 0,00\s€$/)).toBeInTheDocument();
-    expect(screen.getByText('0 movimientos')).toBeInTheDocument();
   });
 
   it.each([
@@ -199,15 +204,20 @@ describe('Header', () => {
     expect(screen.queryByText(/estado nuevo/)).toBeNull();
   });
 
-  it('calls onChange when Cambiar is pressed', async () => {
+  it('calls onChange when Volver at the top is pressed', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     renderHeader();
-    await user.click(screen.getByRole('button', { name: 'Cambiar' }));
+    const volver = screen.getByRole('button', { name: 'Volver' });
+    const heading = screen.getByRole('heading', { name: 'Casa (sintético)' });
+    expect(volver.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(volver.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    await user.click(volver);
     expect(onChange).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: 'Cambiar' })).toBeNull();
   });
 });
 
-describe('Cambiar in the app', () => {
+describe('Volver in the app', () => {
   let fetchResponse: () => Promise<Response>;
 
   beforeEach(() => {
@@ -235,7 +245,7 @@ describe('Cambiar in the app', () => {
   it('returns to the paste box and keeps every stored key of the previous token', async () => {
     const user = userEvent.setup();
     renderApp();
-    await user.click(await screen.findByRole('button', { name: 'Cambiar' }));
+    await user.click(await screen.findByRole('button', { name: 'Volver' }));
 
     expect(screen.getByLabelText('Pega el enlace de tu Tricount')).toBeInTheDocument();
     expect(useAppStore.getState().activeToken).toBeNull();
@@ -243,7 +253,7 @@ describe('Cambiar in the app', () => {
     expect(localStorage.getItem(`eb:snap:${TOKEN}`)).not.toBeNull();
   });
 
-  it('does not re-remember the token when a background refresh finishes after Cambiar', async () => {
+  it('does not re-remember the token when a background refresh finishes after Volver', async () => {
     let resolveFetch!: (response: Response) => void;
     fetchResponse = () =>
       new Promise<Response>((resolve) => {
@@ -251,7 +261,7 @@ describe('Cambiar in the app', () => {
       });
     const user = userEvent.setup();
     renderApp();
-    await user.click(await screen.findByRole('button', { name: 'Cambiar' }));
+    await user.click(await screen.findByRole('button', { name: 'Volver' }));
 
     await act(async () => {
       resolveFetch(new Response(JSON.stringify(syntheticSnapshot), { status: 200 }));

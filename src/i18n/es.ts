@@ -35,7 +35,6 @@ export const es = {
   pasteLabel: 'Pega el enlace de tu Tricount',
   load: 'Cargar',
   loading: 'Cargando…',
-  entries: (n: number) => (n === 1 ? '1 movimiento' : `${n} movimientos`),
   noMovements: 'No hay movimientos en este tricount.',
   view: 'Vista',
   viewByMonth: 'Por mes',
@@ -89,6 +88,7 @@ export const es = {
   updatedToday: (time: string) => `Actualizado a las ${time}`,
   updatedOn: (day: string, time: string) => `Actualizado el ${day}, ${time}`,
   change: 'Cambiar',
+  back: 'Volver',
   unsupportedBrowser:
     'Tu navegador no es compatible. Actualízalo a la última versión para usar la app.',
   crashed:

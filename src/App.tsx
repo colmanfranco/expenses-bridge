@@ -82,7 +82,6 @@ export function App() {
         isFetching={query.isFetching}
         onRefresh={() => void query.refetch()}
         totalSpentMinor={ledger.totalSpentMinor}
-        entryCount={ledger.entryCount}
         incomeExcludedCount={ledger.incomeExcludedCount}
         warnings={{
           unreadable:
