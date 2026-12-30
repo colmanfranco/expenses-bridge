@@ -4,10 +4,10 @@ current_phase: 02
 current_phase_name: Categorize Expenses
 status: verifying
 stopped_at: Completed 02-14-PLAN.md
-last_updated: "2026-12-30T17:07:58.048Z"
+last_updated: "2026-12-30T17:42:14.023Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 02 execution started
-state_head: 2525fb42f8db0ed544634c340276cd8924ea51c8
+state_head: 4f7778209fa6c4e509f0548dd56fbdd93ceb7cf2
 progress:
   total_phases: 4
   completed_phases: 1
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-30)
 Phase: 02 (Categorize Expenses) — EXECUTING
 Plan: 14 of 14
 Status: Phase complete — ready for verification
-Last activity: 2026-12-30 - Completed quick task 261230-osa: Por mes / Todos view with year navigator and month tiles
+Last activity: 2026-12-30 - Completed quick task 261230-pqx: Header: Volver button on top, title row with update time left of Actualizar, total under title, no movimientos line
 
 Progress: [█████░░░░░] 50%
 
@@ -143,6 +143,7 @@ None yet.
 | 3 | Failed registration removes its own PENDING file | 2026-12-30 | e23fec5 | — |
 | 261230-olv | Remove tags export/import and the Movimientos/Por nombre view toggle | 2026-12-30 | 09bdfad | [261230-olv-remove-tags-export-import-and-the-movimi](./quick/261230-olv-remove-tags-export-import-and-the-movimi/) |
 | 261230-osa | Add Por mes / Todos view with year navigator, month tiles and month sheet; drop the live clock | 2026-12-30 | 2525fb4 | [261230-osa-add-por-mes-todos-view-with-year-navigat](./quick/261230-osa-add-por-mes-todos-view-with-year-navigat/) |
+| 261230-pqx | Header: Volver button on top, title row with update time left of Actualizar, total under title, no movimientos line | 2026-12-30 | 4f77782 | [261230-pqx-rearrange-the-tricount-page-header-volve](./quick/261230-pqx-rearrange-the-tricount-page-header-volve/) |
 
 ### Roadmap Evolution
 
