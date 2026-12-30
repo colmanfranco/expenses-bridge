@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 current_phase: 02
 current_phase_name: Categorize Expenses
 status: executing
-stopped_at: Completed 02-02-PLAN.md
-last_updated: "2026-12-30T15:42:04.426Z"
+stopped_at: Completed 02-03-PLAN.md
+last_updated: "2026-12-30T15:44:45.457Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 02 execution started
-state_head: 14b23efe49eb22a0259ea946b31005cce41c1107
+state_head: 74efb3eb2da723294681782429265621df921753
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 23
-  completed_plans: 11
-  percent: 38
+  completed_plans: 12
+  percent: 40
 ---
 
 # Project State
@@ -28,11 +28,11 @@ See: .planning/PROJECT.md (updated 2026-12-30)
 ## Current Position
 
 Phase: 02 (Categorize Expenses) — EXECUTING
-Plan: 3 of 14
+Plan: 4 of 14
 Status: In progress
 Last activity: 2026-12-30 — Phase 02 execution started
 
-Progress: [████░░░░░░] 38%
+Progress: [████░░░░░░] 40%
 
 ## Performance Metrics
 
@@ -67,6 +67,7 @@ Progress: [████░░░░░░] 38%
 | Phase 01 P09 | 10min | 2 tasks | 5 files |
 | Phase 02 P01 | 6 min | 2 tasks | 8 files |
 | Phase 02 P02 | 14min | 3 tasks | 9 files |
+| Phase 02 P03 | 7 min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -99,6 +100,7 @@ Recent decisions affecting current work:
 - [Phase 01]: 01-09: polyfill-failure screen offers Recargar only (D-22); render crashes handled by a hand-written AppErrorBoundary, no package added
 - [Phase 02]: 02-01: Tricount category and category_custom carried as snapshot entry strings defaulting to '' (no cache version bump); LedgerRow.tricount = { standard, custom } for every row
 - [Phase 02]: 02-02: setException always stores the pinned category (D-06); scopeCount leaves Tricount-locked rows out
+- [Phase 02]: 02-03: eb:tags stores byToken[token] = { customCategories, nameRules, exceptions, excluded }; tagsFor reads through Object.hasOwn; non-counting rows dim name/badge/amount/meta, never the pill
 
 ### Pending Todos
 
@@ -128,6 +130,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-30T15:42:04.357Z
-Stopped at: Completed 02-02-PLAN.md
+Last session: 2026-12-30T15:44:45.381Z
+Stopped at: Completed 02-03-PLAN.md
 Resume file: None
