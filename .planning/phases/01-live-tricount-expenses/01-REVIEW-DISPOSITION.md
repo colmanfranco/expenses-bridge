@@ -5,19 +5,19 @@ titles: json
 findings:
   - id: WR-09
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "D-24 crash recovery misses a crashed tricount that is not the remembered one"
   - id: WR-10
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "D-24's `queryClient.clear()` path has no test, and removing it would not fail any test"
   - id: WR-11
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "An in-flight load can silently re-create the snapshot that crash recovery just deleted"
   - id: WR-12
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "`errorMessage` looks up server-supplied codes on a plain object, so inherited keys leak through"
   - id: IN-08
     severity: info
@@ -45,11 +45,11 @@ findings:
     title: "A failed polyfill chunk load leaves a blank page"
   - id: WR-04
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "The \"estado nuevo ... sí cuenta en el total\" warning also counts rows that do not count"
   - id: WR-05
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "Upstream entries under a non-`RegistryEntry` key, or with a non-object value, vanish without being counted"
   - id: WR-06
     severity: warning
@@ -57,7 +57,7 @@ findings:
     title: "Unexpected errors in the proxy collapse into UPSTREAM_UNAVAILABLE with no logged cause"
   - id: WR-07
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "Registration that fails on a network error or timeout leaves a misleading PENDING file"
   - id: WR-08
     severity: warning
@@ -91,29 +91,29 @@ findings:
     severity: info
     disposition: open
     title: "Small tooling hazards"
-open: 17
+open: 10
 total: 22
-recorded: 2026-12-30T12:57:13.698Z
+recorded: 2026-12-30T13:07:19.686Z
 ---
 
 # Phase 01: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-09 | warning | open | - |
-| WR-10 | warning | open | - |
-| WR-11 | warning | open | - |
-| WR-12 | warning | open | - |
+| WR-09 | warning | fixed | 01-REVIEW-FIX.md |
+| WR-10 | warning | fixed | 01-REVIEW-FIX.md |
+| WR-11 | warning | fixed | 01-REVIEW-FIX.md |
+| WR-12 | warning | fixed | 01-REVIEW-FIX.md |
 | IN-08 | info | open | - |
 | IN-09 | info | open | - |
 | IN-10 | info | open | - |
 | WR-01 | warning | fixed | Fixed by 01-08 (7455e11); confirmed in 01-REVIEW-GAPS.md (not in the current review) |
 | WR-02 | warning | fixed | Fixed by 01-08 (78cf8f5) and 01-09 (f3797ce); confirmed in 01-REVIEW-GAPS.md (not in the current review) |
 | WR-03 | warning | fixed | Fixed by 01-09 (cbc6ed6); reload-only per D-22; confirmed in 01-REVIEW-GAPS.md (not in the current review) |
-| WR-04 | warning | open | - (not in the current review) |
-| WR-05 | warning | open | - (not in the current review) |
+| WR-04 | warning | fixed | 01-REVIEW-FIX.md (not in the current review) |
+| WR-05 | warning | fixed | 01-REVIEW-FIX.md (not in the current review) |
 | WR-06 | warning | skipped | User decision 2026-12-30: good enough as is (not in the current review) |
-| WR-07 | warning | open | - (not in the current review) |
+| WR-07 | warning | fixed | 01-REVIEW-FIX.md (not in the current review) |
 | WR-08 | warning | skipped | User decision 2026-12-30: EUR-only formatting is fine (not in the current review) |
 | IN-01 | info | open | - (not in the current review) |
 | IN-02 | info | open | - (not in the current review) |
