@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { knownCategoryIds } from './categories.ts';
 import { type TagsData, tagsDataSchema } from './tags.ts';
 
 // The exported tags file (STOR-02): a versioned envelope around ONE tricount's tags. The token,
@@ -36,4 +37,56 @@ export function serializeTags(tags: TagsData, exportedAt: string): string {
 
 export function exportFileName(today: string): string {
   return `expenses-bridge-tags-${today}.json`;
+}
+
+export type ParseFailure = 'unreadable' | 'shape' | 'too-large' | 'newer-version' | 'dangling';
+export type ParseResult = { ok: true; data: TagsData } | { ok: false; reason: ParseFailure };
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+// A file is untrusted input (T-02-15): the size is checked on the UTF-8 bytes first, JSON.parse
+// runs in a try/catch, and the v1 schema the store validates with decides the rest (it drops a
+// '__proto__' key and caps ids, labels and colors). A rule that points to a category the file does
+// not define is refused, because a reload would show it as an unknown id. Never throws, and
+// nothing is written here: the caller confirms before it replaces any stored tags.
+export function parseTagsFile(text: string): ParseResult {
+  if (new TextEncoder().encode(text).length > TAGS_FILE_MAX_BYTES) {
+    return { ok: false, reason: 'too-large' };
+  }
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    return { ok: false, reason: 'unreadable' };
+  }
+  if (
+    isRecord(json) &&
+    json.app === 'expenses-bridge' &&
+    json.kind === 'tags' &&
+    typeof json.version === 'number' &&
+    json.version > 1
+  ) {
+    return { ok: false, reason: 'newer-version' };
+  }
+  const parsed = tagsFileSchema.safeParse(json);
+  if (!parsed.success) return { ok: false, reason: 'shape' };
+  const { data } = parsed.data;
+  const known = knownCategoryIds(data.customCategories);
+  const dangling = [...Object.values(data.nameRules), ...Object.values(data.exceptions)].some(
+    (id) => !known.has(id),
+  );
+  return dangling ? { ok: false, reason: 'dangling' } : { ok: true, data };
+}
+
+export function importCounts(data: TagsData): {
+  rules: number;
+  exceptions: number;
+  categories: number;
+} {
+  return {
+    rules: Object.keys(data.nameRules).length,
+    exceptions: Object.keys(data.exceptions).length,
+    categories: data.customCategories.length,
+  };
 }
