@@ -38,15 +38,24 @@ Declared values (all multiples of 4, Tailwind scale in brackets):
 | xs | 4px (`1`) | Gap between dot/icon and label inside a pill, segmented-control inner padding |
 | sm | 8px (`2`) | Gap between chips, between controls on one row, row vertical padding |
 | md | 16px (`4`) | Page gutter, sheet padding, gap between toolbar rows, section spacing inside sheets |
-| lg | 24px (`6`) | Space between a sheet's title block and its content, between sections in the Categorías screen |
-| xl | 32px (`8`) | Not used by new components (reserved) |
+| lg | 24px (`6`) | Space between a sheet's title block and its content, between sections in the Categorías screen; native checkbox size (`size-6`) |
+| xl | 32px (`8`) | Color swatch circle (`size-8`); the `dialog` sheet's side inset (2 x 16px, see exceptions) |
 | 2xl | 48px (`12`) | Chip height (`min-h-12`) |
 | 3xl | 64px (`16`) | Not used by new components (reserved) |
 
+Named size tokens outside the 4-step scale (declared so the scale is closed; every spacing value in this spec is either a step above or one of these):
+
+| Token | Value | Usage |
+|-------|-------|-------|
+| touch | 44px (`min-h-11`, `min-w-11`) | Minimum hit area of every new interactive control on the phone (buttons, segments, inputs, selects, swatches, checkboxes, close button) |
+| pill | 28px (`h-7`) | Visual height of a category pill; its hit area is `touch` (see exceptions) |
+| inset | 12px (`px-3`) | Horizontal padding inside pills, buttons, inputs and selects (half-step between sm and md) |
+
 Exceptions:
-- Touch targets are 44px (`min-h-11`, `min-w-11`) for every new interactive control on the phone. 44 is a multiple of 4, so it needs no exception, but it is the one size that is not on the base scale above.
+- Touch targets are the `touch` token above. 44 is a multiple of 4, but it is the one control size that is not a step of the base scale, so it is named rather than left implicit.
 - Sheet heights are viewport-relative arbitrary values: `max-h-[85dvh]` for the bottom sheet, `h-dvh` for the full-height Categorías screen. The `dvh` unit is needed so the iOS URL bar does not clip the sheet.
-- The 28px visual height of a category pill (`h-7`) is smaller than its 44px hit area. The button wraps the chip with `py-2 -my-2` so the touch target is 44px while the row grows by only 28px.
+- The `dialog` sheet width `w-[calc(100%-2rem)]` is the viewport minus 2rem (32px), which is the existing `xl` token: 16px (`md`) of side margin on each edge, matching the page gutter. No new value.
+- The `pill` height (28px, `h-7`) is smaller than its `touch` hit area (44px). The button wraps the chip with `py-2 -my-2` so the touch target is 44px while the row grows by only 28px.
 - Existing Phase 1 half-step classes (`py-0.5`, `px-1.5` on the income/transfer badge) are replaced with `py-1 px-2` in `ExpenseRow.tsx`, the only existing file whose markup this phase rewrites.
 
 ---
@@ -82,7 +91,7 @@ Rules:
 
 Accent reserved for (and nothing else):
 1. The selected segment of a segmented control (view toggle, sort toggle, scope toggle).
-2. Primary action buttons: "Confirmar seleccionadas", "Crear categoría" / "Crear y asignar", "Guardar".
+2. Primary action buttons: "Confirmar seleccionadas", "Crear categoría" / "Crear y asignar categoría", "Guardar nombre y color".
 3. The selection ring (`ring-2 ring-black ring-offset-2`) and check icon on the current category chip in the sheet.
 4. The keyboard focus outline (`focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black`) on every new control.
 
@@ -122,7 +131,7 @@ Register: informal Spanish ("tú"), consistent with the Phase 1 screens. All str
 | Element | Copy |
 |---------|------|
 | Primary CTA (phase) | Confirmar seleccionadas (fixed, D-12) |
-| Secondary CTAs | Crear categoría (Categorías screen), Crear y asignar (new category from the tagging sheet), Guardar (rename or recolor), Cancelar |
+| Secondary CTAs | Crear categoría (Categorías screen), Crear y asignar categoría (new category from the tagging sheet), Guardar nombre y color (edit a custom category). Dismiss buttons are specific to the action they abandon, never a bare "Cancelar": No crear categoría (new-category form, both in the tagging sheet and in Categorías), Descartar cambios (edit-category form), Mantener categoría (delete confirmation), No importar (import confirmation). |
 | Empty state heading (filters match nothing) | Sin resultados |
 | Empty state body (filters match nothing) | Ningún movimiento coincide con la búsqueda y los filtros. Prueba con otra palabra o limpia los filtros. (button: Limpiar filtros) |
 | Empty state (group view, no taggable expenses) | No hay gastos que etiquetar en este tricount. |
@@ -136,10 +145,12 @@ Register: informal Spanish ("tú"), consistent with the Phase 1 screens. All str
 | Error state: import, too large (over 1 MB) | El archivo es demasiado grande para ser un archivo de etiquetas. |
 | Error state: import, newer version | Este archivo viene de una versión más nueva de la app. Actualiza la app e inténtalo de nuevo. |
 | Error state: import, dangling reference | El archivo está incompleto: hay reglas que apuntan a categorías que no existen. |
-| Destructive confirmation: delete a custom category | Eliminar «{categoría}»: «{N} movimientos usan esta categoría. Se moverán a:» + select "Mover a" (default Sin categoría). 0 uses: «Ningún movimiento usa esta categoría.» 1 use: «1 movimiento usa esta categoría. Se moverá a:». When M entries match it only through their Tricount custom text: «{M} movimientos tienen esta categoría en Tricount; al eliminarla aquí dejarán de mostrarla.» Buttons: Cancelar / Eliminar categoría (red). |
-| Destructive confirmation: import replaces tags | Importar etiquetas: «Se reemplazarán las etiquetas de este tricount por {r} reglas, {e} excepciones, {c} categorías. Las etiquetas actuales se perderán. Exporta antes si quieres conservarlas.» Singulars: 1 regla, 1 excepción, 1 categoría. Buttons: Cancelar / Reemplazar etiquetas (red). |
+| Destructive confirmation: delete a custom category | Eliminar «{categoría}»: «{N} movimientos usan esta categoría. Se moverán a:» + select "Mover a" (default Sin categoría). 0 uses: «Ningún movimiento usa esta categoría.» 1 use: «1 movimiento usa esta categoría. Se moverá a:». When M entries match it only through their Tricount custom text: «{M} movimientos tienen esta categoría en Tricount; al eliminarla aquí dejarán de mostrarla.» Buttons: Mantener categoría / Eliminar categoría (red). |
+| Destructive confirmation: import replaces tags | Importar etiquetas: «Se reemplazarán las etiquetas de este tricount por {r} reglas, {e} excepciones, {c} categorías. Las etiquetas actuales se perderán. Exporta antes si quieres conservarlas.» Singulars: 1 regla, 1 excepción, 1 categoría. Buttons: No importar / Reemplazar etiquetas (red). |
 
 Fixed strings from CONTEXT (use verbatim): `Solo este | Todos «<nombre>» (N)`, `Movimientos | Por nombre`, `N sugerencias pendientes · Revisar`, `Confirmar seleccionadas`, `Nueva categoría`, `Sin categoría`, `desde Tricount`, group row `Merca · 23 × · 1.234,50 €`.
+
+Note on `Revisar`: the bare verb in the strip is kept because `N sugerencias pendientes · Revisar` is a verbatim fixed string from CONTEXT (D-12 and the canonical-copy list), so it is not rewritten. The noun is supplied by the same button: the visible text reads "N sugerencias pendientes · Revisar" and the button's `aria-label` is "Revisar sugerencias pendientes". The sheet it opens is titled "Revisar sugerencias" (verb + noun).
 
 Other strings (default copy, all in `es.ts`):
 
@@ -152,7 +163,7 @@ Other strings (default copy, all in `es.ts`):
 | Filter labels | Categoría / Pagó / Período |
 | Filter options | Todas las categorías, Sin categoría, then predefined in catalog order, then custom; Todos (payer); Todo el período, Este mes, Últimos 3 meses, Este año, then one entry per month present, newest first, labelled with the existing `monthLabel` |
 | Active-filter summary (only when a search or filter is active) | «{N} movimientos · {total}» in the movements view, «{N} nombres · {total}» in the group view, then Limpiar filtros. Singular: 1 movimiento, 1 nombre. |
-| Suggestion strip | 1 sugerencia pendiente · Revisar / N sugerencias pendientes · Revisar (N counts names, not expenses) |
+| Suggestion strip | 1 sugerencia pendiente · Revisar / N sugerencias pendientes · Revisar (N counts names, not expenses). Button `aria-label`: Revisar sugerencias pendientes |
 | Review sheet | Title Revisar sugerencias. Hint: Desmarca las que no quieras confirmar o toca la categoría para elegir otra. Footer left: «{k} de {n} seleccionadas». Link-button: Marcar todas / Desmarcar todas. |
 | Tagging sheet title | Categoría de «{nombre}» |
 | Sheet close button `aria-label` | Cerrar |
@@ -170,6 +181,18 @@ Other strings (default copy, all in `es.ts`):
 
 Mobile-first. The page stays `mx-auto max-w-2xl p-4` as in Phase 1. Target 375px wide (343px content). Nothing may need horizontal scrolling at 360px.
 
+### Visual focal points (one primary anchor per screen)
+
+Each screen has exactly one element that is meant to be seen first. It is made dominant by the existing tokens (solid black accent, saturated category fill, or the only filled control), not by new sizes or colors; everything else on the screen stays neutral so the anchor wins.
+
+| Screen | Primary focal point | How it is established |
+|--------|--------------------|-----------------------|
+| Movements list | The suggestion strip when pending names > 0 (the only full-width filled control above the list); otherwise the selected black segment of the "Movimientos \| Por nombre" toggle, then the amount column | Strip is `bg-gray-50` with a border and semibold "Revisar"; with no strip, the black segment is the only accent fill in the toolbar; rows are white with gray hairlines so solid category pills (not row chrome) are the next stop |
+| Group-by-name view | The first row in the "needs a decision" block (name `none` or `suggestion`, highest total) with its dashed or neutral pill | Sort order (D-08) puts undecided names first; the dashed or gray pill is the only non-solid marker in the list, so the eye lands on what still needs tagging |
+| Tagging sheet | The chip grid: saturated solid category chips, with the current choice ringed in black | The chips are the only filled color on a white sheet; the sheet title and close button stay at 18px semibold and neutral |
+| Review sheet | The sticky "Confirmar seleccionadas" black button, over the grouped suggestion rows | The footer button is the only `bg-black` fill on screen; group headers are neutral text with a small color dot |
+| Categorías screen | The black primary "Nueva categoría" button at the top | It is the only accent fill on the screen; rows are neutral with color dots, so no list row competes with it |
+
 ### Header additions (`Header.tsx`)
 
 A new row under the count line: `flex flex-wrap gap-2` with three secondary buttons "Categorías", "Exportar etiquetas", "Importar etiquetas" (`min-h-11 rounded border border-gray-300 px-3 text-sm font-semibold`). A `role="status"` line below shows the export/import result. Import errors show in a `role="alert"` box (`rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800`, same as the Phase 1 error box) with a "Cerrar" button. The existing refresh button and "Cambiar" link are left as in Phase 1.
@@ -178,7 +201,7 @@ A new row under the count line: `flex flex-wrap gap-2` with three secondary butt
 
 ### List toolbar (`ExpenseList.tsx`, `FilterBar.tsx`, `SuggestionStrip.tsx`), top to bottom
 
-1. **Suggestion strip** (only when pending names > 0): one full-width `<button>`, `min-h-11 rounded border border-gray-300 bg-gray-50 px-4 text-left text-sm`, text per copy table with "Revisar" semibold, a `ChevronRightIcon` at the right. It ignores filters (it counts every pending name of the tricount, excluding names whose rows are all Tricount-locked).
+1. **Suggestion strip** (only when pending names > 0): one full-width `<button>`, `min-h-11 rounded border border-gray-300 bg-gray-50 px-4 text-left text-sm`, text per copy table with "Revisar" semibold, `aria-label` "Revisar sugerencias pendientes", a `ChevronRightIcon` at the right. It ignores filters (it counts every pending name of the tricount, excluding names whose rows are all Tricount-locked).
 2. **View segmented control** "Movimientos | Por nombre", full width, 2 equal segments.
 3. **Search input**, full width, `type="search"`, `inputMode="search"`, `enterKeyHint="search"`, `min-h-11 rounded border border-gray-500 px-3 text-base`, with a 44px clear button inside the right edge when non-empty. Filtering is instant on every keystroke (about 1,000 rows, no debounce).
 4. **Controls row** `flex items-center justify-between gap-2`: left, the sort segmented control "Fecha | Importe" (movements view only; hidden in the group view because order there is fixed by D-08); right, the "Filtros" button (`aria-expanded`, `aria-controls`).
@@ -234,7 +257,7 @@ Title "Categoría de «{nombre}»". Top to bottom:
 1. **Scope toggle**, only in the month list (movements view): segmented control `Solo este | Todos «{nombre}» (N)`, default Todos. N is the number of rows with that name whose category is not Tricount-locked (what a name rule will actually change). "Solo este" writes an exception; "Todos" writes the name rule and also clears this row's own exception. Not shown when opened from the group view or from the review sheet (the choice there always sets the name rule or returns a draft choice).
 2. **Chip grid**, `grid grid-cols-2 gap-2`: first "Sin categoría" chip, then the 10 predefined in catalog order, then custom categories (by creation order), then "Nueva categoría". Chip: `min-h-12 w-full rounded-xl px-4 text-left text-base font-semibold`, fill `bg-(--cat) text-white`, label clamped to 2 lines (`line-clamp-2`). "Sin categoría" chip: neutral gray fill with `text-gray-900`. "Nueva categoría": `border-2 border-dashed border-gray-500 text-gray-900` with `PlusIcon`. The current confirmed category (rule, exception or explicit none) carries `ring-2 ring-black ring-offset-2` and a trailing `CheckIcon`; a suggestion does not.
 3. **Choosing a chip applies it immediately and closes the sheet** (one tap tags). There is no separate confirm button. Exception: in the review sheet draft mode the chip returns its choice to the caller and nothing is written.
-4. **Nueva categoría** expands an inline form inside the sheet (chips collapse behind it): name input (`text-base`, `maxLength` 40, `autoFocus`), the 12-swatch color picker, buttons "Crear y asignar" (primary) and "Cancelar". It creates the category and applies it with the same scope as the toggle. Errors show inline under the field (`text-sm text-red-700`, `aria-describedby`), not in an alert.
+4. **Nueva categoría** expands an inline form inside the sheet (chips collapse behind it): name input (`text-base`, `maxLength` 40, `autoFocus`), the 12-swatch color picker, buttons "Crear y asignar categoría" (primary) and "No crear categoría". It creates the category and applies it with the same scope as the toggle. Errors show inline under the field (`text-sm text-red-700`, `aria-describedby`), not in an alert.
 
 Color picker: `role="radiogroup"` labeled "Color", 6 swatches per row, each a 44x44 hit area with a 32px (`size-8`) circle filled `bg-(--cat)`; selected swatch has `ring-2 ring-black ring-offset-2` and a white `CheckIcon`.
 
@@ -260,9 +283,9 @@ Sticky footer: left «{k} de {n} seleccionadas» (`text-sm`), "Marcar todas / De
 
 ### Categorías screen (`CategoriesScreen.tsx`, CAT-07, CAT-08)
 
-Full-height sheet titled "Categorías" opened from the header. Top: primary "Nueva categoría" button that opens the same inline form (name, color, Crear categoría / Cancelar). Then two sections:
+Full-height sheet titled "Categorías" opened from the header. Top: primary "Nueva categoría" button that opens the same inline form (name, color, Crear categoría / No crear categoría). Then two sections:
 - **Predefinidas**: 10 read-only rows (16px color dot `size-4`, label, usage «{N} movimientos»), helper text about no delete. "Sin categoría" is not listed.
-- **Personalizadas**: rows with dot, label, usage count and two buttons "Editar" and "Eliminar" (red text, `min-h-11`). "Editar" turns the row into the inline form (rename input + color picker + Guardar / Cancelar). Empty state per copy table.
+- **Personalizadas**: rows with dot, label, usage count and two buttons "Editar" and "Eliminar" (red text, `min-h-11`; `aria-label` "Editar categoría «{nombre}»" / "Eliminar categoría «{nombre}»" so the object is always stated). "Editar" turns the row into the inline form (rename input + color picker + Guardar nombre y color / Descartar cambios). Empty state per copy table.
 
 Usage counts in the list are the number of rows whose resolved category is that category (any source). The delete dialog counts only rows assigned by rule or exception, plus the separate Tricount line (RESEARCH Pitfall 6).
 
@@ -270,7 +293,7 @@ Delete dialog (variant `dialog`): copy per the destructive row above; the "Mover
 
 ### Import confirmation
 
-After the file parses and validates, show a `dialog` variant sheet with the destructive copy above. Cancel leaves everything untouched. A failed parse never changes state and never opens the dialog.
+After the file parses and validates, show a `dialog` variant sheet with the destructive copy above. "No importar" leaves everything untouched. A failed parse never changes state and never opens the dialog.
 
 ---
 
