@@ -58,5 +58,7 @@ export const es = {
   refresh: '↻ Actualizar',
   updated: (age: string) => `Actualizado ${age}`,
   change: 'Cambiar',
+  startupFailed: 'No se pudo cargar la app. Comprueba tu conexión y pulsa «Recargar».',
+  reload: 'Recargar',
   refreshCooldown: 'Espera unos segundos antes de volver a actualizar',
 };
