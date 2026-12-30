@@ -1,4 +1,4 @@
-import { type ChangeEvent, useCallback, useRef, useState } from 'react';
+import { type ChangeEvent, useRef, useState } from 'react';
 import { nowMs, todayIso, toIsoInstant } from '../../../shared/clock.ts';
 import type { TagsData } from '../../domain/tags.ts';
 import {
@@ -58,20 +58,13 @@ export function ExportImport({
   const fileInput = useRef<HTMLInputElement>(null);
 
   // A status line is one setTimeout started here, in the handler that shows it; the previous one is
-  // cleared first so the latest message always gets its full 4 s.
+  // cleared first so the latest message always gets its full 4 s. Nothing clears it on unmount: a
+  // late setStatus on an unmounted component is a no-op in React 19.
   const showStatus = (message: string) => {
     if (timer.current !== null) clearTimeout(timer.current);
     setStatus(message);
     timer.current = setTimeout(() => setStatus(null), STATUS_MS);
   };
-
-  // The ref cleanup of the always-mounted control stops a pending timeout on unmount, so no effect
-  // is needed (the browser timer is the only external system involved).
-  const attach = useCallback(() => {
-    return () => {
-      if (timer.current !== null) clearTimeout(timer.current);
-    };
-  }, []);
 
   const exportTags = () => {
     download(exportFileName(today()), serializeTags(tags, toIsoInstant(now())));
@@ -115,7 +108,7 @@ export function ExportImport({
 
   return (
     <>
-      <button ref={attach} type="button" onClick={exportTags} className={buttonClass}>
+      <button type="button" onClick={exportTags} className={buttonClass}>
         {es.exportTags}
       </button>
       <button

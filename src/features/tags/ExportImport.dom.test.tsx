@@ -53,6 +53,46 @@ describe('ExportImport export (STOR-02)', () => {
   });
 });
 
+describe('ExportImport status timer (WR-05)', () => {
+  function fakeTimers() {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.stubGlobal('jest', { advanceTimersByTime: vi.advanceTimersByTime });
+    return userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  }
+
+  it('gives the latest status its full 4 s when two arrive back to back', async () => {
+    const user = fakeTimers();
+    render(<ExportImport token={TOKEN} download={() => {}} />);
+    const exportButton = screen.getByRole('button', { name: 'Exportar etiquetas' });
+    await user.click(exportButton);
+    act(() => {
+      vi.advanceTimersByTime(3_000);
+    });
+    await user.click(exportButton);
+    act(() => {
+      vi.advanceTimersByTime(3_999);
+    });
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('leaves no error behind when the timer fires after the component unmounted', async () => {
+    const user = fakeTimers();
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const view = render(<ExportImport token={TOKEN} download={() => {}} />);
+    await user.click(screen.getByRole('button', { name: 'Exportar etiquetas' }));
+    view.unmount();
+    act(() => {
+      vi.advanceTimersByTime(5_000);
+    });
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
+  });
+});
+
 const fixtureText = JSON.stringify(fileFixture);
 const fixtureTags = tagsDataSchema.parse(fileFixture.data);
 
