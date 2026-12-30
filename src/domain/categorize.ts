@@ -33,7 +33,15 @@ export function resolveNameLevel(
   return NO_CATEGORY;
 }
 
+// D-02: a per-expense exception beats the name rule. An exception to 'none' is an explicit
+// 'Sin categoría' (D-16); a dangling exception id falls through to the name level.
 export function resolveCategory(row: LedgerRow, tags: TagsData, ctx: ResolveContext): Resolved {
+  if (Object.hasOwn(tags.exceptions, row.id)) {
+    const categoryId = tags.exceptions[row.id];
+    if (categoryId !== undefined && ctx.known.has(categoryId)) {
+      return { categoryId, source: 'exception' };
+    }
+  }
   return resolveNameLevel(row.nameKey, tags, ctx.known);
 }
 
@@ -45,4 +53,12 @@ export function categorizeRows(rows: readonly LedgerRow[], tags: TagsData): Cate
     ...row,
     ...(row.kind === 'expense' ? resolveCategory(row, tags, ctx) : NO_CATEGORY),
   }));
+}
+
+// The N of 'Todos "<nombre>" (N)': the expense rows of that name a rule will change, so rows locked
+// by Tricount's own category are left out (D-03).
+export function scopeCount(rows: readonly CategorizedRow[], nameKey: string): number {
+  return rows.filter(
+    (row) => row.kind === 'expense' && row.nameKey === nameKey && row.source !== 'tricount',
+  ).length;
 }
