@@ -216,3 +216,14 @@ The text between the `GSD:` start and end marker comments in this file is genera
 > Profile not yet configured. Run `/gsd-profile-user` to generate your developer profile.
 > This section is managed by `generate-claude-profile` -- do not edit manually.
 <!-- GSD:profile-end -->
+
+## React Rules
+
+### useEffect: only for syncing with an external system
+
+Do not overuse `useEffect`. This applies to every agent that writes, fixes, reviews, verifies or plans React code (GSD executors, code-fixer, debugger, code-reviewer, verifier, ui-auditor, planner, and ad-hoc sessions).
+
+- **Before writing** a `useEffect` or `useLayoutEffect`, load the `react-tips:no-unnecessary-effects` skill (Skill tool) and walk its decision tree. Keep the effect only if it syncs with an external system: timers, browser APIs, DOM measurement or focus, third-party widgets. Derived values are computed inline (or `useMemo`), and responses to user actions go in the event handler.
+- **Justify every effect you keep** with a one-line comment above it that names the external system, and list it in the plan's SUMMARY.md.
+- **After implementing:** if the change added any effect (`git diff <base> -- src ':!*.test.*' | grep -E '^\+.*\b(useEffect|useLayoutEffect)\('`), run the skill against each added effect and remove the ones that fail it. Reviewers and verifiers treat an unjustified new effect as a finding.
+- The skill is wired to the GSD agents through `agent_skills` in `.planning/config.json`.

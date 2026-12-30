@@ -87,7 +87,29 @@
   },
   "project_code": null,
   "phase_naming": "sequential",
-  "agent_skills": {},
+  "agent_skills": {
+    "gsd-executor": [
+      "global:react-tips:no-unnecessary-effects"
+    ],
+    "gsd-code-fixer": [
+      "global:react-tips:no-unnecessary-effects"
+    ],
+    "gsd-debugger": [
+      "global:react-tips:no-unnecessary-effects"
+    ],
+    "gsd-planner": [
+      "global:react-tips:no-unnecessary-effects"
+    ],
+    "gsd-code-reviewer": [
+      "global:react-tips:no-unnecessary-effects"
+    ],
+    "gsd-verifier": [
+      "global:react-tips:no-unnecessary-effects"
+    ],
+    "gsd-ui-auditor": [
+      "global:react-tips:no-unnecessary-effects"
+    ]
+  },
   "claude_md_path": "./.claude/CLAUDE.md",
   "plan_review": {
     "source_grounding": true,
