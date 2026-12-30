@@ -10,8 +10,8 @@ import { mergeStoredTags, tagsFor, useTagsStore } from '../../src/state/tagsStor
 import type { StoragePort } from '../../src/storage/snapshotCache.ts';
 import tagsV1 from '../fixtures/tags.v1.json';
 
-const STAMP = 1_700_000_000_000;
-const stamp = () => STAMP;
+// The byToken half of a load; the quarantine half has its own tests below.
+const loaded = (persisted: unknown, port: StoragePort) => mergeStoredTags(persisted, port).byToken;
 
 function memoryPort(): StoragePort & { store: Map<string, string> } {
   const store = new Map<string, string>();
@@ -27,6 +27,10 @@ function memoryPort(): StoragePort & { store: Map<string, string> } {
   };
 }
 
+// The stored backups as [key, value] pairs for one label ('eb:tags-backup:<label>:<hash>').
+const backupsOf = (port: { store: Map<string, string> }, label: string) =>
+  [...port.store].filter(([key]) => key.startsWith(`eb:tags-backup:${label}:`));
+
 const validEntry = {
   customCategories: [],
   nameRules: { lorem: 'std:ocio' },
@@ -38,37 +42,35 @@ describe('mergeStoredTags', () => {
   it('keeps a valid entry and backs up and drops an invalid one', () => {
     const port = memoryPort();
     const bad = { ...validEntry, nameRules: { lorem: 42 } };
-    const result = mergeStoredTags(
-      { byToken: { tGOOD0001: validEntry, tBAD00001: bad } },
-      port,
-      stamp,
-    );
+    const result = loaded({ byToken: { tGOOD0001: validEntry, tBAD00001: bad } }, port);
     expect(Object.keys(result)).toEqual(['tGOOD0001']);
     expect(result.tGOOD0001).toEqual(validEntry);
-    expect(port.store.get(`eb:tags-backup:tBAD00001:${STAMP}`)).toBe(JSON.stringify(bad));
+    expect(backupsOf(port, 'tBAD00001').map(([, value]) => value)).toEqual([JSON.stringify(bad)]);
     expect(port.store.size).toBe(1);
   });
 
   it('backs up the whole blob when byToken is not a plain object', () => {
     const port = memoryPort();
     const blob = { byToken: [validEntry] };
-    expect(mergeStoredTags(blob, port, stamp)).toEqual({});
-    expect(port.store.get(`eb:tags-backup:all:${STAMP}`)).toBe(JSON.stringify(blob));
+    expect(loaded(blob, port)).toEqual({});
+    expect(backupsOf(port, 'all').map(([, value]) => value)).toEqual([JSON.stringify(blob)]);
   });
 
   it('returns {} with no write for undefined, null and a string', () => {
     for (const persisted of [undefined, null, 'nope']) {
       const port = memoryPort();
-      expect(mergeStoredTags(persisted, port, stamp)).toEqual({});
+      expect(loaded(persisted, port)).toEqual({});
       expect(port.store.size).toBe(0);
     }
   });
 
   it('backs up and drops a key that is not a valid share token', () => {
     const port = memoryPort();
-    const result = mergeStoredTags({ byToken: { 'not a token': validEntry } }, port, stamp);
+    const result = loaded({ byToken: { 'not a token': validEntry } }, port);
     expect(result).toEqual({});
-    expect(port.store.get(`eb:tags-backup:not a token:${STAMP}`)).toBe(JSON.stringify(validEntry));
+    expect(backupsOf(port, 'not a token').map(([, value]) => value)).toEqual([
+      JSON.stringify(validEntry),
+    ]);
   });
 
   it('keeps a custom label of 40 code points that includes an emoji', () => {
@@ -80,7 +82,7 @@ describe('mergeStoredTags', () => {
       customCategories: [{ id: 'cus:00000000-0000-4000-8000-000000000001', label, color: 'teal' }],
     };
     const port = memoryPort();
-    const result = mergeStoredTags({ byToken: { tEMOJI0001: entry } }, port, stamp);
+    const result = loaded({ byToken: { tEMOJI0001: entry } }, port);
     expect(result.tEMOJI0001?.customCategories[0]?.label).toBe(label);
     expect(port.store.size).toBe(0);
   });
@@ -105,10 +107,85 @@ describe('mergeStoredTags', () => {
     const written = setException(assignName(EMPTY_TAGS, longName, 'std:ocio'), longId, 'none');
     const stored = JSON.parse(JSON.stringify({ byToken: { tLONG00001: written } }));
     const port = memoryPort();
-    const result = mergeStoredTags(stored, port, stamp);
+    const result = loaded(stored, port);
     expect(result.tLONG00001?.nameRules[longName]).toBe('std:ocio');
     expect(result.tLONG00001?.exceptions[longId]).toBe('none');
     expect(port.store.size).toBe(0);
+  });
+
+  it('stores one backup when the same broken entry is loaded twice', () => {
+    const port = memoryPort();
+    const persisted = { byToken: { tBAD00001: { ...validEntry, nameRules: { lorem: 42 } } } };
+    const first = mergeStoredTags(persisted, port);
+    const second = mergeStoredTags(persisted, port);
+    expect(port.store.size).toBe(1);
+    expect(first).toEqual({ byToken: {}, quarantine: {} });
+    expect(second).toEqual(first);
+  });
+
+  it('stores two backups for two different broken values of one token', () => {
+    const port = memoryPort();
+    mergeStoredTags({ byToken: { tBAD00001: { nameRules: 1 } } }, port);
+    mergeStoredTags({ byToken: { tBAD00001: { nameRules: 2 } } }, port);
+    expect(backupsOf(port, 'tBAD00001')).toHaveLength(2);
+  });
+
+  it('quarantines a broken entry when setItem throws, and keeps the other tokens', () => {
+    const port = memoryPort();
+    port.setItem = () => {
+      throw new DOMException('full', 'QuotaExceededError');
+    };
+    const bad = { ...validEntry, nameRules: { lorem: 42 } };
+    const result = mergeStoredTags({ byToken: { tGOOD0001: validEntry, tBAD00001: bad } }, port);
+    expect(Object.keys(result.byToken)).toEqual(['tGOOD0001']);
+    expect(Object.values(result.quarantine)).toEqual([{ label: 'tBAD00001', raw: bad }]);
+    expect(port.store.size).toBe(0);
+  });
+
+  it('quarantines a broken entry when the port silently keeps nothing', () => {
+    const port = memoryPort();
+    port.setItem = () => {};
+    const bad = { nameRules: 1 };
+    const result = mergeStoredTags({ byToken: { tBAD00001: bad } }, port);
+    expect(Object.values(result.quarantine)).toEqual([{ label: 'tBAD00001', raw: bad }]);
+  });
+
+  it('quarantines the whole blob when it cannot be backed up', () => {
+    const port = memoryPort();
+    port.setItem = () => {};
+    const result = mergeStoredTags({ byToken: [validEntry] }, port);
+    expect(result.byToken).toEqual({});
+    expect(Object.values(result.quarantine)).toEqual([
+      { label: 'all', raw: { byToken: [validEntry] } },
+    ]);
+  });
+
+  it('retries a quarantined entry on the next load and releases it once the backup reads back', () => {
+    const port = memoryPort();
+    const bad = { nameRules: 1 };
+    const failing = { ...port, setItem: () => {} };
+    const held = mergeStoredTags({ byToken: { tBAD00001: bad } }, failing);
+    expect(Object.keys(held.quarantine)).toHaveLength(1);
+
+    const next = mergeStoredTags({ byToken: {}, quarantine: held.quarantine }, port);
+    expect(next.quarantine).toEqual({});
+    expect(backupsOf(port, 'tBAD00001').map(([, value]) => value)).toEqual([JSON.stringify(bad)]);
+  });
+
+  it('keeps a quarantined entry quarantined while the backup still fails', () => {
+    const port = memoryPort();
+    port.setItem = () => {};
+    const bad = { nameRules: 1 };
+    const first = mergeStoredTags({ byToken: { tBAD00001: bad } }, port);
+    const again = mergeStoredTags({ byToken: {}, quarantine: first.quarantine }, port);
+    expect(again.quarantine).toEqual(first.quarantine);
+  });
+
+  it('quarantines a malformed quarantine value instead of dropping it', () => {
+    const port = memoryPort();
+    port.setItem = () => {};
+    const result = mergeStoredTags({ byToken: {}, quarantine: 'nope' }, port);
+    expect(Object.values(result.quarantine)).toEqual([{ label: 'quarantine', raw: 'nope' }]);
   });
 
   it('has an output type assignable to TagsData', () => {
@@ -120,7 +197,7 @@ describe('mergeStoredTags', () => {
 describe('v1 storage format', () => {
   it('loads the committed v1 fixture with equal data and no backup', () => {
     const port = memoryPort();
-    const result = mergeStoredTags(tagsV1.state, port, stamp);
+    const result = loaded(tagsV1.state, port);
     expect(result).toEqual(tagsV1.state.byToken);
     expect(port.store.size).toBe(0);
   });
@@ -136,11 +213,7 @@ describe('v1 storage format', () => {
   it('keeps share tokens that differ only in case as separate entries', () => {
     const port = memoryPort();
     const other = { ...validEntry, nameRules: { other: 'std:hogar' } };
-    const result = mergeStoredTags(
-      { byToken: { tSYNTH12345: validEntry, tsynth12345: other } },
-      port,
-      stamp,
-    );
+    const result = loaded({ byToken: { tSYNTH12345: validEntry, tsynth12345: other } }, port);
     expect(Object.keys(result).sort()).toEqual(['tSYNTH12345', 'tsynth12345']);
     expect(result.tsynth12345?.nameRules).toEqual({ other: 'std:hogar' });
     expect(port.store.size).toBe(0);
@@ -152,7 +225,7 @@ describe('v1 storage format', () => {
     );
     expect(Object.hasOwn(entry.nameRules, '__proto__')).toBe(true);
     const port = memoryPort();
-    const result = mergeStoredTags({ byToken: { tPROTO0001: entry } }, port, stamp);
+    const result = loaded({ byToken: { tPROTO0001: entry } }, port);
     const rules = result.tPROTO0001?.nameRules ?? {};
     expect(Object.hasOwn(rules, '__proto__')).toBe(false);
     expect(Object.hasOwn(rules, 'constructor')).toBe(true);
@@ -162,20 +235,26 @@ describe('v1 storage format', () => {
 
   it('is idempotent: merging a merge result again is deep-equal and writes no backup', () => {
     const port = memoryPort();
-    const once = mergeStoredTags(tagsV1.state, port, stamp);
-    const twice = mergeStoredTags({ byToken: once }, port, stamp);
+    const once = loaded(tagsV1.state, port);
+    const twice = loaded({ byToken: once }, port);
     expect(twice).toEqual(once);
     expect(port.store.size).toBe(0);
   });
 
   it('loads an entry without excluded with []', () => {
     const { excluded: _excluded, ...withoutExcluded } = validEntry;
-    const result = mergeStoredTags(
-      { byToken: { tOLD000001: withoutExcluded } },
-      memoryPort(),
-      stamp,
-    );
+    const result = loaded({ byToken: { tOLD000001: withoutExcluded } }, memoryPort());
     expect(result.tOLD000001?.excluded).toEqual([]);
+  });
+});
+
+describe('persisted quarantine', () => {
+  it('writes a quarantine only when it holds something', () => {
+    const { partialize } = useTagsStore.persist.getOptions();
+    const base = useTagsStore.getState();
+    expect(partialize?.({ ...base, byToken: {}, quarantine: {} })).toEqual({ byToken: {} });
+    const quarantine = { 'tBAD00001:00000000': { label: 'tBAD00001', raw: { a: 1 } } };
+    expect(partialize?.({ ...base, byToken: {}, quarantine })).toEqual({ byToken: {}, quarantine });
   });
 });
 
