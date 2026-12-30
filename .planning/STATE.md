@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Live Tricount Expenses
 status: verifying
-stopped_at: Completed 01-07-PLAN.md
-last_updated: "2026-12-30T11:13:47.583Z"
+stopped_at: Completed 01-08-PLAN.md
+last_updated: "2026-12-30T12:19:34.890Z"
 last_activity: 2026-12-29
 last_activity_desc: Phase 01 execution started
-state_head: ea77ec45ce2830c5d33b59e3078c6ac7b065cc96
+state_head: 78cf8f548b6850e03e048d89e7af897e52b1ff89
 progress:
   total_phases: 3
   completed_phases: 0
-  total_plans: 7
-  completed_plans: 7
-  percent: 33
+  total_plans: 9
+  completed_plans: 8
+  percent: 30
 ---
 
 # Project State
@@ -32,7 +32,7 @@ Plan: 7 of 7
 Status: Phase complete — ready for verification
 Last activity: 2026-12-29 — Phase 01 execution started
 
-Progress: [███░░░░░░░] 33%
+Progress: [███░░░░░░░] 30%
 
 ## Performance Metrics
 
@@ -63,6 +63,7 @@ Progress: [███░░░░░░░] 33%
 | Phase 01 P06 | 4 min | 3 tasks | 13 files |
 | Phase 01 P05 | 25 min | 2 tasks | 2 files |
 | Phase 01 P07 | 13 min | 3 tasks | 34 files |
+| Phase 01 P08 | 20min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -88,6 +89,8 @@ Recent decisions affecting current work:
 - [Phase 01]: D-18 counting policy: option-active (ACTIVE counts, INACTIVE hidden, SETTLED shown but not counted, header count = rows); user said 'midnight ok'; app total not explicitly confirmed
 - [Phase 01]: Runtime moved to Node 26 with Temporal for all dates (user-directed); temporal-polyfill 1.0.9 loaded lazily in the browser only when Temporal is missing; clocks injectable because fake timers do not move Temporal.Now
 - [Phase 01]: Upstream wall-clock dates are read as Temporal.PlainDateTime so no time zone can shift a day or month bucket
+- [Phase 01]: 01-08: snapshotCache.ts left unchanged; storage errors guarded at the browserStorage port (store and snapshot hook both use it)
+- [Phase 01]: 01-08: remembered token validated via persist merge (not migrate), since a corrupt token still carries version 1
 
 ### Pending Todos
 
@@ -110,6 +113,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-30T11:13:47.561Z
-Stopped at: Completed 01-07-PLAN.md
+Last session: 2026-12-30T12:19:34.816Z
+Stopped at: Completed 01-08-PLAN.md
 Resume file: None
