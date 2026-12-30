@@ -20,7 +20,7 @@ Why: the app has one screen-set (two tabs), no SSR/SEO need, no server-rendered 
 | @vitejs/plugin-react | 6.4.0 | React transform | v6 peer-requires `vite ^8`; uses oxc, no Babel by default. Do NOT mix with Vite 7. | HIGH |
 | React / React DOM | 19.3.1 | UI | Current. Install `react-is@19.3.1` too (Recharts peer, see below). | HIGH |
 | TypeScript | 7.1.2 | Typecheck only (`tsc --noEmit`) | TS 7 is the native (Go) compiler, GA since 2026-07-08, shipped as the `typescript` package with the `tsc` bin. Vite/Vitest do not typecheck, so only `tsc` matters and it is fast. The new programmatic API landed in 7.x; our toolchain does not need it (see "What NOT to use"). | MEDIUM-HIGH |
-| Node.js (runtime + local) | 24.x (`"engines": {"node": "24.x"}`) | Function runtime + dev | Vercel offers 26.x/24.x/22.x (Node 20 deprecated 2026-10-01). Pin 24.x to match local dev (v24.19.0) and satisfy Vite 8 / Vitest 5 engines; avoids silently floating to 26 when `engines` is loose. | HIGH |
+| Node.js (runtime + local) | 26.x (`"engines": {"node": "26.x"}`, `.nvmrc` `26`) | Function runtime + dev | Vercel offers 26.x/24.x/22.x (Node 20 deprecated 2026-10-01). Pin 26.x for native `Temporal` (Node 26.0+; all date code uses Temporal), local dev v26.15.1 via nvm; Vite 8 / Vitest 5 engines accept it. Browsers without native Temporal (e.g. Safari/iOS < 27.3) lazy-load `temporal-polyfill` 1.0.9. | HIGH |
 
 ### Frontend Libraries
 
@@ -40,9 +40,9 @@ Why: the app has one screen-set (two tabs), no SSR/SEO need, no server-rendered 
 
 | Technology | Version | Purpose | Why |
 |------------|---------|---------|-----|
-| Vercel Function, Node.js runtime, file `api/tricount.ts` | Node 24.x | Single read-only GET proxy | Node runtime, **not Edge** (Vercel recommends migrating off Edge; Node gives full `node:crypto`, longer duration, same Fluid Compute pricing). Web-standard handler: `export default { async fetch(request: Request) { ... } }`. |
+| Vercel Function, Node.js runtime, file `api/tricount.ts` | Node 26.x | Single read-only GET proxy | Node runtime, **not Edge** (Vercel recommends migrating off Edge; Node gives full `node:crypto`, longer duration, same Fluid Compute pricing). Web-standard handler: `export default { async fetch(request: Request) { ... } }`. |
 | `node:crypto` (built-in) | n/a | RSA-2048 key generation, one-time | No dependency. `generateKeyPairSync('rsa', { modulusLength: 2048, publicKeyEncoding: { type: 'pkcs1', format: 'pem' }, privateKeyEncoding: { type: 'pkcs1', format: 'pem' } })` produces `-----BEGIN RSA PUBLIC KEY-----` (PKCS1), the format the API wants. **Verified live today: registration accepted it.** |
-| `fetch` (built-in) | n/a | Upstream calls | Node 24 global fetch; no `node-fetch`/`axios`. |
+| `fetch` (built-in) | n/a | Upstream calls | Node 26 global fetch; no `node-fetch`/`axios`. |
 | @vercel/functions | 4.0.8 | `getCache()` (Runtime Cache) to share the session token across invocations | Available on all plans incl. Hobby; no database. Entries survive deploys when you choose the key. |
 | vercel (CLI) | 69.10.0 | `vercel dev`, `vercel env add/pull`, deploy | Needs Node >= 22. |
 
@@ -212,7 +212,7 @@ npm install -D vite @vitejs/plugin-react typescript @types/react @types/react-do
   @biomejs/biome vercel
 ```
 
-`package.json` essentials: `"type": "module"`, `"engines": { "node": "24.x" }`, scripts `dev: vercel dev` (runs Vite + the Function together; plain `vite` serves no `/api`), `build: tsc --noEmit && vite build`, `test: vitest`, `lint: biome check`.
+`package.json` essentials: `"type": "module"`, `"engines": { "node": "26.x" }`, scripts `dev: vercel dev` (runs Vite + the Function together; plain `vite` serves no `/api`), `build: tsc --noEmit && vite build`, `test: vitest`, `lint: biome check`.
 
 Layout: `src/` (SPA), `api/tricount.ts` (thin entry), `shared/` or `server/` outside `api/` for Tricount client + schemas (Vercel makes a Function per file in `api/`, so keep helpers elsewhere), `scripts/register-tricount.ts`.
 
