@@ -37,7 +37,6 @@ type TagsState = {
   createCategory: (token: string, category: Category, assignment: Assignment | null) => void;
   deleteCategory: (token: string, id: string, targetId: string) => void;
   updateCategory: (token: string, id: string, patch: { label: string; color: PaletteId }) => void;
-  replaceTags: (token: string, data: TagsData) => void;
 };
 
 // The token is the share token, which is untrusted text once it is a map key: it is read through
@@ -186,9 +185,6 @@ export const useTagsStore = create<TagsState>()(
             byToken: { ...s.byToken, [token]: updateCategory(current, id, patch) },
           };
         }),
-      // One `set` for an imported file: the caller passes data that parseTagsFile validated with
-      // tagsDataSchema, so a reload never sees a half-imported state (STOR-02).
-      replaceTags: (token, data) => set((s) => ({ byToken: { ...s.byToken, [token]: data } })),
     }),
     {
       name: 'eb:tags',

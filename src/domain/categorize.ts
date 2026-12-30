@@ -62,7 +62,7 @@ export function tricountCategoryId(
 const NO_CATEGORY: Resolved = Object.freeze({ categoryId: UNCATEGORIZED_ID, source: 'none' });
 
 // A rule to UNCATEGORIZED_ID is an explicit 'Sin categoría' (D-16) and keeps source 'rule'. Rule
-// ids come from storage or an imported file, so lookups use Object.hasOwn (a name 'constructor'
+// ids come from storage, so lookups use Object.hasOwn (a name 'constructor'
 // must not resolve through an inherited property) and a dangling id degrades instead of throwing.
 // Below a rule comes the keyword suggestion (CAT-05, D-02): derived on every call and never stored.
 export function resolveNameLevel(

@@ -1,6 +1,5 @@
 import type { PaletteId } from '../domain/categories.ts';
 import type { Source } from '../domain/categorize.ts';
-import type { ParseFailure } from '../domain/tagsFile.ts';
 
 const MALFORMED_LINK =
   'Ese enlace no parece de Tricount. Pega el enlace completo (https://tricount.com/t…) o solo el código que empieza por «t».';
@@ -24,16 +23,6 @@ const messages: Record<string, string> = {
   INVALID_RESPONSE:
     'El servidor ha devuelto datos inesperados. Inténtalo de nuevo; si sigue pasando, revisa el despliegue.',
 };
-
-// '3 reglas, 1 excepción, 1 categoría' with the singulars, shared by the import confirmation and the
-// result line.
-function tagCounts(rules: number, exceptions: number, categories: number): string {
-  return [
-    rules === 1 ? '1 regla' : `${rules} reglas`,
-    exceptions === 1 ? '1 excepción' : `${exceptions} excepciones`,
-    categories === 1 ? '1 categoría' : `${categories} categorías`,
-  ].join(', ');
-}
 
 export function errorMessage(code: string): string {
   // `code` comes from the response body, so it must not reach inherited keys such as `constructor`.
@@ -189,25 +178,4 @@ export const es = {
   moveTo: 'Mover a',
   keepCategory: 'Mantener categoría',
   confirmDelete: 'Eliminar categoría',
-  exportTags: 'Exportar etiquetas',
-  exported: 'Etiquetas exportadas',
-  importTags: 'Importar etiquetas',
-  importTitle: 'Importar etiquetas',
-  importBody: (r: number, e: number, c: number) =>
-    `Se reemplazarán las etiquetas de este tricount por ${tagCounts(r, e, c)}. Las etiquetas actuales se perderán. Exporta antes si quieres conservarlas.`,
-  dontImport: 'No importar',
-  replaceTags: 'Reemplazar etiquetas',
-  imported: (r: number, e: number, c: number) => `Etiquetas importadas: ${tagCounts(r, e, c)}.`,
-  importError: {
-    unreadable:
-      'No se pudo leer el archivo. Elige un archivo de etiquetas exportado desde esta app.',
-    shape:
-      'El archivo no tiene el formato esperado. Elige un archivo de etiquetas exportado desde esta app.',
-    'too-large': 'El archivo es demasiado grande para ser un archivo de etiquetas.',
-    'newer-version':
-      'Este archivo viene de una versión más nueva de la app. Actualiza la app e inténtalo de nuevo.',
-    categories:
-      'El archivo tiene categorías repetidas o con un nombre que no es válido. Elige un archivo de etiquetas exportado desde esta app.',
-    dangling: 'El archivo está incompleto: hay reglas que apuntan a categorías que no existen.',
-  } satisfies Record<ParseFailure, string>,
 };
