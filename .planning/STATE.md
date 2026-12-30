@@ -4,10 +4,10 @@ current_phase: 02
 current_phase_name: Categorize Expenses
 status: verifying
 stopped_at: Completed 02-14-PLAN.md
-last_updated: "2026-12-30T16:50:32.365Z"
+last_updated: "2026-12-30T17:07:58.048Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 02 execution started
-state_head: 09bdfad9855dc74f9de180f44b46abcfc3742d5a
+state_head: 2525fb42f8db0ed544634c340276cd8924ea51c8
 progress:
   total_phases: 4
   completed_phases: 1
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-30)
 Phase: 02 (Categorize Expenses) — EXECUTING
 Plan: 14 of 14
 Status: Phase complete — ready for verification
-Last activity: 2026-12-30 - Completed quick task 261230-olv: Remove tags export/import and the Movimientos/Por nombre view toggle
+Last activity: 2026-12-30 - Completed quick task 261230-osa: Por mes / Todos view with year navigator and month tiles
 
 Progress: [█████░░░░░] 50%
 
@@ -142,6 +142,7 @@ None yet.
 | 261230-j68 | Volver al inicio also deletes the crashed tricount's snapshot and clears the query cache (D-24) | 2026-12-30 | 05dc49e | [261230-j68-volver-al-inicio-also-deletes-the-crashe](./quick/261230-j68-volver-al-inicio-also-deletes-the-crashe/) |
 | 3 | Failed registration removes its own PENDING file | 2026-12-30 | e23fec5 | — |
 | 261230-olv | Remove tags export/import and the Movimientos/Por nombre view toggle | 2026-12-30 | 09bdfad | [261230-olv-remove-tags-export-import-and-the-movimi](./quick/261230-olv-remove-tags-export-import-and-the-movimi/) |
+| 261230-osa | Add Por mes / Todos view with year navigator, month tiles and month sheet; drop the live clock | 2026-12-30 | 2525fb4 | [261230-osa-add-por-mes-todos-view-with-year-navigat](./quick/261230-osa-add-por-mes-todos-view-with-year-navigat/) |
 
 ### Roadmap Evolution
 
