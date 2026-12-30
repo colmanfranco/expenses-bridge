@@ -60,5 +60,8 @@ export const es = {
   change: 'Cambiar',
   startupFailed: 'No se pudo cargar la app. Comprueba tu conexión y pulsa «Recargar».',
   reload: 'Recargar',
+  crashed:
+    'Algo ha fallado al mostrar la app. Pulsa «Volver al inicio» para pegar de nuevo el enlace de tu Tricount.',
+  backToStart: 'Volver al inicio',
   refreshCooldown: 'Espera unos segundos antes de volver a actualizar',
 };

@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
+import { AppErrorBoundary } from './AppErrorBoundary.tsx';
 import { ErrorScreen } from './features/setup/ErrorScreen.tsx';
 import { es } from './i18n/es.ts';
 import './index.css';
@@ -35,7 +36,9 @@ createRoot(root).render(
   <StrictMode>
     {temporalReady ? (
       <QueryClientProvider client={queryClient}>
-        <App />
+        <AppErrorBoundary>
+          <App />
+        </AppErrorBoundary>
       </QueryClientProvider>
     ) : (
       <ErrorScreen
