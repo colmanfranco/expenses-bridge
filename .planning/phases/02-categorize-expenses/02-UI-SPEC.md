@@ -50,6 +50,9 @@ Named size tokens outside the 4-step scale (declared so the scale is closed; eve
 | touch | 44px (`min-h-11`, `min-w-11`) | Minimum hit area of every new interactive control on the phone (buttons, segments, inputs, selects, swatches, checkboxes, close button) |
 | pill | 28px (`h-7`) | Visual height of a category pill; its hit area is `touch` (see exceptions) |
 | inset | 12px (`px-3`) | Horizontal padding inside pills, buttons, inputs and selects (half-step between sm and md) |
+| focus-offset | 2px (`ring-offset-2`, `outline-offset-2`) | Gap between a control's edge and its focus outline or selection ring. Named exception: a 4px offset would make the ring (2px + 4px = 6px) nearly touch the neighbouring chip in the 8px (`sm`) grid gap, and would crowd the 32px swatch inside its 44px hit area; 2px keeps the ring visibly attached to its own control. |
+
+Stroke widths (`ring-2`, `outline-2`, `border-2`, 1px hairline borders) are line weights, not spacing, so they are not part of the scale.
 
 Exceptions:
 - Touch targets are the `touch` token above. 44 is a multiple of 4, but it is the one control size that is not a step of the base scale, so it is named rather than left implicit.
@@ -62,7 +65,7 @@ Exceptions:
 
 ## Typography
 
-Exactly 4 sizes and 2 weights. Phase 1 used 5 sizes (12, 14, 16, 18, 24) and 3 weights; this phase removes 12px and the extra weights in every file it touches.
+Exactly 4 sizes and 2 weights in every file this phase creates or edits. Phase 1 used 5 sizes (12, 14, 16, 18, 24) and 3 weights; this phase removes 12px and the extra weights in the files it touches. Phase 1 files this phase does not touch (for example `PasteBox`) are out of scope of this rule and keep their Phase 1 type until they are next edited.
 
 | Role | Size | Weight | Line Height |
 |------|------|--------|-------------|
@@ -73,7 +76,7 @@ Exactly 4 sizes and 2 weights. Phase 1 used 5 sizes (12, 14, 16, 18, 24) and 3 w
 
 Rules:
 - All text inputs, selects and the search box use 16px (`text-base`). Anything smaller makes iOS Safari zoom the page on focus.
-- `font-bold` and `font-medium` are not used. The row name and `h1` move from `font-bold` to `font-semibold` when their files are edited; `PasteBox`'s `font-medium` is left alone unless that file is touched.
+- `font-bold` and `font-medium` are not used in new or edited files. The row name and `h1` move from `font-bold` to `font-semibold` when their files are edited. `PasteBox` is not touched by this phase, so its `font-medium` stays and is outside the 2-weight rule above; if that file is ever edited it migrates to `font-semibold`.
 - Amounts use `tabular-nums` (existing pattern).
 - Row meta line (date, payer) moves from `text-xs` to `text-sm` (14px) so every secondary line is legible on a phone.
 
@@ -92,8 +95,8 @@ Rules:
 Accent reserved for (and nothing else):
 1. The selected segment of a segmented control (view toggle, sort toggle, scope toggle).
 2. Primary action buttons: "Confirmar seleccionadas", "Crear categoría" / "Crear y asignar categoría", "Guardar nombre y color".
-3. The selection ring (`ring-2 ring-black ring-offset-2`) and check icon on the current category chip in the sheet.
-4. The keyboard focus outline (`focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black`) on every new control.
+3. The selection ring (`ring-2 ring-black ring-offset-2`, offset = the `focus-offset` token) and check icon on the current category chip in the sheet.
+4. The keyboard focus outline (`focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black`, offset = the `focus-offset` token) on every new control.
 
 Destructive (`red-700`) is used only for: the "Eliminar categoría" confirm button, the "Reemplazar etiquetas" confirm button, and the "Eliminar" text button in the categories list. Never for suggestions, errors in forms (those use `text-red-700` text only) or the locked state.
 
@@ -126,14 +129,14 @@ The palette is data color, separate from the accent. Every fill takes white text
 
 ## Copywriting Contract
 
-Register: informal Spanish ("tú"), consistent with the Phase 1 screens. All strings live in `src/i18n/es.ts`. Names between «» are the untrusted expense or category text, rendered as React text nodes only.
+Register: informal Spanish ("tú"), consistent with the Phase 1 screens. All strings live in `src/i18n/es.ts`. Names between «» are the untrusted expense or category text, rendered as React text nodes only. One exception: the fixed scope-toggle string uses the straight quotes written in CONTEXT D-06 (`Todos "<nombre>" (N)`), so it matches the locked copy character for character.
 
 | Element | Copy |
 |---------|------|
 | Primary CTA (phase) | Confirmar seleccionadas (fixed, D-12) |
 | Secondary CTAs | Crear categoría (Categorías screen), Crear y asignar categoría (new category from the tagging sheet), Guardar nombre y color (edit a custom category). Dismiss buttons are specific to the action they abandon, never a bare "Cancelar": No crear categoría (new-category form, both in the tagging sheet and in Categorías), Descartar cambios (edit-category form), Mantener categoría (delete confirmation), No importar (import confirmation). |
-| Empty state heading (filters match nothing) | Sin resultados |
-| Empty state body (filters match nothing) | Ningún movimiento coincide con la búsqueda y los filtros. Prueba con otra palabra o limpia los filtros. (button: Limpiar filtros) |
+| Empty state heading (filters match nothing) | Nada coincide con tu búsqueda |
+| Empty state body (filters match nothing) | Ningún movimiento cumple la búsqueda y los filtros activos. Prueba con otra palabra o limpia los filtros. (button: Limpiar filtros) |
 | Empty state (group view, no taggable expenses) | No hay gastos que etiquetar en este tricount. |
 | Empty state (no custom categories) | Aún no tienes categorías personalizadas. Crea una para agrupar los gastos a tu manera. |
 | Empty state (review sheet, nothing pending) | No quedan sugerencias pendientes. |
@@ -148,9 +151,11 @@ Register: informal Spanish ("tú"), consistent with the Phase 1 screens. All str
 | Destructive confirmation: delete a custom category | Eliminar «{categoría}»: «{N} movimientos usan esta categoría. Se moverán a:» + select "Mover a" (default Sin categoría). 0 uses: «Ningún movimiento usa esta categoría.» 1 use: «1 movimiento usa esta categoría. Se moverá a:». When M entries match it only through their Tricount custom text: «{M} movimientos tienen esta categoría en Tricount; al eliminarla aquí dejarán de mostrarla.» Buttons: Mantener categoría / Eliminar categoría (red). |
 | Destructive confirmation: import replaces tags | Importar etiquetas: «Se reemplazarán las etiquetas de este tricount por {r} reglas, {e} excepciones, {c} categorías. Las etiquetas actuales se perderán. Exporta antes si quieres conservarlas.» Singulars: 1 regla, 1 excepción, 1 categoría. Buttons: No importar / Reemplazar etiquetas (red). |
 
-Fixed strings from CONTEXT (use verbatim): `Solo este | Todos «<nombre>» (N)`, `Movimientos | Por nombre`, `N sugerencias pendientes · Revisar`, `Confirmar seleccionadas`, `Nueva categoría`, `Sin categoría`, `desde Tricount`, group row `Merca · 23 × · 1.234,50 €`.
+Fixed strings from CONTEXT (use verbatim): `Solo este | Todos "<nombre>" (N)`, `Movimientos | Por nombre`, `N sugerencias pendientes · Revisar`, `Confirmar seleccionadas`, `Nueva categoría`, `Sin categoría`, `desde Tricount`, group row `Merca · 23 × · 1.234,50 €`.
 
 Note on `Revisar`: the bare verb in the strip is kept because `N sugerencias pendientes · Revisar` is a verbatim fixed string from CONTEXT (D-12 and the canonical-copy list), so it is not rewritten. The noun is supplied by the same button: the visible text reads "N sugerencias pendientes · Revisar" and the button's `aria-label` is "Revisar sugerencias pendientes". The sheet it opens is titled "Revisar sugerencias" (verb + noun).
+
+Note on `Editar` / `Eliminar` (Categorías rows): the visible text stays the bare verb on purpose. Each custom-category row already carries the object on the same line (color dot, category name, usage count), and every button's `aria-label` states the noun and the name ("Editar categoría «{nombre}»", "Eliminar categoría «{nombre}»"). The reason is width: at 375px a row holds the dot, a label of up to 40 characters, the usage count and two 44px buttons, and "Editar categoría" / "Eliminar categoría" would add roughly 130px each and force the buttons onto a second line.
 
 Other strings (default copy, all in `es.ts`):
 
@@ -254,7 +259,7 @@ A `<fieldset>` with a visually hidden `<legend>` and one visually hidden radio i
 ### Tagging sheet (`CategorySheet.tsx`, D-05, D-06)
 
 Title "Categoría de «{nombre}»". Top to bottom:
-1. **Scope toggle**, only in the month list (movements view): segmented control `Solo este | Todos «{nombre}» (N)`, default Todos. N is the number of rows with that name whose category is not Tricount-locked (what a name rule will actually change). "Solo este" writes an exception; "Todos" writes the name rule and also clears this row's own exception. Not shown when opened from the group view or from the review sheet (the choice there always sets the name rule or returns a draft choice).
+1. **Scope toggle**, only in the month list (movements view): segmented control `Solo este | Todos "{nombre}" (N)` (straight quotes, as in D-06), default Todos. N is the number of rows with that name whose category is not Tricount-locked (what a name rule will actually change). "Solo este" writes an exception; "Todos" writes the name rule and also clears this row's own exception. Not shown when opened from the group view or from the review sheet (the choice there always sets the name rule or returns a draft choice).
 2. **Chip grid**, `grid grid-cols-2 gap-2`: first "Sin categoría" chip, then the 10 predefined in catalog order, then custom categories (by creation order), then "Nueva categoría". Chip: `min-h-12 w-full rounded-xl px-4 text-left text-base font-semibold`, fill `bg-(--cat) text-white`, label clamped to 2 lines (`line-clamp-2`). "Sin categoría" chip: neutral gray fill with `text-gray-900`. "Nueva categoría": `border-2 border-dashed border-gray-500 text-gray-900` with `PlusIcon`. The current confirmed category (rule, exception or explicit none) carries `ring-2 ring-black ring-offset-2` and a trailing `CheckIcon`; a suggestion does not.
 3. **Choosing a chip applies it immediately and closes the sheet** (one tap tags). There is no separate confirm button. Exception: in the review sheet draft mode the chip returns its choice to the caller and nothing is written.
 4. **Nueva categoría** expands an inline form inside the sheet (chips collapse behind it): name input (`text-base`, `maxLength` 40, `autoFocus`), the 12-swatch color picker, buttons "Crear y asignar categoría" (primary) and "No crear categoría". It creates the category and applies it with the same scope as the toggle. Errors show inline under the field (`text-sm text-red-700`, `aria-describedby`), not in an alert.
@@ -318,7 +323,7 @@ Applicable state considerations resolved: 14 covered, 4 backstop, 2 unresolved
 
 | Category | Element(s) | Status | Resolution / Reason |
 |----------|------------|--------|---------------------|
-| empty | list-collection (movements and group views) | ✅ covered | A search or filter that matches nothing renders the "Sin resultados" copy with a "Limpiar filtros" button; a tricount with zero rows keeps the Phase 1 `noMovements` message |
+| empty | list-collection (movements and group views) | ✅ covered | A search or filter that matches nothing renders the "Nada coincide con tu búsqueda" copy with a "Limpiar filtros" button; a tricount with zero rows keeps the Phase 1 `noMovements` message |
 | empty | list-collection (group view) | ✅ covered | A ledger with only income or settle-up rows renders the "No hay gastos que etiquetar" copy |
 | empty | list-collection (custom categories) | ✅ covered | The Personalizadas section shows the documented empty copy and the "Nueva categoría" button |
 | empty | list-collection (review sheet) | ✅ covered | When no pending names remain the sheet shows "No quedan sugerencias pendientes." and the suggestion strip is not rendered |
