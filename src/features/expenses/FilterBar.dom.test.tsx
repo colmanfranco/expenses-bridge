@@ -132,3 +132,87 @@ describe('search and summary (EXP-02)', () => {
     expect(screen.getByRole('searchbox', { name: 'Buscar por nombre' })).toHaveValue('');
   });
 });
+
+describe('filter panel (EXP-02)', () => {
+  it('is collapsed by default, opens from the Filtros button and lays out in one column then three', async () => {
+    const user = userEvent.setup();
+    render(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
+    const button = screen.getByRole('button', { name: 'Filtros' });
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByLabelText('Categoría')).toBeNull();
+
+    await user.click(button);
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    const panel = document.getElementById(button.getAttribute('aria-controls') as string);
+    expect(panel).toHaveClass('grid', 'sm:grid-cols-3');
+    expect(button.parentElement).toHaveClass('flex-wrap');
+    expect(within(panel as HTMLElement).getByLabelText('Categoría')).toBeInTheDocument();
+    expect(within(panel as HTMLElement).getByLabelText('Pagó')).toBeInTheDocument();
+    expect(within(panel as HTMLElement).getByLabelText('Período')).toBeInTheDocument();
+  });
+
+  it('lists the category, payer and period options in order', async () => {
+    const user = userEvent.setup();
+    render(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
+    await user.click(screen.getByRole('button', { name: 'Filtros' }));
+    const labels = (name: string) =>
+      within(screen.getByLabelText(name))
+        .getAllByRole('option')
+        .map((o) => o.textContent);
+    expect(labels('Categoría').slice(0, 4)).toEqual([
+      'Todas las categorías',
+      'Sin categoría',
+      'Transporte',
+      'Viajes y alojamiento',
+    ]);
+    expect(labels('Pagó')).toEqual(['Todos', 'Persona A', 'Persona B']);
+    expect(labels('Período')).toEqual([
+      'Todo el período',
+      'Este mes',
+      'Últimos 3 meses',
+      'Este año',
+      'diciembre 2026',
+      'noviembre 2026',
+    ]);
+  });
+
+  it('filters by payer, counts it on the button, shows the summary and resets with Limpiar filtros', async () => {
+    const user = userEvent.setup();
+    render(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
+    const all = screen.getAllByRole('listitem').length;
+    await user.click(screen.getByRole('button', { name: 'Filtros' }));
+    await user.selectOptions(screen.getByLabelText('Pagó'), 'Persona B');
+
+    expect(screen.getByRole('button', { name: 'Filtros (1)' })).toBeInTheDocument();
+    expect(screen.getByText(/^\d+ movimientos · /)).toBeInTheDocument();
+    const items = screen.getAllByRole('listitem');
+    expect(items.length).toBeLessThan(all);
+    for (const item of items) expect(item.textContent).toContain('pagó Persona B');
+
+    await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
+    expect(screen.getByLabelText('Pagó')).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'Filtros' })).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')).toHaveLength(all);
+  });
+
+  it('filters by period and by category', async () => {
+    const user = userEvent.setup();
+    render(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
+    await user.click(screen.getByRole('button', { name: 'Filtros' }));
+    await user.selectOptions(screen.getByLabelText('Período'), 'noviembre 2026');
+    const items = screen.getAllByRole('listitem');
+    expect(items).toHaveLength(1);
+    expect(within(items[0] as HTMLElement).getByText('Supermercado')).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText('Período'), 'Todo el período');
+    await user.selectOptions(screen.getByLabelText('Categoría'), 'Supermercado');
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Filtros (1)' })).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText('Categoría'), 'Sin categoría');
+    for (const item of screen.getAllByRole('listitem')) {
+      expect(item.textContent).not.toContain('Nómina compartida');
+      expect(item.textContent).not.toContain('Liquidación');
+    }
+  });
+});
