@@ -69,7 +69,7 @@ Plans:
   4. User can create and rename a custom category with a color and use it like a predefined one; deleting it shows how many expenses use it and moves them to a chosen category (default "Sin categoría"), while predefined categories offer no delete.
   5. Tags survive a page reload and a refresh from Tricount, and user can export them to a JSON file and import that file on the partner's device to get the same categories and assignments.
 **Notes**: Tune the keyword suggestion table against the real distinct-name list from the Phase 1 fixture.
-**Plans**: 13/14 plans executed
+**Plans**: 14/14 plans executed
 
 Plans:
 **Wave 1**
@@ -108,7 +108,7 @@ Plans:
 - [x] 02-13-PLAN.md — Rename, recolor and delete custom categories with a move target
 
 **Wave 12** *(blocked on Wave 11 completion)*
-- [ ] 02-14-PLAN.md — Tags export/import JSON file with validation and replace confirmation, end-of-phase iPhone Safari check
+- [x] 02-14-PLAN.md — Tags export/import JSON file with validation and replace confirmation, end-of-phase iPhone Safari check
 **UI hint**: yes
 
 ### Phase 3: Spending Insights
@@ -133,5 +133,5 @@ Phases execute in numeric order: 1 → 2 → 3
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Live Tricount Expenses | 9/9 | Complete    | 2026-12-30 |
-| 2. Categorize Expenses | 13/14 | In Progress | - |
+| 2. Categorize Expenses | 14/14 | In Progress | - |
 | 3. Spending Insights | 0/TBD | Not started | - |

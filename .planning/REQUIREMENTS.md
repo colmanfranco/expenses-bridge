@@ -39,8 +39,8 @@
 
 ### Persistence
 
-- [ ] **STOR-01**: Categories, name rules, exceptions and exclusions persist in localStorage, keyed by tricount token, with a schema version and migrations
-- [ ] **STOR-02**: User can export their tags (categories + assignments) to a JSON file and import one — for backup and to copy tagging to the partner's device
+- [x] **STOR-01**: Categories, name rules, exceptions and exclusions persist in localStorage, keyed by tricount token, with a schema version and migrations
+- [x] **STOR-02**: User can export their tags (categories + assignments) to a JSON file and import one — for backup and to copy tagging to the partner's device
 
 ### Insights tab
 
@@ -107,8 +107,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CAT-06 | Phase 2 | Complete |
 | CAT-07 | Phase 2 | Complete |
 | CAT-08 | Phase 2 | Complete |
-| STOR-01 | Phase 2 | Pending |
-| STOR-02 | Phase 2 | Pending |
+| STOR-01 | Phase 2 | Complete |
+| STOR-02 | Phase 2 | Complete |
 | INS-01 | Phase 3 | Pending |
 | INS-02 | Phase 3 | Pending |
 | INS-03 | Phase 3 | Pending |
