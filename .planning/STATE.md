@@ -4,10 +4,10 @@ current_phase: 02
 current_phase_name: Categorize Expenses
 status: verifying
 stopped_at: Completed 02-14-PLAN.md
-last_updated: "2026-12-30T16:40:40.902Z"
+last_updated: "2026-12-30T16:50:32.365Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 02 execution started
-state_head: de7e7cd4a75ea907eb01d1c9b6792fc641b0f7b4
+state_head: 09bdfad9855dc74f9de180f44b46abcfc3742d5a
 progress:
   total_phases: 4
   completed_phases: 1
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-30)
 Phase: 02 (Categorize Expenses) — EXECUTING
 Plan: 14 of 14
 Status: Phase complete — ready for verification
-Last activity: 2026-12-30 — Phase 02 execution started
+Last activity: 2026-12-30 - Completed quick task 261230-olv: Remove tags export/import and the Movimientos/Por nombre view toggle
 
 Progress: [█████░░░░░] 50%
 
@@ -132,7 +132,7 @@ None yet.
 
 - [Phase 1]: Unofficial API: User-Agent drift (422) and rate limiting (429, no Retry-After); never hit live upstream in the dev loop. TRICOUNT_USER_AGENT fixes a 422 without a code change
 - [Phase 1]: Keep the device token in a password manager; an installation UUID registers only once
-- [Phase 2]: Safari can evict localStorage after about 7 days without a visit; tags export/import (STOR-02) is the mitigation
+- [Phase 2]: Safari can evict localStorage after about 7 days without a visit; tags export/import was removed by user decision (quick 261230-olv), so tags live only in the browser until Phase 02.1 (sync tags to Tricount) ships
 
 ### Quick Tasks Completed
 
@@ -141,6 +141,7 @@ None yet.
 | 261230-j2e | Remove temporal-polyfill and require native Temporal in the browser | 2026-12-30 | 1187c16 | [261230-j2e-remove-temporal-polyfill-and-require-nat](./quick/261230-j2e-remove-temporal-polyfill-and-require-nat/) |
 | 261230-j68 | Volver al inicio also deletes the crashed tricount's snapshot and clears the query cache (D-24) | 2026-12-30 | 05dc49e | [261230-j68-volver-al-inicio-also-deletes-the-crashe](./quick/261230-j68-volver-al-inicio-also-deletes-the-crashe/) |
 | 3 | Failed registration removes its own PENDING file | 2026-12-30 | e23fec5 | — |
+| 261230-olv | Remove tags export/import and the Movimientos/Por nombre view toggle | 2026-12-30 | 09bdfad | [261230-olv-remove-tags-export-import-and-the-movimi](./quick/261230-olv-remove-tags-export-import-and-the-movimi/) |
 
 ### Roadmap Evolution
 

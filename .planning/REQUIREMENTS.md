@@ -23,7 +23,7 @@
 - [x] **EXP-01**: User sees the list of expenses with date, name, amount, who paid, category and a badge for income/transfer entries
 - [x] **EXP-02**: User can search by name and filter by category (including "Sin categoría"), payer and period
 - [x] **EXP-03**: User can sort by date or amount
-- [x] **EXP-04**: User can switch to a group-by-name view (sorted by total, untagged first) for fast tagging
+- [x] **EXP-04**: ~~User can switch to a group-by-name view (sorted by total, untagged first) for fast tagging~~ — Dropped 2026-12-30 by user decision (quick 261230-olv)
 - [ ] **EXP-05**: User can mark a single expense "excluir de los gráficos"; excluded expenses are left out of insights with a visible count
 
 ### Categorization
@@ -40,7 +40,7 @@
 ### Persistence
 
 - [x] **STOR-01**: Categories, name rules, exceptions and exclusions persist in localStorage, keyed by tricount token, with a schema version and migrations
-- [x] **STOR-02**: User can export their tags (categories + assignments) to a JSON file and import one — for backup and to copy tagging to the partner's device
+- [x] **STOR-02**: ~~User can export their tags (categories + assignments) to a JSON file and import one — for backup and to copy tagging to the partner's device~~ — Dropped 2026-12-30 by user decision (quick 261230-olv)
 
 ### Insights tab
 
@@ -97,7 +97,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | EXP-01 | Phase 2 | Complete |
 | EXP-02 | Phase 2 | Complete |
 | EXP-03 | Phase 1 | Complete |
-| EXP-04 | Phase 2 | Complete |
+| EXP-04 | Phase 2 | Dropped (quick 261230-olv) |
 | EXP-05 | Phase 3 | Pending |
 | CAT-01 | Phase 2 | Complete |
 | CAT-02 | Phase 2 | Complete |
@@ -108,7 +108,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CAT-07 | Phase 2 | Complete |
 | CAT-08 | Phase 2 | Complete |
 | STOR-01 | Phase 2 | Complete |
-| STOR-02 | Phase 2 | Complete |
+| STOR-02 | Phase 2 | Dropped (quick 261230-olv) |
 | INS-01 | Phase 3 | Pending |
 | INS-02 | Phase 3 | Pending |
 | INS-03 | Phase 3 | Pending |

@@ -42,6 +42,9 @@ Not in this phase: the Insights tab and charts, and "excluir de los gráficos" (
 - **D-16:** "Sin categoría" is an explicit, assignable choice: the reserved id `none`. It is the first chip in the tagging sheet. Choosing it writes an explicit rule or exception that overrides a lower-precedence rule or suggestion. It is also the default target in the delete-category dialog. (This records the user's ruling in 02-UI-SPEC.md and closes RESEARCH Open Question 2.)
 - **D-17:** SETTLED-status expense rows can be tagged like any other expense and appear in the group-by-name view. Their amounts are excluded from totals. (Confirms RESEARCH assumption A4.)
 
+### Rulings after execution (2026-12-30)
+- **D-18:** User decision 2026-12-30 (quick task 261230-olv): the "Movimientos | Por nombre" view toggle and the group-by-name view are removed, which supersedes D-07 and D-08, the group-view sentence of D-06, and the group-view mentions in D-11 and D-17; the list shows rows only, with the Fecha | Importe sort always visible. Tags export/import (STOR-02, the Export/import item under Claude's Discretion) is removed too; the user does not need it.
+
 ### Claude's Discretion
 - Custom category management (CAT-07, CAT-08): a "Categorías" screen opened from the header. It lists predefined categories (no delete) and custom ones (rename, recolor, delete). Deleting shows the usage count and a target category (default Sin categoría).
 - Custom category colors: a fixed palette of about 12 colors that read well in light and dark mode, not a free color picker.
