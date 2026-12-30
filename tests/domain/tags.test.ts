@@ -31,10 +31,10 @@ describe('assignName', () => {
     expect(next.nameRules.constructor).toBe('std:ocio');
   });
 
-  it("makes a '__proto__' key an own property without touching the prototype", () => {
-    const next = assignName(EMPTY_TAGS, '__proto__', 'std:ocio');
-    expect(Object.hasOwn(next.nameRules, '__proto__')).toBe(true);
-    expect(Object.getPrototypeOf(next.nameRules)).toBe(Object.prototype);
+  it("refuses a '__proto__' key, which the stored schema would drop on load (WR-03)", () => {
+    const odd = assignName(EMPTY_TAGS, '__proto__', 'std:ocio');
+    expect(odd).toBe(EMPTY_TAGS);
+    expect(Object.getPrototypeOf(odd.nameRules)).toBe(Object.prototype);
   });
 });
 
@@ -123,14 +123,14 @@ describe('confirmSuggestions (D-12, CAT-06)', () => {
     expect(input).toEqual(before);
   });
 
-  it("keeps 'constructor' and '__proto__' as own keys without touching the prototype", () => {
+  it("keeps 'constructor' as an own key and refuses '__proto__' (WR-03)", () => {
     const next = confirmSuggestions(EMPTY_TAGS, [
       { nameKey: 'constructor', categoryId: 'std:ocio' },
       { nameKey: '__proto__', categoryId: 'std:salud' },
     ]);
     expect(Object.hasOwn(next.nameRules, 'constructor')).toBe(true);
     expect(next.nameRules.constructor).toBe('std:ocio');
-    expect(Object.hasOwn(next.nameRules, '__proto__')).toBe(true);
+    expect(Object.hasOwn(next.nameRules, '__proto__')).toBe(false);
     expect(Object.getPrototypeOf(next.nameRules)).toBe(Object.prototype);
   });
 
@@ -240,5 +240,11 @@ describe('updateCategory (CAT-07)', () => {
     const before = structuredClone(tags);
     updateCategory(tags, A, { label: 'Animales', color: 'pink' });
     expect(tags).toEqual(before);
+  });
+});
+
+describe('setException', () => {
+  it("refuses a '__proto__' row id, which the stored schema would drop on load (WR-03)", () => {
+    expect(setException(EMPTY_TAGS, '__proto__', 'std:ocio')).toBe(EMPTY_TAGS);
   });
 });

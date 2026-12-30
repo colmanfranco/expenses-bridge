@@ -32,8 +32,13 @@ function withoutKey(map: Record<string, string>, key: string): Record<string, st
   return rest;
 }
 
-// A spread with a computed key creates an own property even for 'constructor' or '__proto__',
-// and never assigns into the input map. With `fromRowId` ("Todos" chosen on a row) the rule is
+// Zod 4 records drop a '__proto__' key on parse, so a writer that stored one would lose it silently
+// on the next load or import. The writers refuse it instead (what is written always loads back);
+// `nameKey` never produces it, so only a row id or a direct caller can reach the refusal.
+const isStorableKey = (key: string): boolean => key !== '__proto__';
+
+// A spread with a computed key creates an own property even for 'constructor', and never assigns
+// into the input map. With `fromRowId` ("Todos" chosen on a row) the rule is
 // written and only that row's own exception is removed, so that row follows the new rule while
 // other rows keep their exceptions (D-06).
 export function assignName(
@@ -42,6 +47,7 @@ export function assignName(
   categoryId: string,
   fromRowId?: string,
 ): TagsData {
+  if (!isStorableKey(nameKey)) return tags;
   const nameRules = { ...tags.nameRules, [nameKey]: categoryId };
   if (fromRowId === undefined) return { ...tags, nameRules };
   return { ...tags, nameRules, exceptions: withoutKey(tags.exceptions, fromRowId) };
@@ -50,6 +56,7 @@ export function assignName(
 // "Solo este" always writes an exception, also when the id equals what the name level gives today:
 // the user pinned this entry, so a later rule change must not move it (D-06).
 export function setException(tags: TagsData, rowId: string, categoryId: string): TagsData {
+  if (!isStorableKey(rowId)) return tags;
   return { ...tags, exceptions: { ...tags.exceptions, [rowId]: categoryId } };
 }
 
@@ -103,7 +110,9 @@ export function confirmSuggestions(
   choices: readonly { nameKey: string; categoryId: string }[],
 ): TagsData {
   const written = Object.fromEntries(
-    choices.map(({ nameKey, categoryId }) => [nameKey, categoryId]),
+    choices
+      .filter(({ nameKey }) => isStorableKey(nameKey))
+      .map(({ nameKey, categoryId }) => [nameKey, categoryId]),
   );
   return { ...tags, nameRules: { ...tags.nameRules, ...written } };
 }

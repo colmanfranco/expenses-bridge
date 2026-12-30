@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { tagsDataSchema } from '../../src/domain/tags.ts';
+import {
+  assignName,
+  confirmSuggestions,
+  EMPTY_TAGS,
+  setException,
+  tagsDataSchema,
+} from '../../src/domain/tags.ts';
 import {
   exportFileName,
   importCounts,
@@ -138,4 +144,19 @@ describe('importCounts', () => {
       categories: 0,
     });
   });
+});
+
+// WR-03: whatever the writers accept must survive serialize -> parse, so no key is silently lost.
+describe('writer and validator agree on special keys (WR-03)', () => {
+  it.each(['__proto__', 'constructor', 'toString', 'hasOwnProperty'])(
+    'a rule or exception keyed %s is either refused or comes back from an export',
+    (key) => {
+      const written = confirmSuggestions(
+        setException(assignName(EMPTY_TAGS, key, 'std:ocio'), key, 'std:hogar'),
+        [{ nameKey: key, categoryId: 'std:salud' }],
+      );
+      const result = parseTagsFile(serializeTags(written, EXPORTED_AT));
+      expect(result).toEqual({ ok: true, data: written });
+    },
+  );
 });

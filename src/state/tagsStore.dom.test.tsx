@@ -45,3 +45,20 @@ describe('tags storage with a full quota for backups', () => {
     expect(JSON.parse(localStorage.getItem(backups[0] as string) as string)).toEqual(bad);
   });
 });
+
+describe('what the store writes loads back (WR-03)', () => {
+  it.each(['__proto__', 'constructor', 'toString'])(
+    'keeps a rule and an exception keyed %s after a rehydrate, or never writes it',
+    async (key) => {
+      const store = useTagsStore.getState();
+      store.assignName('tPROTO0001', key, 'std:ocio');
+      store.setException('tPROTO0001', key, 'std:hogar');
+      const written = useTagsStore.getState().byToken.tPROTO0001;
+
+      await useTagsStore.persist.rehydrate();
+
+      expect(useTagsStore.getState().byToken.tPROTO0001).toEqual(written);
+      expect(useTagsStore.getState().quarantine).toEqual({});
+    },
+  );
+});
