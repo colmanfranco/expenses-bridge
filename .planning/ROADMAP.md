@@ -30,7 +30,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   4. A token that is not on the server allowlist is rejected without reaching Tricount, and no Tricount credential (app UUID, device token, session token) appears in the browser bundle, any network response or localStorage.
   5. After the function sits idle (cold start) the app still loads data using only the server env credentials produced by the one-time local registration script, and a 422 caused by a stale User-Agent is fixed by changing one env var and redeploying, with no code change.
 **Notes**: Starts with the one-time local registration script and a live spike against the real tricount: entry count versus the Tricount app, `type_transaction` and `status` distribution (including whether deleted entries appear), pagination or truncation, date format and timezone, and payload size against the 4.5 MB response cap. The spike captures a redacted, git-ignored fixture so later UI work never spends the upstream rate limit.
-**Plans**: 7/7 plans executed
+**Plans**: 7/9 plans executed
 
 Plans:
 **Wave 1**
@@ -51,6 +51,10 @@ Plans:
 
 **Wave 6** *(blocked on Wave 5 completion)*
 - [x] 01-07-PLAN.md — Counting-policy decision against the Tricount app, cent-exact ledger, month-grouped list sortable by date or amount, excluded counts
+
+**Wave 7** *(gap closure G-01-8; blocked on Wave 6 completion)*
+- [ ] 01-08-PLAN.md — Gap G-01-8: Cambiar on the remembered-tricount error screen, remembered token validated on load, browser storage that never throws
+- [ ] 01-09-PLAN.md — Gap G-01-8: Spanish reload screen when the Temporal polyfill fails, top-level error boundary back to the paste box
 **UI hint**: yes
 
 ### Phase 2: Categorize Expenses
