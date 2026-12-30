@@ -1,7 +1,7 @@
 ---
 phase: "02"
 slug: categorize-expenses
-status: draft
+status: approved
 shadcn_initialized: false
 preset: none
 created: "2026-12-30"
@@ -50,9 +50,8 @@ Named size tokens outside the 4-step scale (declared so the scale is closed; eve
 | touch | 44px (`min-h-11`, `min-w-11`) | Minimum hit area of every new interactive control on the phone (buttons, segments, inputs, selects, swatches, checkboxes, close button) |
 | pill | 28px (`h-7`) | Visual height of a category pill; its hit area is `touch` (see exceptions) |
 | inset | 12px (`px-3`) | Horizontal padding inside pills, buttons, inputs and selects (half-step between sm and md) |
-| focus-offset | 2px (`ring-offset-2`, `outline-offset-2`) | Gap between a control's edge and its focus outline or selection ring. Named exception: a 4px offset would make the ring (2px + 4px = 6px) nearly touch the neighbouring chip in the 8px (`sm`) grid gap, and would crowd the 32px swatch inside its 44px hit area; 2px keeps the ring visibly attached to its own control. |
 
-Stroke widths (`ring-2`, `outline-2`, `border-2`, 1px hairline borders) are line weights, not spacing, so they are not part of the scale.
+Focus-indicator and stroke properties are line properties of a control's outline, not layout spacing, so they are not part of the scale: stroke widths (`ring-2`, `outline-2`, `border-2`, 1px hairline borders) and the `focus-offset` of 2px (`ring-offset-2`, `outline-offset-2`), the gap between a control's edge and its own focus outline or selection ring. It stays 2px because a 4px offset would make the ring (2px + 4px = 6px) nearly touch the neighbouring chip in the 8px (`sm`) grid gap and crowd the 32px swatch inside its 44px hit area.
 
 Exceptions:
 - Touch targets are the `touch` token above. 44 is a multiple of 4, but it is the one control size that is not a step of the base scale, so it is named rather than left implicit.
@@ -95,8 +94,8 @@ Rules:
 Accent reserved for (and nothing else):
 1. The selected segment of a segmented control (view toggle, sort toggle, scope toggle).
 2. Primary action buttons: "Confirmar seleccionadas", "Crear categoría" / "Crear y asignar categoría", "Guardar nombre y color".
-3. The selection ring (`ring-2 ring-black ring-offset-2`, offset = the `focus-offset` token) and check icon on the current category chip in the sheet.
-4. The keyboard focus outline (`focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black`, offset = the `focus-offset` token) on every new control.
+3. The selection ring (`ring-2 ring-black ring-offset-2`, offset = the `focus-offset` line property) and check icon on the current category chip in the sheet.
+4. The keyboard focus outline (`focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black`, offset = the `focus-offset` line property) on every new control.
 
 Destructive (`red-700`) is used only for: the "Eliminar categoría" confirm button, the "Reemplazar etiquetas" confirm button, and the "Eliminar" text button in the categories list. Never for suggestions, errors in forms (those use `text-red-700` text only) or the locked state.
 
@@ -319,7 +318,7 @@ After the file parses and validates, show a `dialog` variant sheet with the dest
 
 > Shape-rooted UI state coverage. Empty-state and error-state copy live in `## Copywriting Contract`; this section references those rows rather than restating them. Open topics (real-time, deep accessibility, i18n depth) are out of this closed taxonomy by design.
 
-Applicable state considerations resolved: 14 covered, 4 backstop, 2 unresolved
+Applicable state considerations resolved: 16 covered, 4 backstop, 0 unresolved
 
 | Category | Element(s) | Status | Resolution / Reason |
 |----------|------------|--------|---------------------|
@@ -341,8 +340,8 @@ Applicable state considerations resolved: 14 covered, 4 backstop, 2 unresolved
 | overflow | form (new category input on iOS with the keyboard open) | 🧪 backstop | The sheet keeps the input and its buttons visible and scrollable when the on-screen keyboard is open; checked in the end-of-phase iPhone Safari pass (no jsdom coverage) |
 | overflow | interactive-control (native `<dialog>` focus trap, Escape, backdrop tap on iOS) | 🧪 backstop | jsdom does not exercise these; checked in the end-of-phase iPhone Safari pass |
 | long-text | interactive-control (pill and chip at max label length, 375px) | 🧪 backstop | Visual check that a 40-character custom label neither overflows the row nor pushes the amount off-screen |
-| empty | interactive-control (explicit "Sin categoría" chip) | ⚠ unresolved | RESEARCH Open Question 2: the chip is included here (it lets "Solo este → Sin categoría" override a rule or suggestion and makes the delete default stable). It adds a visible choice not in the decisions; needs the user's ruling, otherwise the planner treats it as an assumption |
-| partial | list-collection (group view expanded rows) | ⚠ unresolved | Expanded rows show read-only pills so the group view stays free of the scope toggle (D-06 read literally). If the user wants per-expense exceptions from the group view, the expanded pills would open the sheet with the toggle |
+| empty | interactive-control (explicit "Sin categoría" chip) | ✅ covered | User ruling 2026-12-30: keep the chip. It is the first chip in the tagging sheet; choosing it writes an explicit "none" (rule or exception) that overrides a rule or suggestion, and it is the default target in the delete-category dialog (RESEARCH Open Question 2 closed) |
+| partial | list-collection (group view expanded rows) | ✅ covered | User ruling 2026-12-30: expanded rows show read-only pills (`<span>`, not a button); the group view only sets name rules (D-06), and per-expense exceptions are set from the Movimientos view |
 
 ---
 
@@ -357,12 +356,12 @@ Applicable state considerations resolved: 14 covered, 4 backstop, 2 unresolved
 
 ## Checker Sign-Off
 
-- [ ] Dimension 1 Copywriting: PASS
-- [ ] Dimension 2 Visuals: PASS
-- [ ] Dimension 3 Color: PASS
-- [ ] Dimension 4 Typography: PASS
-- [ ] Dimension 5 Spacing: PASS
-- [ ] Dimension 6 Registry Safety: PASS
-- [ ] Dimension 7 Inventory Provenance: PASS
+- [x] Dimension 1 Copywriting: PASS
+- [x] Dimension 2 Visuals: PASS
+- [x] Dimension 3 Color: PASS
+- [x] Dimension 4 Typography: PASS
+- [x] Dimension 5 Spacing: PASS
+- [x] Dimension 6 Registry Safety: PASS
+- [x] Dimension 7 Inventory Provenance: PASS
 
-**Approval:** pending
+**Approval:** approved 2026-12-30 — after 2 revisions; the final checker BLOCK on Dimension 5 (2px `focus-offset` listed as a spacing token) was resolved by user decision: reclassify it as a focus-indicator line property (no value change). Non-blocking FLAGs accepted: bare "Editar"/"Eliminar" visible labels (justified in Copywriting), named 12/28/44px tokens. Design system: plain Tailwind, no shadcn (user ruling).
