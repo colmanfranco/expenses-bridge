@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
+import { nowMs } from '../../shared/clock.ts';
 
 // Current time in ms, refreshed every `intervalMs`. A timer subscription is a legitimate effect.
-export function useNow(intervalMs: number): number {
-  const [now, setNow] = useState(Date.now);
+// `clock` is injectable because fake timers do not move Temporal.Now.
+export function useNow(intervalMs: number, clock: () => number = nowMs): number {
+  const [now, setNow] = useState(clock);
 
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), intervalMs);
+    const id = setInterval(() => setNow(clock()), intervalMs);
     return () => clearInterval(id);
-  }, [intervalMs]);
+  }, [intervalMs, clock]);
 
   return now;
 }

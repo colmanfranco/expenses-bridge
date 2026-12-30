@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createProxy } from '../../server/handler.ts';
+import { isoToMs, toIsoInstant } from '../../shared/clock.ts';
 import { snapshotSchema } from '../../shared/snapshot.ts';
 import syntheticRegistry from '../fixtures/synthetic-registry.json';
 
@@ -18,7 +19,7 @@ const LEAKABLE = [
 ];
 
 const DAY_MS = 86_400_000;
-const T0 = Date.parse('2026-12-29T10:00:00.000Z');
+const T0 = isoToMs('2026-12-29T10:00:00.000Z');
 
 type Call = { url: string; init: RequestInit | undefined };
 // A handler answers the nth (0-based) call of its kind: a Response, or an Error that is thrown.
@@ -133,7 +134,7 @@ describe('proxy session, cache and status mapping', () => {
       const response = await s.get();
       expect(response.status).toBe(200);
       expect(s.counts).toEqual({ login: 1, registry: 2 });
-      expect((await response.json()).fetchedAt).toBe(new Date(T0 + 30_001).toISOString());
+      expect((await response.json()).fetchedAt).toBe(toIsoInstant(T0 + 30_001));
     });
 
     it('logs in again once the session has less than a day left (6.5 days after login)', async () => {

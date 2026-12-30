@@ -3,6 +3,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createProxy } from '../server/handler.ts';
+import { nowMs, toIsoInstant } from '../shared/clock.ts';
 import syntheticRegistry from '../tests/fixtures/synthetic-registry.json';
 import syntheticSnapshot from '../tests/fixtures/synthetic-snapshot.json';
 import { App } from './App.tsx';
@@ -33,7 +34,7 @@ function seedRemembered(token = TOKEN, snapshot: unknown = syntheticSnapshot) {
   localStorage.setItem('eb:app', JSON.stringify({ state: { activeToken: token }, version: 1 }));
   localStorage.setItem(
     `eb:snap:${token}`,
-    JSON.stringify({ v: 1, data: { savedAtMs: Date.now(), snapshot } }),
+    JSON.stringify({ v: 1, data: { savedAtMs: nowMs(), snapshot } }),
   );
   void useAppStore.persist.rehydrate();
 }
@@ -204,7 +205,7 @@ describe('paste box to proxy to UI', () => {
     function twoHoursAgoSnapshot() {
       return {
         ...syntheticSnapshot,
-        fetchedAt: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+        fetchedAt: toIsoInstant(nowMs() - 2 * 3_600_000),
       };
     }
 

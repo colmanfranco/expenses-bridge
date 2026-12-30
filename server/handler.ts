@@ -1,3 +1,4 @@
+import { nowMs, toIsoInstant } from '../shared/clock.ts';
 import type { ErrorCode, Snapshot } from '../shared/snapshot.ts';
 import { isValidToken } from '../shared/token.ts';
 import { type Credentials, type Env, readAllowedTokens, readCredentials } from './config.ts';
@@ -79,7 +80,7 @@ function fail(
 }
 
 export function createProxy(deps: ProxyDeps) {
-  const now = deps.now ?? Date.now;
+  const now = deps.now ?? nowMs;
   let sessions: ReturnType<typeof createSessionManager> | undefined;
   const cache = new Map<string, { atMs: number; promise: Promise<Snapshot> }>();
 
@@ -98,7 +99,7 @@ export function createProxy(deps: ProxyDeps) {
       registry = await step('registry', () => fetchRegistry(token, session, creds, deps.fetch));
     }
     if (registry === null) throw new ProxyFailure(404, 'TRICOUNT_NOT_FOUND');
-    return projectRegistry(registry, new Date(now()).toISOString());
+    return projectRegistry(registry, toIsoInstant(now()));
   }
 
   function snapshotFor(token: string, creds: Credentials): Promise<Snapshot> {

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { nowMs } from '../shared/clock.ts';
 import { useSnapshot } from './data/useSnapshot.ts';
 import { formatAge } from './domain/format.ts';
 import { Header } from './features/expenses/Header.tsx';
@@ -69,7 +70,7 @@ export function App() {
       {query.isError && (
         <StaleBanner
           reason={errorMessage(query.error.code)}
-          age={formatAge(query.data.fetchedAt, Date.now())}
+          age={formatAge(query.data.fetchedAt, nowMs())}
         />
       )}
       <p>{es.entries(query.data.entries.length)}</p>

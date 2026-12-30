@@ -45,7 +45,7 @@ export async function register(opts: RegisterOptions): Promise<void> {
   try {
     fchmodSync(fd, 0o600);
     // Created before the network call: a write failure can then never follow the one-way POST.
-    writeWhole(fd, `# PENDING registration started ${new Date().toISOString()}\n`);
+    writeWhole(fd, `# PENDING registration started ${Temporal.Now.instant().toString()}\n`);
 
     // Only the public key is sent; the private key is never written, logged or kept.
     const { publicKey } = generateKeyPairSync('rsa', {
@@ -102,7 +102,7 @@ export async function register(opts: RegisterOptions): Promise<void> {
     writeWhole(
       fd,
       [
-        `# Tricount installation registered ${new Date().toISOString()}`,
+        `# Tricount installation registered ${Temporal.Now.instant().toString()}`,
         '# Keep this file and a copy of TRICOUNT_DEVICE_TOKEN in a password manager. Never commit or paste it.',
         `TRICOUNT_APP_ID=${appId}`,
         `TRICOUNT_DEVICE_TOKEN=${deviceToken}`,

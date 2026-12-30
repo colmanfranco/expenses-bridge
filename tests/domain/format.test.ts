@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import { isoToMs, toIsoInstant } from '../../shared/clock.ts';
 import { formatAge } from '../../src/domain/format.ts';
 
-const NOW = Date.parse('2026-12-29T12:00:00.000Z');
+const NOW = isoToMs('2026-12-29T12:00:00.000Z');
 const SECOND = 1_000;
 const MINUTE = 60 * SECOND;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 function ago(ms: number): string {
-  return new Date(NOW - ms).toISOString();
+  return toIsoInstant(NOW - ms);
 }
 
 describe('formatAge', () => {
@@ -28,7 +29,7 @@ describe('formatAge', () => {
   });
 
   it('treats a timestamp in the future as just now', () => {
-    expect(formatAge(new Date(NOW + 5 * MINUTE).toISOString(), NOW)).toBe('hace unos segundos');
+    expect(formatAge(toIsoInstant(NOW + 5 * MINUTE), NOW)).toBe('hace unos segundos');
   });
 
   it('never reads "hace 0 min"', () => {

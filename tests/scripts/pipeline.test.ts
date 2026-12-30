@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { capture, redactEnvelope, summarizeRegistry } from '../../scripts/capture.ts';
 import { DEFAULT_USER_AGENT, register } from '../../scripts/register.ts';
 import { DEFAULT_USER_AGENT as SERVER_USER_AGENT } from '../../server/config.ts';
+import { isoToMs, nowMs } from '../../shared/clock.ts';
 import { snapshotSchema } from '../../shared/snapshot.ts';
 import syntheticRegistry from '../fixtures/synthetic-registry.json';
 
@@ -163,7 +164,7 @@ describe('register then capture (stub upstream)', () => {
       outDir,
       fetch: stub,
       log: (line) => lines.push(line),
-      now: () => Date.parse('2026-12-29T10:00:00.000Z'),
+      now: () => isoToMs('2026-12-29T10:00:00.000Z'),
     });
 
     expect(calls).toHaveLength(2);
@@ -233,7 +234,7 @@ describe('register then capture (stub upstream)', () => {
       outDir: join(dir, 'out'),
       fetch: stub,
       log: () => {},
-      now: Date.now,
+      now: nowMs,
     };
     await expect(capture(options)).rejects.toThrow('TRICOUNT_ALLOWED_TOKENS');
 

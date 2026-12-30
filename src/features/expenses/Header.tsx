@@ -14,12 +14,22 @@ type Props = {
   isFetching: boolean;
   onRefresh(): void;
   onChange(): void;
+  // Injectable clock for the age label; tests pass one because fake timers do not move Temporal.
+  clock?: () => number;
 };
 
 // D-02 title and members, D-06 refresh and "Actualizado hace X", D-09 phone-first.
-export function Header({ title, memberNames, fetchedAt, isFetching, onRefresh, onChange }: Props) {
+export function Header({
+  title,
+  memberNames,
+  fetchedAt,
+  isFetching,
+  onRefresh,
+  onChange,
+  clock,
+}: Props) {
   // The clock only drives the age label; the cooldown below does not depend on its ticks.
-  const now = useNow(1_000);
+  const now = useNow(1_000, clock);
   const [coolingDown, setCoolingDown] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 

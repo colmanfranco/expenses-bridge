@@ -5,6 +5,7 @@ import { parseEnv } from 'node:util';
 import { readAllowedTokens, readCredentials } from '../server/config.ts';
 import { projectRegistry } from '../server/project.ts';
 import { login, mergeEnvelope, registryUrl, upstreamHeaders } from '../server/upstream.ts';
+import { nowMs, toIsoInstant } from '../shared/clock.ts';
 import { TOKEN_PATTERN } from '../shared/token.ts';
 
 // User-run spike capture (RESEARCH.md spike checklist 1-9, D-17): reads the DEV installation's
@@ -323,7 +324,7 @@ export async function capture(opts: {
     summary: join(outDir, 'capture-summary.json'),
   };
   writePrivate(files.raw, redactEnvelope(envelope));
-  writePrivate(files.snapshot, projectRegistry(registryValue, new Date(opts.now()).toISOString()));
+  writePrivate(files.snapshot, projectRegistry(registryValue, toIsoInstant(opts.now())));
   writePrivate(files.candidates, { candidates: summary.candidates, rowCounts: summary.rowCounts });
   writePrivate(files.summary, summary);
 
@@ -345,7 +346,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     outDir: resolve(flag(argv, '--out', '.private')),
     fetch: globalThis.fetch,
     log: (line) => console.log(line),
-    now: Date.now,
+    now: nowMs,
   }).then(
     () => process.exit(0),
     (error: unknown) => {

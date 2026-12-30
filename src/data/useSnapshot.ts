@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
+import { nowMs } from '../../shared/clock.ts';
 import type { Snapshot } from '../../shared/snapshot.ts';
 import { useAppStore } from '../state/appStore.ts';
 import { readSnapshot, writeSnapshot } from '../storage/snapshotCache.ts';
@@ -17,7 +18,7 @@ export function useSnapshot(token: string | null) {
     queryFn: async ({ signal }) => {
       const loadedToken = token as string;
       const snapshot = await fetchSnapshot(loadedToken);
-      writeSnapshot(localStorage, loadedToken, snapshot, Date.now());
+      writeSnapshot(localStorage, loadedToken, snapshot, nowMs());
       // Reading `signal` makes TanStack abort it when the token is left (Cambiar) while this
       // request is in flight; that load must not re-remember the token the user just dropped.
       if (!signal.aborted) useAppStore.getState().setActiveToken(loadedToken);

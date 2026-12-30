@@ -32,6 +32,16 @@ describe('snapshotCache', () => {
     expect(readSnapshot(port, TOKEN)).toEqual({ snapshot, savedAtMs: 1234 });
   });
 
+  it('still loads an entry written by the release that used Date.now', () => {
+    // Literal envelope as the previous release stored it: epoch milliseconds, version 1.
+    const port = memoryPort();
+    port.store.set(
+      snapshotKey(TOKEN),
+      `{"v":1,"data":{"savedAtMs":1798538400000,"snapshot":${JSON.stringify(snapshot)}}}`,
+    );
+    expect(readSnapshot(port, TOKEN)).toEqual({ snapshot, savedAtMs: 1798538400000 });
+  });
+
   it('returns null when nothing is stored', () => {
     expect(readSnapshot(memoryPort(), TOKEN)).toBeNull();
   });

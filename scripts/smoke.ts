@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
+import { nowMs } from '../shared/clock.ts';
 import { snapshotSchema } from '../shared/snapshot.ts';
 
 // Deployed lock-down matrix (405, 400, 400, 403, 200 twice). The share token is the only secret
@@ -68,7 +69,7 @@ export async function runSmoke(opts: SmokeOptions): Promise<boolean> {
 
   let allPassed = true;
   for (const testCase of cases) {
-    const started = Date.now();
+    const started = nowMs();
     let passed = false;
     let detail = '';
     let statusText = '-';
@@ -112,7 +113,7 @@ export async function runSmoke(opts: SmokeOptions): Promise<boolean> {
     }
     allPassed &&= passed;
     opts.log(
-      `${passed ? 'PASS' : 'FAIL'} ${testCase.name} ${statusText} ${detail} ${Date.now() - started}ms`,
+      `${passed ? 'PASS' : 'FAIL'} ${testCase.name} ${statusText} ${detail} ${nowMs() - started}ms`,
     );
   }
   return allPassed;

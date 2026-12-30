@@ -2,13 +2,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
+import { isoToMs, nowMs, toIsoInstant } from '../../../shared/clock.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
 import { App } from '../../App.tsx';
 import { useAppStore } from '../../state/appStore.ts';
 import { Header, REFRESH_COOLDOWN_MS } from './Header.tsx';
 
 const TOKEN = 'tSYNTH12345';
-const START = Date.parse('2026-12-29T12:00:00.000Z');
+const START = isoToMs('2026-12-29T12:00:00.000Z');
 
 afterEach(() => {
   cleanup();
@@ -16,7 +17,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+// Fake timers move setTimeout and setInterval but not Temporal.Now, so Header gets this clock.
+let elapsedMs = 0;
+const clock = () => START + elapsedMs;
+
 function advance(ms: number) {
+  elapsedMs += ms;
   act(() => {
     vi.advanceTimersByTime(ms);
   });
@@ -28,7 +34,7 @@ describe('Header', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    vi.setSystemTime(START);
+    elapsedMs = 0;
     // Testing Library only drains its async wrapper under fake timers when it sees a global `jest`.
     vi.stubGlobal('jest', { advanceTimersByTime: vi.advanceTimersByTime });
     onRefresh = vi.fn<() => void>();
@@ -40,10 +46,11 @@ describe('Header', () => {
       <Header
         title="Casa (sintético)"
         memberNames={['Persona A', 'Persona B']}
-        fetchedAt={props.fetchedAt ?? new Date(START - 5 * 60_000).toISOString()}
+        fetchedAt={props.fetchedAt ?? toIsoInstant(START - 5 * 60_000)}
         isFetching={isFetching}
         onRefresh={onRefresh}
         onChange={onChange}
+        clock={clock}
       />
     );
     const view = render(element(props.isFetching ?? false));
@@ -102,7 +109,7 @@ describe('Cambiar in the app', () => {
     localStorage.setItem('eb:app', JSON.stringify({ state: { activeToken: TOKEN }, version: 1 }));
     localStorage.setItem(
       `eb:snap:${TOKEN}`,
-      JSON.stringify({ v: 1, data: { savedAtMs: Date.now(), snapshot: syntheticSnapshot } }),
+      JSON.stringify({ v: 1, data: { savedAtMs: nowMs(), snapshot: syntheticSnapshot } }),
     );
     void useAppStore.persist.rehydrate();
     fetchResponse = async () => new Response(JSON.stringify(syntheticSnapshot), { status: 200 });
