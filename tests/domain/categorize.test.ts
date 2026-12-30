@@ -3,6 +3,7 @@ import { type Snapshot, snapshotSchema } from '../../shared/snapshot.ts';
 import { type Category, PREDEFINED_CATEGORIES } from '../../src/domain/categories.ts';
 import {
   categorizeRows,
+  categoryUsage,
   pendingSuggestions,
   resolveContext,
   scopeCount,
@@ -488,5 +489,41 @@ describe('pendingSuggestions (D-12, D-03)', () => {
     const snapshotBefore = JSON.stringify(rows);
     expect(pendingSuggestions(rows)).not.toBe(pendingSuggestions(rows));
     expect(JSON.stringify(rows)).toBe(snapshotBefore);
+  });
+});
+
+describe('categoryUsage', () => {
+  it('counts rule, exception, suggested and Tricount-locked rows under their ids', () => {
+    const rows = rowsOf([
+      entry({ id: 'a', description: 'Lorem' }),
+      entry({ id: 'b', description: 'Lorem' }),
+      entry({ id: 'c', description: 'Ipsum' }),
+      entry({ id: 'd', description: 'Mercadona' }),
+      entry({ id: 'e', description: 'Otro', category: 'GROCERIES' }),
+    ]);
+    const tags = setException(
+      assignName(EMPTY_TAGS, nameKey('Lorem'), 'std:ocio'),
+      'c',
+      'std:ocio',
+    );
+    const usage = categoryUsage(categorizeRows(rows, tags));
+    expect(usage.get('std:ocio')).toEqual({ total: 3, assigned: 3, tricount: 0 });
+    expect(usage.get('std:supermercado')).toEqual({ total: 2, assigned: 0, tricount: 1 });
+  });
+
+  it('ignores income rows and rows resolved to none, even an explicit Sin categoría', () => {
+    const rows = rowsOf([
+      entry({ id: 'a', description: 'Lorem' }),
+      entry({ id: 'b', description: 'Ipsum' }),
+      entry({ id: 'c', description: 'Salario', typeTransaction: 'INCOME' }),
+    ]);
+    const tags = assignName(EMPTY_TAGS, nameKey('Ipsum'), 'none');
+    expect([...categoryUsage(categorizeRows(rows, tags)).keys()]).toEqual([]);
+  });
+
+  it('counts a SETTLED expense', () => {
+    const rows = rowsOf([entry({ id: 'a', description: 'Lorem', status: 'SETTLED' })]);
+    const tags = assignName(EMPTY_TAGS, nameKey('Lorem'), 'std:hogar');
+    expect(categoryUsage(categorizeRows(rows, tags)).get('std:hogar')?.total).toBe(1);
   });
 });

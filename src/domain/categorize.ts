@@ -149,3 +149,23 @@ export function pendingSuggestions(rows: readonly CategorizedRow[]): PendingName
   }
   return pending.sort((a, b) => b.totalMinor - a.totalMinor || collator.compare(a.label, b.label));
 }
+
+// How many expense rows each category holds, for the Categorías screen and the delete dialog.
+// `total`: every row resolved to the id, whatever the source. `assigned`: the rows an app rule or
+// exception put there. `tricount`: the rows Tricount's own category locks there, which a delete
+// leaves where they are (D-03). SETTLED rows count (D-17); income and rows resolved to none, even an
+// explicit 'Sin categoría', do not.
+export type CategoryUsage = { total: number; assigned: number; tricount: number };
+
+export function categoryUsage(rows: readonly CategorizedRow[]): ReadonlyMap<string, CategoryUsage> {
+  const usage = new Map<string, CategoryUsage>();
+  for (const row of rows) {
+    if (row.kind !== 'expense' || row.categoryId === UNCATEGORIZED_ID) continue;
+    const current = usage.get(row.categoryId) ?? { total: 0, assigned: 0, tricount: 0 };
+    current.total += 1;
+    if (row.source === 'rule' || row.source === 'exception') current.assigned += 1;
+    if (row.source === 'tricount') current.tricount += 1;
+    usage.set(row.categoryId, current);
+  }
+  return usage;
+}

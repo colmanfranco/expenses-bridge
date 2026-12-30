@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createProxy } from '../server/handler.ts';
@@ -113,6 +113,30 @@ describe('paste box to proxy to UI', () => {
     expect(screen.getByText('1 ingreso excluido')).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Importe' })).toBeInTheDocument();
     expect(upstreamCalls).toBe(2);
+  });
+
+  it('opens the Categorías screen from the header with the usage of every category', async () => {
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.type(
+      screen.getByLabelText('Pega el enlace de tu Tricount'),
+      'https://tricount.com/tSYNTH12345',
+    );
+    await user.click(screen.getByRole('button', { name: 'Cargar' }));
+    await screen.findByRole('heading', { name: 'Casa (sintético)' });
+
+    await user.click(screen.getByRole('button', { name: 'Categorías' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Categorías' });
+    for (const label of ['Transporte', 'Otros']) {
+      expect(within(dialog).getByText(label)).toBeInTheDocument();
+    }
+    // The synthetic GROCERIES entry is locked to Supermercado by Tricount.
+    const grocery = within(dialog).getByText('Supermercado').closest('li');
+    expect(grocery).toHaveTextContent('1 movimiento');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cerrar' }));
+    expect(screen.queryByRole('dialog', { name: 'Categorías' })).not.toBeInTheDocument();
   });
 
   it('(b) tells the user a token outside the allowlist is not authorized, without calling upstream', async () => {

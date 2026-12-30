@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { formatAge, formatEur } from '../../domain/format.ts';
 import { useNow } from '../../hooks/useNow.ts';
 import { es } from '../../i18n/es.ts';
@@ -17,6 +17,8 @@ type Props = {
   entryCount: number;
   incomeExcludedCount: number;
   warnings: { unreadable: number; unknownStatus: number };
+  // Extra controls in a row under the count line.
+  actions?: ReactNode;
   // Injectable clock for the age label; tests pass one because fake timers do not move Temporal.
   clock?: () => number;
 };
@@ -32,6 +34,7 @@ export function Header({
   entryCount,
   incomeExcludedCount,
   warnings,
+  actions,
   clock,
 }: Props) {
   // The clock only drives the age label; the cooldown below does not depend on its ticks.
@@ -79,6 +82,7 @@ export function Header({
         <span>{es.entries(entryCount)}</span>
         {incomeExcludedCount >= 1 && <span>{es.incomeExcluded(incomeExcludedCount)}</span>}
       </p>
+      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       {warnings.unreadable > 0 && (
         <p className="text-sm text-amber-800">{es.unreadableWarning(warnings.unreadable)}</p>
       )}

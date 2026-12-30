@@ -3,6 +3,7 @@ import { nowMs } from '../shared/clock.ts';
 import { useSnapshot } from './data/useSnapshot.ts';
 import { formatAge } from './domain/format.ts';
 import { normalize } from './domain/normalize.ts';
+import { CategoriesScreen } from './features/categories/CategoriesScreen.tsx';
 import { ExpenseList } from './features/expenses/ExpenseList.tsx';
 import { Header } from './features/expenses/Header.tsx';
 import { StaleBanner } from './features/expenses/StaleBanner.tsx';
@@ -17,6 +18,7 @@ export function App() {
   const query = useSnapshot(token);
   const setActiveToken = useAppStore((state) => state.setActiveToken);
   const setViewedToken = useAppStore((state) => state.setViewedToken);
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
   const ledger = useMemo(() => (query.data ? normalize(query.data) : null), [query.data]);
 
   // Submitting the same token again after a failure must retry, since the query key is unchanged.
@@ -90,6 +92,15 @@ export function App() {
           unknownStatus: ledger.diagnostics.unknownStatusCount,
         }}
         onChange={change}
+        actions={
+          <button
+            type="button"
+            onClick={() => setCategoriesOpen(true)}
+            className="min-h-11 rounded border border-gray-300 px-3 text-sm font-semibold"
+          >
+            {es.categoriesButton}
+          </button>
+        }
       />
       {query.isError && (
         <StaleBanner
@@ -98,6 +109,9 @@ export function App() {
         />
       )}
       <ExpenseList ledger={ledger} token={token} />
+      {categoriesOpen && (
+        <CategoriesScreen token={token} ledger={ledger} onClose={() => setCategoriesOpen(false)} />
+      )}
     </main>
   );
 }

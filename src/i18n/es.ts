@@ -148,4 +148,11 @@ export const es = {
   labelTooLong: 'Máximo 40 caracteres.',
   labelTaken: 'Ya existe una categoría con ese nombre.',
   labelLimit: 'Ya tienes el máximo de 100 categorías propias.',
+  categoriesTitle: 'Categorías',
+  categoriesButton: 'Categorías',
+  predefined: 'Predefinidas',
+  predefinedHelp: 'Las categorías predefinidas no se pueden eliminar.',
+  customSection: 'Personalizadas',
+  usage: (n: number) =>
+    n === 0 ? 'Sin movimientos' : n === 1 ? '1 movimiento' : `${n} movimientos`,
 };
