@@ -178,4 +178,6 @@ export const es = {
   moveTo: 'Mover a',
   keepCategory: 'Mantener categoría',
   confirmDelete: 'Eliminar categoría',
+  exportTags: 'Exportar etiquetas',
+  exported: 'Etiquetas exportadas',
 };

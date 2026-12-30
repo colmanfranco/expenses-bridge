@@ -8,6 +8,7 @@ import { ExpenseList } from './features/expenses/ExpenseList.tsx';
 import { Header } from './features/expenses/Header.tsx';
 import { StaleBanner } from './features/expenses/StaleBanner.tsx';
 import { PasteBox } from './features/setup/PasteBox.tsx';
+import { ExportImport } from './features/tags/ExportImport.tsx';
 import { errorMessage, es } from './i18n/es.ts';
 import { useAppStore } from './state/appStore.ts';
 
@@ -93,13 +94,16 @@ export function App() {
         }}
         onChange={change}
         actions={
-          <button
-            type="button"
-            onClick={() => setCategoriesOpen(true)}
-            className="min-h-11 rounded border border-gray-300 px-3 text-sm font-semibold"
-          >
-            {es.categoriesButton}
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={() => setCategoriesOpen(true)}
+              className="min-h-11 rounded border border-gray-300 px-3 text-sm font-semibold"
+            >
+              {es.categoriesButton}
+            </button>
+            <ExportImport token={token} />
+          </>
         }
       />
       {query.isError && (
