@@ -1,16 +1,20 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { categorizeRows } from '../../domain/categorize.ts';
 import { formatEur, monthLabel } from '../../domain/format.ts';
 import { groupByMonth, sortExpenses } from '../../domain/list.ts';
 import type { Ledger } from '../../domain/normalize.ts';
 import { es } from '../../i18n/es.ts';
+import { useTags } from '../../state/tagsStore.ts';
 import { ExpenseRow } from './ExpenseRow.tsx';
 
 type SortBy = 'date' | 'amount';
 
 // D-10: all rows (no pagination). 'date' groups them under month headers, newest first; 'amount'
 // is one flat list without headers (EXP-03).
-export function ExpenseList({ ledger }: { ledger: Ledger }) {
+export function ExpenseList({ ledger, token }: { ledger: Ledger; token: string }) {
   const [sortBy, setSortBy] = useState<SortBy>('date');
+  const tags = useTags(token);
+  const rows = useMemo(() => categorizeRows(ledger.rows, tags), [ledger.rows, tags]);
 
   if (ledger.rows.length === 0) {
     return <p className="text-gray-600">{es.noMovements}</p>;
@@ -40,19 +44,19 @@ export function ExpenseList({ ledger }: { ledger: Ledger }) {
       </div>
       {sortBy === 'amount' ? (
         <ul>
-          {sortExpenses(ledger.rows, 'amount').map((row) => (
-            <ExpenseRow key={row.id} row={row} />
+          {sortExpenses(rows, 'amount').map((row) => (
+            <ExpenseRow key={row.id} row={row} custom={tags.customCategories} />
           ))}
         </ul>
       ) : (
-        groupByMonth(ledger.rows).map((group) => (
+        groupByMonth(rows).map((group) => (
           <section key={group.month}>
             <h2 className="sticky top-0 border-b border-gray-200 bg-white py-1 font-semibold">
               {`${monthLabel(group.month)} · ${formatEur(group.totalMinor)}`}
             </h2>
             <ul>
               {group.rows.map((row) => (
-                <ExpenseRow key={row.id} row={row} />
+                <ExpenseRow key={row.id} row={row} custom={tags.customCategories} />
               ))}
             </ul>
           </section>

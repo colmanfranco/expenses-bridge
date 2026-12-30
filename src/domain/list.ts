@@ -1,6 +1,10 @@
 import type { LedgerRow } from './normalize.ts';
 
-export type MonthGroup = { month: string; totalMinor: number; rows: LedgerRow[] };
+export type MonthGroup<T extends LedgerRow = LedgerRow> = {
+  month: string;
+  totalMinor: number;
+  rows: T[];
+};
 
 function byId(a: LedgerRow, b: LedgerRow): number {
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
@@ -13,7 +17,7 @@ function newestFirst(a: LedgerRow, b: LedgerRow): number {
 
 // Always a new array. 'date': newest first, then id ascending. 'amount': largest amount first
 // (integer minor units, never formatted text), then newest first, then id ascending.
-export function sortExpenses(rows: readonly LedgerRow[], by: 'date' | 'amount'): LedgerRow[] {
+export function sortExpenses<T extends LedgerRow>(rows: readonly T[], by: 'date' | 'amount'): T[] {
   const sorted = [...rows];
   if (by === 'date') return sorted.sort((a, b) => newestFirst(a, b) || byId(a, b));
   return sorted.sort((a, b) => b.amountMinor - a.amountMinor || newestFirst(a, b) || byId(a, b));
@@ -21,8 +25,8 @@ export function sortExpenses(rows: readonly LedgerRow[], by: 'date' | 'amount'):
 
 // Month groups newest first; each group's rows are in date order and its total is the sum of the
 // rows that count, so the group totals add up to the ledger total.
-export function groupByMonth(rows: readonly LedgerRow[]): MonthGroup[] {
-  const groups = new Map<string, LedgerRow[]>();
+export function groupByMonth<T extends LedgerRow>(rows: readonly T[]): MonthGroup<T>[] {
+  const groups = new Map<string, T[]>();
   for (const row of sortExpenses(rows, 'date')) {
     const group = groups.get(row.month);
     if (group) group.push(row);

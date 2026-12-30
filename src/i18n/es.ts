@@ -39,6 +39,7 @@ export const es = {
   badgeIncome: 'Ingreso',
   badgeTransfer: 'Liquidación',
   badgeNotCounted: 'No cuenta',
+  uncategorized: 'Sin categoría',
   paidBy: (name: string) => `pagó ${name}`,
   totalSpent: (amount: string) => `Total gastado ${amount}`,
   incomeExcluded: (n: number) => (n === 1 ? '1 ingreso excluido' : `${n} ingresos excluidos`),

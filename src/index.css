@@ -1,1 +1,50 @@
 @import "tailwindcss";
+
+/* One color per palette id. A pill sets data-cat and uses the literal classes bg-(--cat) and
+   border-(--cat); class names are never assembled from data. */
+[data-cat="red"] {
+  --cat: #b91c1c;
+}
+[data-cat="orange"] {
+  --cat: #c2410c;
+}
+[data-cat="amber"] {
+  --cat: #b45309;
+}
+[data-cat="lime"] {
+  --cat: #4d7c0f;
+}
+[data-cat="green"] {
+  --cat: #15803d;
+}
+[data-cat="teal"] {
+  --cat: #0f766e;
+}
+[data-cat="cyan"] {
+  --cat: #0e7490;
+}
+[data-cat="blue"] {
+  --cat: #1d4ed8;
+}
+[data-cat="indigo"] {
+  --cat: #4338ca;
+}
+[data-cat="purple"] {
+  --cat: #7e22ce;
+}
+[data-cat="pink"] {
+  --cat: #be185d;
+}
+[data-cat="stone"] {
+  --cat: #57534e;
+}
+
+/* The category sheet (02-04) slides up from the bottom edge. */
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}

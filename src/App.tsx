@@ -35,7 +35,7 @@ export function App() {
     setPendingToken(null);
   };
 
-  if (!query.data || !ledger) {
+  if (!query.data || !ledger || token === null) {
     const remembered = token !== null && pendingToken === null;
     // D-07: a remembered tricount with nothing saved gets the message in place of the data.
     if (remembered && query.error) {
@@ -98,7 +98,7 @@ export function App() {
           age={formatAge(query.data.fetchedAt, nowMs())}
         />
       )}
-      <ExpenseList ledger={ledger} />
+      <ExpenseList ledger={ledger} token={token} />
     </main>
   );
 }
