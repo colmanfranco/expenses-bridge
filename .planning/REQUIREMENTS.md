@@ -31,8 +31,8 @@
 - [x] **CAT-01**: App ships 10 predefined categories with stable IDs (transporte, viajes y alojamiento, ocio, regalos, supermercado, restaurantes, hogar, deporte, salud, otros)
 - [x] **CAT-02**: User can assign a category to an expense name; it applies to every expense with that (normalized) name, including future ones
 - [x] **CAT-03**: User can override the category of a single expense; when changing a category the app asks "solo este / todos con este nombre"
-- [ ] **CAT-04**: Precedence is always: Tricount category (locked) > per-expense exception > confirmed name rule > keyword suggestion > Sin categoría
-- [ ] **CAT-05**: App suggests a category for untagged names via keyword rules; suggestions are visibly marked as unconfirmed and used by insights until confirmed
+- [x] **CAT-04**: Precedence is always: Tricount category (locked) > per-expense exception > confirmed name rule > keyword suggestion > Sin categoría
+- [x] **CAT-05**: App suggests a category for untagged names via keyword rules; suggestions are visibly marked as unconfirmed and used by insights until confirmed
 - [ ] **CAT-06**: User can confirm suggestions in bulk
 - [ ] **CAT-07**: User can create and rename custom categories (with a color)
 - [ ] **CAT-08**: User can delete a custom category; the app shows how many expenses use it and moves them to a chosen category (default Sin categoría). Predefined categories cannot be deleted
@@ -102,8 +102,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CAT-01 | Phase 2 | Complete |
 | CAT-02 | Phase 2 | Complete |
 | CAT-03 | Phase 2 | Complete |
-| CAT-04 | Phase 2 | Pending |
-| CAT-05 | Phase 2 | Pending |
+| CAT-04 | Phase 2 | Complete |
+| CAT-05 | Phase 2 | Complete |
 | CAT-06 | Phase 2 | Pending |
 | CAT-07 | Phase 2 | Pending |
 | CAT-08 | Phase 2 | Pending |

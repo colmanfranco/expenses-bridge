@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 current_phase: 02
 current_phase_name: Categorize Expenses
 status: executing
-stopped_at: Completed 02-06-PLAN.md
-last_updated: "2026-12-30T15:55:50.696Z"
+stopped_at: Completed 02-07-PLAN.md
+last_updated: "2026-12-30T15:59:39.664Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 02 execution started
-state_head: ef203167f0c2b23fe87e470943da05eadd9de4e1
+state_head: 86d10cbd4634f570c444361ba7c681995c200cc3
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 23
-  completed_plans: 15
-  percent: 48
+  completed_plans: 16
+  percent: 50
 ---
 
 # Project State
@@ -28,11 +28,11 @@ See: .planning/PROJECT.md (updated 2026-12-30)
 ## Current Position
 
 Phase: 02 (Categorize Expenses) — EXECUTING
-Plan: 7 of 14
+Plan: 8 of 14
 Status: In progress
 Last activity: 2026-12-30 — Phase 02 execution started
 
-Progress: [█████░░░░░] 48%
+Progress: [█████░░░░░] 50%
 
 ## Performance Metrics
 
@@ -71,6 +71,7 @@ Progress: [█████░░░░░] 48%
 | Phase 02 P04 | 9min | 2 tasks | 10 files |
 | Phase 02 P05 | 12 min | 2 tasks | 4 files |
 | Phase 02 P06 | 6 min | 2 tasks | 5 files |
+| Phase 02 P07 | 25min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -107,6 +108,7 @@ Recent decisions affecting current work:
 - [Phase 02]: Sheet ref callback is memoized and its onClose ignores a close event that arrives while the dialog is open again (StrictMode re-attach)
 - [Phase 02]: 02-05: invalid stored tags entries are backed up to eb:tags-backup:<key>:<epochMs> then dropped; backup stamp is 0 without native Temporal; v1 migrate is identity, pinned by tests/fixtures/tags.v1.json
 - [Phase 02]: 02-06: Solo este always writes an exception even when equal to the name rule; Todos clears the opened row's own exception via assignName fromRowId
+- [Phase 02]: 02-07: suggestion keywords use token-prefix patterns (mercad*, cerve*, regal*) so spelling variants share one suggestion; pending = at least one row showing a suggestion
 
 ### Pending Todos
 
@@ -136,6 +138,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-30T15:55:50.619Z
-Stopped at: Completed 02-06-PLAN.md
+Last session: 2026-12-30T15:59:39.581Z
+Stopped at: Completed 02-07-PLAN.md
 Resume file: None
