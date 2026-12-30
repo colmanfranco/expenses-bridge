@@ -491,11 +491,13 @@ DATA_k7Qp2xVm_END
    - What we know: D-04 requires a fixed table; GROCERIES, FOOD_AND_DRINK, TRANSPORT, TRAVEL, ENTERTAINMENT, HEALTHCARE and RENT_AND_UTILITIES have an obvious target. A mapped value locks the row (D-03), so a wrong mapping cannot be fixed in the app.
    - What's unclear: SHOPPING could be hogar, regalos or otros; INSURANCE has no category (salud/hogar/transporte/otros).
    - Recommendation: leave SHOPPING, INSURANCE and OTHER unmapped (the app's own tagging decides), and let the user add them later by editing one table line. Needs a user ruling to map them.
+   - **RESOLVED (2026-12-30): CONTEXT D-15** — leave unmapped.
 
 2. **Should "Sin categoría" be an explicit, assignable choice?**
    - What we know: CAT-08 moves deleted-category expenses to a chosen target "(default Sin categoría)"; D-12 handles a wrong suggestion by picking another category; D-06 offers "Solo este" in the sheet.
    - What's unclear: without an explicit `none` value, "solo este → Sin categoría" cannot override a rule or suggestion, and deleting a category would let suggestions resurface (Pitfall 5).
    - Recommendation: add the reserved id `none` as a valid assignment target shown as the first chip "Sin categoría" in the sheet and as a default in the delete dialog. Needs a user ruling because it adds a visible choice not in the decisions.
+   - **RESOLVED (2026-12-30): CONTEXT D-16** — explicit `none` chip, default delete target.
 
 ## Environment Availability
 

@@ -37,6 +37,11 @@ Not in this phase: the Insights tab and charts, and "excluir de los gráficos" (
 - **D-13:** Pill states: an unconfirmed suggestion has a dashed outline in the category color, no fill and a small "?". A confirmed rule is a solid filled pill. A Tricount category is a solid pill with a small Tricount marker. An exception is a solid pill with a small dot. Insights (Phase 3) count suggestions until they are confirmed (CAT-05).
 - **D-14:** The keyword table is tuned against the real distinct-name list in the git-ignored `.private/snapshot.json`. The repo is public (Phase 1 D-14), so the committed table holds only shop/brand names and generic words (mercadona, ametller, bonpreu, gasolina, taxi, pizza, birr…). Names of people and private terms never go into committed code or tests; the user tags those by hand.
 
+### Rulings recorded during planning (2026-12-30)
+- **D-15:** Tricount `SHOPPING`, `INSURANCE`, and `OTHER` with no custom text stay unmapped in the D-04 table. They count as "no Tricount category", so the next precedence level decides. A later mapping is a one-line table edit. (Closes RESEARCH Open Question 1.)
+- **D-16:** "Sin categoría" is an explicit, assignable choice: the reserved id `none`. It is the first chip in the tagging sheet. Choosing it writes an explicit rule or exception that overrides a lower-precedence rule or suggestion. It is also the default target in the delete-category dialog. (This records the user's ruling in 02-UI-SPEC.md and closes RESEARCH Open Question 2.)
+- **D-17:** SETTLED-status expense rows can be tagged like any other expense and appear in the group-by-name view. Their amounts are excluded from totals. (Confirms RESEARCH assumption A4.)
+
 ### Claude's Discretion
 - Custom category management (CAT-07, CAT-08): a "Categorías" screen opened from the header. It lists predefined categories (no delete) and custom ones (rename, recolor, delete). Deleting shows the usage count and a target category (default Sin categoría).
 - Custom category colors: a fixed palette of about 12 colors that read well in light and dark mode, not a free color picker.
