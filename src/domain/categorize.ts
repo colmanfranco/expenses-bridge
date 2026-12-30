@@ -1,0 +1,48 @@
+import { type Category, knownCategoryIds, UNCATEGORIZED_ID } from './categories.ts';
+import type { LedgerRow } from './normalize.ts';
+import type { TagsData } from './tags.ts';
+
+// The whole D-02 order is declared here; levels are filled in place (the keyword suggestion level
+// arrives in 02-07 between 'rule' and 'none').
+export type Source = 'tricount' | 'exception' | 'rule' | 'suggestion' | 'none';
+
+export type Resolved = { categoryId: string; source: Source };
+
+export type CategorizedRow = LedgerRow & Resolved;
+
+export type ResolveContext = { known: ReadonlySet<string> };
+
+export function resolveContext(custom: readonly Category[]): ResolveContext {
+  return { known: knownCategoryIds(custom) };
+}
+
+const NO_CATEGORY: Resolved = Object.freeze({ categoryId: UNCATEGORIZED_ID, source: 'none' });
+
+// A rule to UNCATEGORIZED_ID is an explicit 'Sin categoría' (D-16) and keeps source 'rule'. Rule
+// ids come from storage or an imported file, so lookups use Object.hasOwn (a name 'constructor'
+// must not resolve through an inherited property) and a dangling id degrades instead of throwing.
+export function resolveNameLevel(
+  nameKey: string,
+  tags: TagsData,
+  known: ReadonlySet<string>,
+): Resolved {
+  if (Object.hasOwn(tags.nameRules, nameKey)) {
+    const categoryId = tags.nameRules[nameKey];
+    if (categoryId !== undefined && known.has(categoryId)) return { categoryId, source: 'rule' };
+  }
+  return NO_CATEGORY;
+}
+
+export function resolveCategory(row: LedgerRow, tags: TagsData, ctx: ResolveContext): Resolved {
+  return resolveNameLevel(row.nameKey, tags, ctx.known);
+}
+
+// Only expense rows resolve, whatever their status or `counts` (D-17: SETTLED rows are taggable);
+// income, settle-up and unknown rows always resolve to none (D-11). Never mutates its input.
+export function categorizeRows(rows: readonly LedgerRow[], tags: TagsData): CategorizedRow[] {
+  const ctx = resolveContext(tags.customCategories);
+  return rows.map((row) => ({
+    ...row,
+    ...(row.kind === 'expense' ? resolveCategory(row, tags, ctx) : NO_CATEGORY),
+  }));
+}

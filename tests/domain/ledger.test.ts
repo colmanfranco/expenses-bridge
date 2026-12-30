@@ -41,6 +41,7 @@ function row(overrides: Partial<LedgerRow> = {}): LedgerRow {
     date: '2026-12-01',
     month: '2026-12',
     name: 'Fila',
+    nameKey: 'fila',
     amountMinor: 100,
     kind: 'expense',
     status: 'ACTIVE',
@@ -255,10 +256,18 @@ describe('normalize edge cases', () => {
     expect(ledger.totalSpentMinor).toBe(0);
   });
 
-  it("names an empty description '(sin concepto)'", () => {
-    expect(normalize(withEntries([entry({ description: '   ' })])).rows[0]?.name).toBe(
-      '(sin concepto)',
-    );
+  it("names an empty description '(sin concepto)' and keys it the same", () => {
+    expect(normalize(withEntries([entry({ description: '   ' })])).rows[0]).toMatchObject({
+      name: '(sin concepto)',
+      nameKey: '(sin concepto)',
+    });
+  });
+
+  it('keeps the trimmed display name and gives the accent-free lower-case name key', () => {
+    expect(normalize(withEntries([entry({ description: '  Café  ' })])).rows[0]).toMatchObject({
+      name: 'Café',
+      nameKey: 'cafe',
+    });
   });
 
   it("shows '—' for a payer that is not a member", () => {

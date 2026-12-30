@@ -1,5 +1,6 @@
 import type { Snapshot } from '../../shared/snapshot.ts';
 import { parseDecimalToMinor } from './money.ts';
+import { nameKey } from './names.ts';
 
 // Counting policy (D-18), confirmed by the user against the Tricount app: only ACTIVE expenses
 // count; INACTIVE entries are deleted ones and are left out of the list; SETTLED entries are shown
@@ -23,6 +24,8 @@ export type LedgerRow = {
   date: string;
   month: string;
   name: string;
+  // Key of the name rules (D-09), derived from `name`.
+  nameKey: string;
   // Money out is positive: the negated upstream amount, in minor units.
   amountMinor: number;
   kind: Kind;
@@ -134,6 +137,7 @@ export function normalize(snapshot: Snapshot): Ledger {
     const reason = excludedReasonFor(kind, entry.status, entry.amount.currency, registryCurrency);
     const counts = reason === null;
     const amountMinor = -parsedAmount;
+    const name = entry.description.trim() || '(sin concepto)';
 
     if (kind === 'unknown') unknownKindCount += 1;
     if (kind === 'expense' && entry.amount.currency !== registryCurrency) foreignCurrencyCount += 1;
@@ -145,7 +149,8 @@ export function normalize(snapshot: Snapshot): Ledger {
     rows.push({
       id: entry.id,
       ...when,
-      name: entry.description.trim() || '(sin concepto)',
+      name,
+      nameKey: nameKey(name),
       amountMinor,
       kind,
       status: entry.status,
