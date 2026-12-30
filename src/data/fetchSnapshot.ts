@@ -11,11 +11,12 @@ export class ApiError extends Error {
   }
 }
 
-export async function fetchSnapshot(token: string): Promise<Snapshot> {
+export async function fetchSnapshot(token: string, signal?: AbortSignal): Promise<Snapshot> {
   let response: Response;
   try {
     response = await fetch(`/api/tricount?${new URLSearchParams({ token })}`, {
       cache: 'no-store',
+      signal,
     });
   } catch {
     throw new ApiError('NETWORK_ERROR', 0);

@@ -269,6 +269,26 @@ describe('paste box to proxy to UI', () => {
     expect(browserFetchCalls).toBe(0);
   });
 
+  it('does not write the snapshot or remember the token when the load finishes after the tricount was left', async () => {
+    const user = userEvent.setup();
+    seedRemembered();
+    const pending = deferred<Response>();
+    browserFetchOverride = () => pending.promise;
+    renderApp();
+
+    await user.click(await screen.findByRole('button', { name: 'Cambiar' }));
+    expect(await screen.findByLabelText('Pega el enlace de tu Tricount')).toBeInTheDocument();
+    // Crash recovery (D-24) deletes the stored snapshot the same way while the refresh is in flight.
+    localStorage.removeItem(`eb:snap:${TOKEN}`);
+
+    pending.resolve(json(syntheticSnapshot));
+    await vi.waitFor(() => expect(browserFetchCalls).toBe(1));
+    await new Promise((done) => setTimeout(done, 20));
+
+    expect(localStorage.getItem(`eb:snap:${TOKEN}`)).toBeNull();
+    expect(useAppStore.getState().activeToken).toBeNull();
+  });
+
   describe('when Tricount fails', () => {
     function errorResponse(status: number, code: string): Response {
       return new Response(JSON.stringify({ error: { code } }), { status });

@@ -18,11 +18,13 @@ export function useSnapshot(token: string | null) {
     queryKey: ['snapshot', token],
     queryFn: async ({ signal }) => {
       const loadedToken = token as string;
-      const snapshot = await fetchSnapshot(loadedToken);
+      const snapshot = await fetchSnapshot(loadedToken, signal);
+      // Reading `signal` makes TanStack abort it when the token is left (Cambiar) or the query cache is
+      // cleared (crash recovery, D-24) while this request is in flight. That load must neither re-create
+      // the snapshot recovery just deleted nor re-remember the token the user just dropped.
+      if (signal.aborted) return snapshot;
       writeSnapshot(browserStorage, loadedToken, snapshot, nowMs());
-      // Reading `signal` makes TanStack abort it when the token is left (Cambiar) while this
-      // request is in flight; that load must not re-remember the token the user just dropped.
-      if (!signal.aborted) useAppStore.getState().setActiveToken(loadedToken);
+      useAppStore.getState().setActiveToken(loadedToken);
       return snapshot;
     },
     initialData: cached?.snapshot,
