@@ -40,3 +40,30 @@ export function groupByMonth<T extends LedgerRow>(rows: readonly T[]): MonthGrou
       rows: monthRows,
     }));
 }
+
+// The raw name shown for a set of rows that share a nameKey (D-10): the spelling that occurs most
+// often; on a tie, the spelling of the row with the greatest sortKey (the newest). Pure.
+export function displayLabel(rows: readonly LedgerRow[]): string {
+  const spellings = new Map<string, { count: number; newest: string }>();
+  for (const row of rows) {
+    const seen = spellings.get(row.name);
+    if (seen === undefined) spellings.set(row.name, { count: 1, newest: row.sortKey });
+    else {
+      seen.count += 1;
+      if (row.sortKey > seen.newest) seen.newest = row.sortKey;
+    }
+  }
+  let label = '';
+  let best: { count: number; newest: string } | null = null;
+  for (const [name, spelling] of spellings) {
+    if (
+      best === null ||
+      spelling.count > best.count ||
+      (spelling.count === best.count && spelling.newest > best.newest)
+    ) {
+      label = name;
+      best = spelling;
+    }
+  }
+  return label;
+}

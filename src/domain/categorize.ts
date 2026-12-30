@@ -1,4 +1,5 @@
 import { allCategories, type Category, knownCategoryIds, UNCATEGORIZED_ID } from './categories.ts';
+import { displayLabel } from './list.ts';
 import { labelKey } from './names.ts';
 import type { LedgerRow } from './normalize.ts';
 import { suggestCategory } from './suggest.ts';
@@ -109,4 +110,42 @@ export function scopeCount(rows: readonly CategorizedRow[], nameKey: string): nu
   return rows.filter(
     (row) => row.kind === 'expense' && row.nameKey === nameKey && row.source !== 'tricount',
   ).length;
+}
+
+// A name that still carries an unconfirmed suggestion, for the bulk review (D-12).
+export type PendingName = {
+  nameKey: string;
+  label: string;
+  categoryId: string;
+  count: number;
+  totalMinor: number;
+};
+
+const collator = new Intl.Collator('es');
+
+// One entry per name with at least one expense row currently showing a suggestion. A name whose
+// rows are all Tricount-locked, or that has a rule, has none and is never pending (D-03, RESEARCH
+// Pitfall 4). `count` is the name's expense rows; `totalMinor` sums the rows that count, so a
+// SETTLED row is in `count` but not in `totalMinor` (D-17). Largest total first, ties by label.
+export function pendingSuggestions(rows: readonly CategorizedRow[]): PendingName[] {
+  const byName = new Map<string, CategorizedRow[]>();
+  for (const row of rows) {
+    if (row.kind !== 'expense') continue;
+    const group = byName.get(row.nameKey);
+    if (group) group.push(row);
+    else byName.set(row.nameKey, [row]);
+  }
+  const pending: PendingName[] = [];
+  for (const [nameKey, group] of byName) {
+    const suggested = group.find((row) => row.source === 'suggestion');
+    if (suggested === undefined) continue;
+    pending.push({
+      nameKey,
+      label: displayLabel(group),
+      categoryId: suggested.categoryId,
+      count: group.length,
+      totalMinor: group.reduce((sum, row) => sum + (row.counts ? row.amountMinor : 0), 0),
+    });
+  }
+  return pending.sort((a, b) => b.totalMinor - a.totalMinor || collator.compare(a.label, b.label));
 }
