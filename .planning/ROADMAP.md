@@ -69,7 +69,7 @@ Plans:
   4. User can create and rename a custom category with a color and use it like a predefined one; deleting it shows how many expenses use it and moves them to a chosen category (default "Sin categoría"), while predefined categories offer no delete.
   5. Tags survive a page reload and a refresh from Tricount, and user can export them to a JSON file and import that file on the partner's device to get the same categories and assignments.
 **Notes**: Tune the keyword suggestion table against the real distinct-name list from the Phase 1 fixture.
-**Plans**: 3/14 plans executed
+**Plans**: 4/14 plans executed
 
 Plans:
 **Wave 1**
@@ -82,7 +82,7 @@ Plans:
 - [x] 02-03-PLAN.md — Persisted 'eb:tags' store and a category pill on every expense row (exception dot, locked "desde Tricount", SETTLED taggable)
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 02-04-PLAN.md — Tag a name from its row through the bottom sheet, with the explicit "Sin categoría" chip
+- [x] 02-04-PLAN.md — Tag a name from its row through the bottom sheet, with the explicit "Sin categoría" chip
 - [ ] 02-05-PLAN.md — Stored tags validated per tricount, broken entries backed up, v1 fixture and migrate step
 
 **Wave 5** *(blocked on Wave 4 completion)*
@@ -133,5 +133,5 @@ Phases execute in numeric order: 1 → 2 → 3
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Live Tricount Expenses | 9/9 | Complete    | 2026-12-30 |
-| 2. Categorize Expenses | 3/14 | In Progress | - |
+| 2. Categorize Expenses | 4/14 | In Progress | - |
 | 3. Spending Insights | 0/TBD | Not started | - |
