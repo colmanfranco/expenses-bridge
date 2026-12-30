@@ -4,10 +4,10 @@ current_phase: 01
 current_phase_name: Live Tricount Expenses
 status: verifying
 stopped_at: Completed 01-09-PLAN.md
-last_updated: "2026-12-30T12:45:51.537Z"
+last_updated: "2026-12-30T12:50:10.639Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 01 execution started
-state_head: 1187c167c592dd796ee18e6795857be65a8cd0a6
+state_head: 05dc49ef928fb7251221603dbd086c5520821d71
 progress:
   total_phases: 3
   completed_phases: 0
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-29)
 Phase: 01 (Live Tricount Expenses) — EXECUTING
 Plan: 7 of 7
 Status: Phase complete — ready for verification
-Last activity: 2026-12-30 - Completed quick task 261230-j2e: Remove temporal-polyfill and require native Temporal in the browser
+Last activity: 2026-12-30 - Completed quick task 261230-j68: Volver al inicio also deletes the crashed tricount's snapshot (D-24)
 
 Progress: [███░░░░░░░] 33%
 
@@ -110,6 +110,7 @@ None yet.
 | # | Description | Date | Commit | Directory |
 |---|-------------|------|--------|-----------|
 | 261230-j2e | Remove temporal-polyfill and require native Temporal in the browser | 2026-12-30 | 1187c16 | [261230-j2e-remove-temporal-polyfill-and-require-nat](./quick/261230-j2e-remove-temporal-polyfill-and-require-nat/) |
+| 261230-j68 | Volver al inicio also deletes the crashed tricount's snapshot and clears the query cache (D-24) | 2026-12-30 | 05dc49e | [261230-j68-volver-al-inicio-also-deletes-the-crashe](./quick/261230-j68-volver-al-inicio-also-deletes-the-crashe/) |
 
 ## Deferred Items
 
