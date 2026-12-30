@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -99,6 +99,30 @@ function wrote(calls: Call[]): Call[] {
   return calls.filter(
     (call) => call.method === 'PUT' || call.url.endsWith('/registry-synchronization'),
   );
+}
+
+// Everything a log line or the summary must never hold: the tokens, the credentials, the title, and
+// each description, uuid and member name of the fixture.
+function forbiddenValues(): string[] {
+  const members = (syntheticRegistry.memberships as { RegistryMembership: Obj }[]).flatMap((m) => [
+    m.RegistryMembership.uuid,
+    (m.RegistryMembership.alias as Obj).display_name,
+  ]);
+  return [
+    SPIKE_TOKEN,
+    PROD_TOKEN,
+    TITLE,
+    'APPID-FAKE-111',
+    'DEVICE-FAKE-222',
+    SESSION,
+    syntheticRegistry.uuid,
+    '999999999',
+    ...syntheticRegistry.all_registry_entry.flatMap((wrapper) => [
+      wrapper.RegistryEntry.description,
+      wrapper.RegistryEntry.uuid,
+    ]),
+    ...members,
+  ].filter((value): value is string => typeof value === 'string' && value !== '');
 }
 
 describe('runSpike', () => {
@@ -230,24 +254,7 @@ describe('runSpike', () => {
         JSON.stringify(summary),
         readFileSync(join(dir, 'out', 'spike-summary.json'), 'utf8'),
       ].join('\n');
-      const members = (syntheticRegistry.memberships as { RegistryMembership: Obj }[]).flatMap(
-        (m) => [m.RegistryMembership.uuid, (m.RegistryMembership.alias as Obj).display_name],
-      );
-      const forbidden = [
-        SPIKE_TOKEN,
-        PROD_TOKEN,
-        TITLE,
-        'APPID-FAKE-111',
-        'DEVICE-FAKE-222',
-        SESSION,
-        syntheticRegistry.uuid,
-        '999999999',
-        ...syntheticRegistry.all_registry_entry.flatMap((wrapper) => [
-          wrapper.RegistryEntry.description,
-          wrapper.RegistryEntry.uuid,
-        ]),
-        ...members,
-      ].filter((value): value is string => typeof value === 'string' && value !== '');
+      const forbidden = forbiddenValues();
       for (const value of forbidden) expect(text).not.toContain(value);
     });
 
@@ -334,6 +341,178 @@ describe('runSpike', () => {
     it('refuses a registry title without the SPIKE marker, with no PUT and no join', async () => {
       const up = makeUpstream({ title: 'Casa' });
       await expect(runSpike(options('shape', up.stub))).rejects.toThrow(/SPIKE/);
+      expect(wrote(up.calls)).toHaveLength(0);
+    });
+  });
+  describe('rate step', () => {
+    const seedShape = (categoryOnlyVerified: boolean) => {
+      mkdirSync(join(dir, 'out'), { recursive: true });
+      writeFileSync(
+        join(dir, 'out', 'spike-summary.json'),
+        JSON.stringify({ shape: { completed: true, categoryOnlyVerified } }),
+      );
+    };
+
+    // The nth PUT is limited and starts a lockout measured on the injected clock.
+    const lockoutAt = (nthPut: number, lockoutMs: number, headers?: Record<string, string>) => {
+      let lockedUntil = 0;
+      return ({ count }: { count: number }): Limit => {
+        if (count === nthPut) lockedUntil = clock + lockoutMs;
+        return clock < lockedUntil ? { status: 429, headers } : null;
+      };
+    };
+    const count = (ms: number) => sleeps.filter((value) => value === ms).length;
+
+    it('passes every group, paces with the injected sleep and recommends GO-BULK', async () => {
+      seedShape(true);
+      const up = makeUpstream();
+      const summary = await runSpike(options('rate', up.stub));
+      const rate = summary.rate;
+      expect(rate?.verdict).toBe('GO-BULK');
+      expect(rate?.groups.map((g) => [g.gapMs, g.ok, g.planned, g.rateLimited])).toEqual([
+        [5000, 20, 20, false],
+        [2000, 40, 40, false],
+        [1000, 20, 20, false],
+        [500, 20, 20, false],
+      ]);
+      expect([count(5000), count(2000), count(1000), count(500), count(120_000)]).toEqual([
+        19, 39, 19, 19, 3,
+      ]);
+      expect(up.calls.filter((call) => call.method === 'GET')).toHaveLength(5);
+      expect(rate?.rateLimit).toBeNull();
+      expect(rate?.lockoutMs).toBeNull();
+      expect(rate?.recommended).toEqual({ WRITE_GAP_MS: 1500, WRITE_LOCKOUT_MS: 900_000 });
+      expect(rate?.leftMidToggle).toBe(false);
+      expect(up.entries().find((entry) => entry.id === 102)?.category).toBe('GROCERIES');
+    });
+
+    it('toggles one entry between two categories with the category-only body', async () => {
+      seedShape(true);
+      const up = makeUpstream();
+      await runSpike(options('rate', up.stub));
+      const ids = new Set(up.puts().map((put) => ENTRY_PATH.exec(put.url)?.[2]));
+      expect([...ids]).toEqual(['102']);
+      for (const put of up.puts()) {
+        const body = JSON.parse(put.body ?? '{}') as Obj;
+        expect(Object.keys(body).sort()).toEqual(['category', 'category_custom']);
+        expect(['GROCERIES', 'TRANSPORT']).toContain(body.category);
+      }
+    });
+
+    it('stops a group at the first 429, records it and probes the lockout', async () => {
+      seedShape(true);
+      // PUT 27 is the 7th of the 2000 ms group (the 5000 ms group sends 20).
+      const up = makeUpstream({ limit: lockoutAt(27, 600_000) });
+      const summary = await runSpike(options('rate', up.stub));
+      const rate = summary.rate;
+      expect(rate?.groups.map((g) => [g.gapMs, g.ok, g.rateLimited])).toEqual([
+        [5000, 20, false],
+        [2000, 6, true],
+      ]);
+      expect(rate?.rateLimit).toMatchObject({
+        gapMs: 2000,
+        indexInGroup: 7,
+        callsSinceStart: 27,
+        onRead: false,
+        retryAfterPresent: false,
+        retryAfterSeconds: null,
+      });
+      // +1, +5 and +10 minutes after the 429, as differences of the injected sleep.
+      const after429 = sleeps.slice(sleeps.indexOf(60_000));
+      expect(after429.slice(0, 3)).toEqual([60_000, 240_000, 300_000]);
+      expect(rate?.probes).toEqual([
+        { offsetMs: 60_000, ok: false },
+        { offsetMs: 300_000, ok: false },
+        { offsetMs: 600_000, ok: true },
+      ]);
+      expect(rate?.lockoutMs).toBe(600_000);
+      // 27 up to the 429, 3 probes, 10 slow-group writes: nothing else was sent in the group.
+      expect(up.puts()).toHaveLength(40);
+    });
+
+    it('runs the slow group after a survived 429 and recommends GO-SINGLE', async () => {
+      seedShape(true);
+      const up = makeUpstream({ limit: lockoutAt(27, 600_000) });
+      const rate = (await runSpike(options('rate', up.stub))).rate;
+      expect(rate?.slowGroup).toEqual({
+        gapMs: 30_000,
+        planned: 10,
+        ok: 10,
+        rateLimited: false,
+        rateLimitedCount: 0,
+      });
+      expect(count(30_000)).toBe(10);
+      expect(rate?.recommended).toEqual({ WRITE_GAP_MS: 7500, WRITE_LOCKOUT_MS: 600_000 });
+      expect(rate?.verdict).toBe('GO-SINGLE');
+    });
+
+    it('records a Retry-After header only when it is a plain integer', async () => {
+      seedShape(true);
+      const numeric = makeUpstream({ limit: lockoutAt(3, 60_000, { 'Retry-After': '30' }) });
+      const first = (await runSpike(options('rate', numeric.stub))).rate;
+      expect(first?.rateLimit).toMatchObject({ retryAfterPresent: true, retryAfterSeconds: 30 });
+      const date = makeUpstream({
+        limit: lockoutAt(3, 60_000, { 'Retry-After': 'Wed, 21 Oct 2026 07:28:00 GMT' }),
+      });
+      const second = (await runSpike(options('rate', date.stub))).rate;
+      expect(second?.rateLimit).toMatchObject({ retryAfterPresent: true, retryAfterSeconds: null });
+    });
+
+    it('recommends GO-BULK when the lockout in a later group ends within 15 minutes', async () => {
+      seedShape(true);
+      // PUT 79: the 3rd of the 500 ms group (20 + 40 + 16 PUTs before it, 4 reads in the 1000 ms group).
+      const up = makeUpstream({ limit: lockoutAt(79, 900_000) });
+      const rate = (await runSpike(options('rate', up.stub))).rate;
+      expect(rate?.lockoutMs).toBe(900_000);
+      expect(rate?.slowGroup).toBeNull();
+      expect(rate?.recommended).toEqual({ WRITE_GAP_MS: 1500, WRITE_LOCKOUT_MS: 900_000 });
+      expect(rate?.verdict).toBe('GO-BULK');
+    });
+
+    it('does not recommend GO-BULK when the lockout lasts more than 15 minutes', async () => {
+      seedShape(true);
+      const up = makeUpstream({ limit: lockoutAt(79, 1_200_000) });
+      const rate = (await runSpike(options('rate', up.stub))).rate;
+      expect(rate?.lockoutMs).toBe(1_800_000);
+      expect(rate?.verdict).toBe('GO-SINGLE');
+    });
+
+    it('recommends NO-GO and no gap when no probe succeeds within 30 minutes', async () => {
+      seedShape(true);
+      const up = makeUpstream({ limit: ({ count: n }) => (n >= 3 ? { status: 429 } : null) });
+      const rate = (await runSpike(options('rate', up.stub))).rate;
+      expect(rate?.probes.map((probe) => probe.offsetMs)).toEqual([
+        60_000, 300_000, 600_000, 900_000, 1_800_000,
+      ]);
+      expect(rate?.probes.every((probe) => !probe.ok)).toBe(true);
+      expect(rate?.lockoutMs).toBeNull();
+      expect(rate?.slowGroup).toBeNull();
+      expect(rate?.recommended).toEqual({ WRITE_GAP_MS: null, WRITE_LOCKOUT_MS: 1_800_000 });
+      expect(rate?.verdict).toBe('NO-GO');
+      expect(rate?.leftMidToggle).toBe(true);
+    });
+
+    it('never recommends GO-BULK without a verified category-only write from the shape step', async () => {
+      seedShape(false);
+      const rate = (await runSpike(options('rate', makeUpstream().stub))).rate;
+      expect(rate?.categoryOnlyVerified).toBe(false);
+      expect(rate?.verdict).toBe('NO-GO');
+      expect(lines.join('\n')).toContain('--step shape first');
+    });
+
+    it('keeps the shape result, and logs and stores aggregates only', async () => {
+      seedShape(true);
+      const summary = await runSpike(options('rate', makeUpstream().stub));
+      expect(summary.shape?.categoryOnlyVerified).toBe(true);
+      const text = [...lines, readFileSync(join(dir, 'out', 'spike-summary.json'), 'utf8')].join(
+        '\n',
+      );
+      for (const value of forbiddenValues()) expect(text).not.toContain(value);
+    });
+
+    it('refuses a registry title without the SPIKE marker before any PUT', async () => {
+      const up = makeUpstream({ title: 'Casa' });
+      await expect(runSpike(options('rate', up.stub))).rejects.toThrow(/SPIKE/);
       expect(wrote(up.calls)).toHaveLength(0);
     });
   });

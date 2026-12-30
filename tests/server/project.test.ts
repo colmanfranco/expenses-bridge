@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { projectRegistry } from '../../server/project.ts';
+import { indexRegistry, projectRegistry } from '../../server/project.ts';
 import syntheticRegistry from '../fixtures/synthetic-registry.json';
 import syntheticSnapshot from '../fixtures/synthetic-snapshot.json';
 
@@ -122,5 +122,47 @@ describe('projectRegistry', () => {
       expect(result.entries).toEqual([]);
       expect(result.members).toEqual([]);
     }
+  });
+});
+
+describe('indexRegistry', () => {
+  const index = indexRegistry(syntheticRegistry);
+
+  it('returns the integer registry id', () => {
+    expect(index?.registryId).toBe(1);
+  });
+
+  it('maps each uuid-bearing entry to its integer id, type and status', () => {
+    expect(index?.entries.size).toBe(12);
+    expect(index?.entries.get('e-01')).toEqual({ id: 101, type: 'NORMAL', status: 'ACTIVE' });
+    expect(index?.entries.get('e-04')).toEqual({ id: 104, type: 'INCOME', status: 'ACTIVE' });
+    expect(index?.entries.get('e-07')).toEqual({ id: 107, type: 'NORMAL', status: 'SETTLED' });
+  });
+
+  it('skips an entry without a uuid and an entry whose id is a string', () => {
+    const registry = {
+      id: 1,
+      all_registry_entry: [
+        entryFixture({ id: 5 }),
+        entryFixture({ uuid: 'x-2', id: '6' }),
+        entryFixture({ uuid: undefined, id: 7 }),
+        entryFixture({ uuid: 'x-4', id: 7.5 }),
+        { RegistryEntryV2: { uuid: 'y-1', id: 8 } },
+        'not a wrapper',
+      ],
+    };
+    expect([...(indexRegistry(registry)?.entries.keys() ?? [])]).toEqual(['x-1']);
+  });
+
+  it('returns null for a registry id that is not an integer or a payload that is not an object', () => {
+    expect(indexRegistry({ id: '1', all_registry_entry: [] })).toBeNull();
+    expect(indexRegistry({ id: 1.5, all_registry_entry: [] })).toBeNull();
+    expect(indexRegistry({ all_registry_entry: [] })).toBeNull();
+    for (const bad of [null, undefined, 'x', 42, []]) expect(indexRegistry(bad)).toBeNull();
+  });
+
+  it('is built from the same raw registry the snapshot is projected from', () => {
+    const uuids = projectRegistry(syntheticRegistry, FETCHED_AT).entries.map((e) => e.id);
+    expect([...(index?.entries.keys() ?? [])].sort()).toEqual([...uuids].sort());
   });
 });
