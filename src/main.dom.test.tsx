@@ -118,4 +118,34 @@ describe('boot', () => {
     expect(localStorage.getItem('eb:snap:tSYNTH12345')).toBeNull();
     expect(localStorage.getItem('eb:snap:tSYNTH67890')).toBe(seededSnapshot);
   });
+
+  it('crash recovery clears the query cache, so pasting the same link shows no stale data', async () => {
+    const seededSnapshot = JSON.stringify({
+      v: 1,
+      data: { savedAtMs: 1798538400000, snapshot: syntheticSnapshot },
+    });
+    localStorage.setItem(
+      'eb:app',
+      JSON.stringify({ state: { activeToken: 'tSYNTH12345' }, version: 1 }),
+    );
+    localStorage.setItem('eb:snap:tSYNTH12345', seededSnapshot);
+
+    // The real App loads the cached snapshot into the query cache, then the list crashes on that data.
+    list.crash = true;
+    vi.doMock('./features/expenses/ExpenseList.tsx', () => ({ ExpenseList: FlakyList }));
+
+    await import('./main.tsx');
+    const user = userEvent.setup();
+    expect((await screen.findByRole('alert')).textContent).toBe(es.crashed);
+
+    list.crash = false;
+    await user.click(screen.getByRole('button', { name: es.backToStart }));
+    await user.type(await screen.findByLabelText(es.pasteLabel), 'tSYNTH12345');
+    await user.click(screen.getByRole('button', { name: es.load }));
+
+    // Left in the query cache, the crashed data would render here at once, before any fresh fetch.
+    expect(await screen.findByRole('button', { name: es.loading })).toBeDisabled();
+    expect(screen.queryByText('lista visible')).toBeNull();
+    expect(vi.mocked(fetch)).toHaveBeenCalled();
+  });
 });
