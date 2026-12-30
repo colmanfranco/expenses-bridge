@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { nowMs } from '../../shared/clock.ts';
 import type { Snapshot } from '../../shared/snapshot.ts';
 import { useAppStore } from '../state/appStore.ts';
+import { browserStorage } from '../storage/browserStorage.ts';
 import { readSnapshot, writeSnapshot } from '../storage/snapshotCache.ts';
 import { type ApiError, fetchSnapshot } from './fetchSnapshot.ts';
 
@@ -11,14 +12,14 @@ import { type ApiError, fetchSnapshot } from './fetchSnapshot.ts';
 // happen inside queryFn, so a token is remembered only after a successful load (DATA-01).
 // No retries and no automatic refetches (D-08, T-01-24).
 export function useSnapshot(token: string | null) {
-  const cached = useMemo(() => (token ? readSnapshot(localStorage, token) : null), [token]);
+  const cached = useMemo(() => (token ? readSnapshot(browserStorage, token) : null), [token]);
 
   return useQuery<Snapshot, ApiError>({
     queryKey: ['snapshot', token],
     queryFn: async ({ signal }) => {
       const loadedToken = token as string;
       const snapshot = await fetchSnapshot(loadedToken);
-      writeSnapshot(localStorage, loadedToken, snapshot, nowMs());
+      writeSnapshot(browserStorage, loadedToken, snapshot, nowMs());
       // Reading `signal` makes TanStack abort it when the token is left (Cambiar) while this
       // request is in flight; that load must not re-remember the token the user just dropped.
       if (!signal.aborted) useAppStore.getState().setActiveToken(loadedToken);

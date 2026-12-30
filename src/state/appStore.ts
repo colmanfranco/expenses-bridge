@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { isValidToken } from '../../shared/token.ts';
+import { browserStorage } from '../storage/browserStorage.ts';
 
 type AppState = {
   activeToken: string | null;
@@ -18,7 +19,7 @@ export const useAppStore = create<AppState>()(
     {
       name: 'eb:app',
       version: 1,
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => browserStorage),
       partialize: (state) => ({ activeToken: state.activeToken }),
       // A corrupted or hand-edited remembered token would otherwise fail as INVALID_TOKEN on every visit.
       // zustand calls merge on the first visit too, with persistedState undefined.

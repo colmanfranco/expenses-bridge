@@ -218,6 +218,48 @@ describe('paste box to proxy to UI', () => {
     },
   );
 
+  describe('when browser storage misbehaves', () => {
+    it('still loads a remembered token held in memory when storage is blocked', async () => {
+      useAppStore.setState({ activeToken: TOKEN });
+      vi.spyOn(globalThis, 'localStorage', 'get').mockImplementation(() => {
+        throw new DOMException('blocked', 'SecurityError');
+      });
+      renderApp();
+
+      expect(await screen.findByRole('heading', { name: 'Casa (sintético)' })).toBeInTheDocument();
+    });
+
+    it('shows the paste box and loads a pasted link when storage is blocked from the start', async () => {
+      const user = userEvent.setup();
+      vi.spyOn(globalThis, 'localStorage', 'get').mockImplementation(() => {
+        throw new DOMException('blocked', 'SecurityError');
+      });
+      renderApp();
+
+      await user.type(screen.getByLabelText('Pega el enlace de tu Tricount'), TOKEN);
+      await user.click(screen.getByRole('button', { name: 'Cargar' }));
+
+      expect(await screen.findByRole('heading', { name: 'Casa (sintético)' })).toBeInTheDocument();
+    });
+
+    it('shows the expenses when storage is full and Cambiar still leaves the tricount', async () => {
+      const user = userEvent.setup();
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new DOMException('full', 'QuotaExceededError');
+      });
+      renderApp();
+
+      await user.type(screen.getByLabelText('Pega el enlace de tu Tricount'), TOKEN);
+      await user.click(screen.getByRole('button', { name: 'Cargar' }));
+
+      expect(await screen.findByRole('heading', { name: 'Casa (sintético)' })).toBeInTheDocument();
+      expect(alertText()).not.toContain('error inesperado');
+
+      await user.click(screen.getByRole('button', { name: 'Cambiar' }));
+      expect(await screen.findByLabelText('Pega el enlace de tu Tricount')).toBeInTheDocument();
+    });
+  });
+
   it('rehydrates empty storage on the first visit and opens on the paste box without a request', async () => {
     await expect(useAppStore.persist.rehydrate()).resolves.not.toThrow();
     renderApp();
