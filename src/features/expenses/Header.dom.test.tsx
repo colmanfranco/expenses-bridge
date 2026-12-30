@@ -94,20 +94,21 @@ describe('Header', () => {
     expect(
       total.compareDocumentPosition(categories) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(container.querySelectorAll('header > div')).toHaveLength(2);
+    expect(container.querySelectorAll('header > div')).toHaveLength(3);
     unmount();
     const { container: bare } = render(<Header {...baseProps} />);
-    expect(bare.querySelectorAll('header > div')).toHaveLength(1);
+    expect(bare.querySelectorAll('header > div')).toHaveLength(2);
   });
 
-  it('shows the update time just left of Actualizar on the title row', () => {
+  it('shows the update time just left of Actualizar on the Volver row, above the title', () => {
     renderHeader();
     const heading = screen.getByRole('heading', { name: 'Casa (sintético)' });
+    const back = screen.getByRole('button', { name: 'Volver' });
     const refresh = screen.getByRole('button', { name: 'Actualizar' });
     const time = screen.getByText(/^Actualizado a las \d{2}:\d{2}$/);
-    expect(heading.closest('header > div')).toContainElement(refresh);
+    expect(back.closest('header > div')).toContainElement(refresh);
     expect(time.nextElementSibling).toBe(refresh);
-    expect(refresh.parentElement).not.toContainElement(heading);
+    expect(back.closest('header > div')).not.toContainElement(heading);
   });
 
   it('shows the time of the last update when it was today', () => {
