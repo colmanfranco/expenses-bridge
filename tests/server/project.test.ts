@@ -56,6 +56,14 @@ describe('projectRegistry', () => {
     expect(category('e-11')).toEqual(['OTHER', 'Mascotas 🐶']);
   });
 
+  it('projects absent, non-string or null category values to empty strings', () => {
+    const absent = projected.entries.find((e) => e.id === 'e-02');
+    expect([absent?.category, absent?.categoryCustom]).toEqual(['', '']);
+    const registry = { all_registry_entry: [entryFixture({ category: 5, category_custom: null })] };
+    const [odd] = projectRegistry(registry, FETCHED_AT).entries;
+    expect([odd?.category, odd?.categoryCustom]).toEqual(['', '']);
+  });
+
   it('uses the member uuid as name when display_name is missing', () => {
     const registry = {
       memberships: [{ RegistryMembership: { uuid: 'mem-z', status: 'ACTIVE', alias: {} } }],

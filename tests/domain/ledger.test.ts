@@ -102,6 +102,21 @@ describe('normalize the synthetic snapshot', () => {
     expect(byId('e-11')?.tricount).toEqual({ standard: 'OTHER', custom: 'Mascotas 🐶' });
   });
 
+  it('still parses a Phase 1 cached snapshot without the two fields and normalizes it to empty tricount values', () => {
+    const phase1 = structuredClone(syntheticSnapshot) as unknown as {
+      entries: Record<string, unknown>[];
+    };
+    for (const e of phase1.entries) {
+      delete e.category;
+      delete e.categoryCustom;
+    }
+    const parsed = snapshotSchema.parse(phase1);
+    expect(parsed.entries.every((e) => e.category === '' && e.categoryCustom === '')).toBe(true);
+    const rows = normalize(parsed).rows;
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((r) => r.tricount.standard === '' && r.tricount.custom === '')).toBe(true);
+  });
+
   it('lists the BALANCE row as a transfer that does not count', () => {
     expect(byId('e-05')).toMatchObject({
       kind: 'transfer',
