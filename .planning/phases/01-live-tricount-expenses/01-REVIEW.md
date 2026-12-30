@@ -1,242 +1,133 @@
 ---
 phase: 01-live-tricount-expenses
-reviewed: 2026-12-30T12:30:00Z
+reviewed: 2026-12-30T00:00:00Z
 depth: standard
-files_reviewed: 62
+files_reviewed: 10
 files_reviewed_list:
-  - .gitignore
-  - .npmrc
-  - .nvmrc
-  - api/tricount.ts
-  - biome.json
-  - index.html
-  - package.json
-  - README.md
-  - scripts/capture.ts
-  - scripts/check-bundle.ts
-  - scripts/register.ts
-  - scripts/smoke.ts
-  - server/config.ts
-  - server/handler.ts
-  - server/project.ts
-  - server/session.ts
-  - server/upstream.ts
-  - shared/clock.ts
-  - shared/snapshot.ts
-  - shared/token.ts
   - src/App.dom.test.tsx
   - src/App.tsx
-  - src/data/fetchSnapshot.ts
+  - src/AppErrorBoundary.tsx
   - src/data/useSnapshot.ts
-  - src/domain/format.ts
-  - src/domain/list.ts
-  - src/domain/money.ts
-  - src/domain/normalize.ts
-  - src/domain/token.ts
-  - src/features/expenses/ExpenseList.dom.test.tsx
-  - src/features/expenses/ExpenseList.tsx
-  - src/features/expenses/ExpenseRow.tsx
-  - src/features/expenses/Header.dom.test.tsx
-  - src/features/expenses/Header.tsx
-  - src/features/expenses/StaleBanner.tsx
-  - src/features/setup/PasteBox.tsx
-  - src/hooks/useNow.ts
+  - src/features/setup/ErrorScreen.tsx
   - src/i18n/es.ts
-  - src/index.css
+  - src/main.dom.test.tsx
   - src/main.tsx
   - src/state/appStore.ts
-  - src/storage/snapshotCache.ts
-  - src/test-setup.ts
-  - tests/api/tricount.test.ts
-  - tests/dev/devApi.test.ts
-  - tests/domain/format.test.ts
-  - tests/domain/ledger.test.ts
-  - tests/domain/reconcile.real.test.ts
-  - tests/domain/token.test.ts
-  - tests/fixtures/synthetic-registry.json
-  - tests/fixtures/synthetic-snapshot.json
-  - tests/scripts/pipeline.test.ts
-  - tests/scripts/tools.test.ts
-  - tests/server/gate.test.ts
-  - tests/server/project.test.ts
-  - tests/server/proxy.test.ts
-  - tests/shared/clock.test.ts
-  - tests/storage/snapshotCache.test.ts
-  - tsconfig.app.json
-  - tsconfig.json
-  - vercel.json
-  - vite.config.ts
+  - src/storage/browserStorage.ts
 findings:
   critical: 0
-  warning: 8
-  info: 7
-  total: 15
+  warning: 4
+  info: 3
+  total: 7
   necessity: 1
 status: issues_found
 ---
 
 # Phase 1: Code Review Report
 
-**Reviewed:** 2026-12-30T12:30:00Z
+**Reviewed:** 2026-12-30
 **Depth:** standard
-**Files Reviewed:** 62
+**Files Reviewed:** 10
 **Status:** issues_found
 
 ## Summary
 
-I read all 62 files in scope. I did not open anything under `.private/`. I also ran `npm run typecheck`, `npm run lint` and `npx vitest run` under Node 26: typecheck and lint are clean and all 230 tests pass. I read `necessity-review.md` and applied it. Two files, `ExpenseList.dom.test.tsx` and `tests/domain/token.test.ts`, were not opened individually. Both are test files and cover code I reviewed directly.
+I reviewed the ten files as they are on disk, after plans 01-08/01-09 and the two quick tasks (D-23 native Temporal, D-24 crash recovery). I also read `PasteBox.tsx`, `snapshotCache.ts`, `fetchSnapshot.ts`, `shared/clock.ts` and `shared/token.ts` to trace calls across boundaries.
 
-The security posture the brief asks for holds in the code:
-- The proxy is GET-only with one route.
-- It checks the token regex, then the allowlist, before any upstream call. It fails closed when the allowlist or credentials are missing.
-- It sets no CORS headers.
-- Upstream host and paths are constants.
-- Error bodies and logs carry only a code and an upstream status.
-- No `VITE_` secrets exist.
-- Money goes through string-to-integer-cents parsing with no floats.
-- `vite.config.ts` `server.fs.deny` restates Vite 8's defaults and adds `**/.private/**`. A test (`tests/dev/devApi.test.ts`) probes it.
-- `scripts/check-bundle.ts` fails closed on every missing credential or variable.
-- `git ls-files` shows no tracked credential or capture file.
+There are no security problems. The storage wrapper, the token validation on rehydrate, and the same-origin fetch are sound. The Temporal gate in `main.tsx` is correct, because no statically imported module touches `Temporal` at top level.
 
-I found no Critical issues. The 8 warnings are robustness and correctness gaps. The most user-visible ones are:
-- a dead-end error screen with no way to change the tricount (WR-01);
-- an unguarded `localStorage` read that can blank the whole app (WR-02);
-- a header warning that tells the user a row counts when it does not (WR-04).
+The main concerns are all in the D-24 crash-recovery path:
+- It does not cover every way a crash can happen.
+- A background write can undo it.
+- Its cache-clearing half has no test.
+
+The rest are a prototype-chain lookup in `errorMessage`, a stale comment and one unreachable guard.
 
 ## Warnings
 
-### WR-01: A remembered tricount that fails with no cached snapshot is a dead end
+### WR-09: D-24 crash recovery misses a crashed tricount that is not the remembered one
 
-**File:** `src/App.tsx:30-46`, `src/state/appStore.ts:11-23`
-**Issue:** When `remembered && query.error` and no data exists, the screen offers only "Actualizar". There is no "Cambiar" button or any path back to the paste box. The error codes this can show include permanent ones: `TOKEN_NOT_ALLOWED` (token removed from the allowlist), `TRICOUNT_NOT_FOUND`, and `INVALID_TOKEN`.
-- The persisted `activeToken` is read back as-is from `localStorage` (`eb:app`) and never validated against `TOKEN_PATTERN`. A corrupted or hand-edited value therefore produces `INVALID_TOKEN` forever.
-- The cached snapshot is disposable (D-05). It is dropped whenever its schema changes, and then a failing proxy leaves the user stuck.
-- The only recovery is clearing site data in devtools. `tests/` covers the retry button on this screen but not any way out.
+**File:** `src/AppErrorBoundary.tsx:23-29`
+**Issue:** `backToStart` deletes only the snapshot of `useAppStore.getState().activeToken`. A pasted token is held in `App`'s local `pendingToken` and is not remembered until its fetch succeeds (`useSnapshot.ts:25`). So the following sequence leaves the crashing snapshot in place:
+1. The user taps "Cambiar". D-03 keeps the stored snapshot for tricount A.
+2. The user pastes A again.
+3. `useSnapshot` seeds `initialData` from that cached snapshot, so the first render shows the cached data.
+4. If that render throws, `activeToken` is still `null`, because `setActiveToken` only runs after the fetch resolves, and the fetch never starts when the commit crashes.
+5. The boundary shows the fallback, and `backToStart` finds no token to delete.
+6. Pasting A again re-seeds from the same cached snapshot and crashes again. That is the loop D-24 was written to prevent.
 
-**Fix:** Render the same "Cambiar" action on this screen, wired to the existing `onChange` logic (`setActiveToken(null); setPendingToken(null)`). Also validate the persisted value, for example with a `merge` or `migrate` step in the `persist` options (`isValidToken(state.activeToken) ? state.activeToken : null`).
+**Fix:** Give the boundary the token that was being rendered. For example, add a non-persisted `viewedToken` to the store, set by `App` or `useSnapshot` to `pendingToken ?? activeToken`. `backToStart` would then delete `snapshotKey(viewedToken ?? activeToken)`. Alternatively, have `App` delete the key when it catches the crash, by passing the current token up through a ref.
 
-### WR-02: Unguarded `localStorage` reads can crash the render, and a storage failure fails an otherwise successful load
+### WR-10: D-24's `queryClient.clear()` path has no test, and removing it would not fail any test
 
-**File:** `src/data/useSnapshot.ts:14,24`, `src/storage/snapshotCache.ts:23-44`
-**Issue:** `writeSnapshot` is wrapped in try/catch with the comment "Quota or private-mode failures must not break the app", but the read side is not.
-- `readSnapshot(localStorage, token)` runs inside `useMemo` during render. Merely touching `localStorage`, or calling `getItem` or `removeItem`, can throw (`SecurityError` when storage is blocked, as in some Safari/Chrome privacy modes).
-- There is no React error boundary anywhere, so the app renders a blank page.
-- Inside `queryFn`, `useAppStore.getState().setActiveToken(...)` goes through zustand's `persist` and writes to `localStorage`. If that throws (quota or blocked storage), the whole query rejects with a `DOMException`, not an `ApiError`. The fresh snapshot is discarded and the UI shows the generic "error inesperado" message, although Tricount answered fine.
+**File:** `src/main.dom.test.tsx:52-85` (and `src/main.tsx:32`)
+**Issue:** The crash test replaces `App` with `FlakyApp`, which throws before any query runs, so the query cache is empty when "Volver al inicio" is clicked. The test's assertions pass whether or not `onReset={() => queryClient.clear()}` exists:
+- The paste box appears because the token is cleared.
+- The snapshot key is gone because of `removeItem`.
 
-**Fix:** Wrap `getItem` and `removeItem` in `readSnapshot` in try/catch and return `null`. Resolve `localStorage` lazily, inside a try block. Run `setActiveToken` in `onSuccess`, or wrap it in try/catch inside `queryFn`. Add a top-level error boundary in `main.tsx`.
+The stated purpose of D-24 is that re-pasting the same link fetches fresh data. That behaviour is untested. `App.dom.test.tsx` has no crash case either.
 
-### WR-03: A failed polyfill chunk load leaves a blank page
+**Fix:** Add a test where the real `App` loads data into the query cache, then a child throws. For example, mock `ExpenseList` to throw once. Then click "Volver al inicio", paste the same token and assert that `fetch` is called again and the stale data is not rendered. Without a test like that, deleting the `onReset` prop is undetectable.
 
-**File:** `src/main.tsx:19-21`
-**Issue:** `await import('temporal-polyfill/global')` has no error handling. On browsers without native Temporal (the older-iPhone case the comment names), a network blip or a failed chunk fetch rejects the top-level await. The module then never renders, with no UI at all.
+### WR-11: An in-flight load can silently re-create the snapshot that crash recovery just deleted
 
-The scheme also relies on an implicit ordering invariant. Every statically imported module (App, `clock.ts`, `format.ts`, `normalize.ts`) must not touch `Temporal` at module-evaluation time, because imports are hoisted above the `await`. This holds today, but nothing enforces it.
+**File:** `src/data/useSnapshot.ts:21-25`
+**Issue:** `writeSnapshot` runs unconditionally after `fetchSnapshot` resolves, and only `setActiveToken` is guarded by `signal.aborted`. `fetchSnapshot` is not given the signal, so aborting the query does not cancel the request. Consider a crash that happens after the first commit, for example in a sort or interaction handler's re-render, while the background refresh for the remembered tricount is still in flight. The sequence is:
+1. `backToStart` removes `eb:snap:<token>`.
+2. `queryClient.clear()` aborts the query.
+3. The request completes and the aborted `queryFn` still writes the snapshot back.
+4. Reopening the same tricount then shows the data that crashed.
 
-**Fix:** Wrap the import in try/catch. On failure, render a minimal Spanish error with a reload button (or `root.textContent = ...`). Add a comment, or a test, that the static imports must not reference `Temporal` at top level.
+This silently undoes D-24 on a timing race. The same applies to a request that finishes after "Cambiar", but D-03 allows that one.
 
-### WR-04: The "estado nuevo ... sí cuenta en el total" warning also counts rows that do not count
-
-**File:** `src/domain/normalize.ts:138`
-**Issue:** `unknownStatusCount` is incremented for every non-hidden row whose status is not in `KNOWN_STATUSES`. It does not check `counts`, `kind` or currency. `es.unknownStatusWarning` tells the user those movements "sí cuentan en el total". For an INCOME or BALANCE row, an unknown-kind row, or a foreign-currency row with an unseen status, that statement is false: the row is excluded from the total. The header can claim a total includes entries that it does not include, which is the silent-inflation misreport this warning exists to prevent.
-
-**Fix:** Increment only when the row counts: `if (counts && !KNOWN_STATUSES.includes(entry.status)) unknownStatusCount += 1;`. If unseen statuses on non-counting rows should still be reported, give them their own wording or counter.
-
-### WR-05: Upstream entries under a non-`RegistryEntry` key, or with a non-object value, vanish without being counted
-
-**File:** `server/project.ts:14-24,54-55`
-**Issue:** `wrapped()` skips non-object values. The projection loop then skips every wrapper key other than `RegistryEntry` with a bare `continue` that happens before `total += 1`. If Tricount ever wraps entries under another key (a renamed or additional type), or emits a malformed item, those items are dropped. They appear in neither `diagnostics.dropped` nor `totalUpstreamEntries`.
-- This defeats the invariant the tests assert: "shown + hidden + dropped = totalUpstreamEntries".
-- The reconciliation guarantee only covers entries the code already recognizes.
-- No header warning appears, which contradicts the D-02/DATA-09 intent that nothing is left out silently.
-
-**Fix:** Count every wrapper item in `total`. Count unrecognized keys or non-object values in `dropped`, so the header warning fires:
+**Fix:** Check the abort before writing, and pass the signal through so the request is cancelled.
 ```ts
-for (const wrapper of Array.isArray(reg.all_registry_entry) ? reg.all_registry_entry : []) {
-  if (!isObj(wrapper)) { total += 1; dropped += 1; continue; }
-  for (const [key, value] of Object.entries(wrapper)) {
-    total += 1;
-    if (key !== 'RegistryEntry' || !isObj(value)) { dropped += 1; continue; }
-    // ...existing projection
-  }
+queryFn: async ({ signal }) => {
+  const loadedToken = token as string;
+  const snapshot = await fetchSnapshot(loadedToken, signal);
+  if (signal.aborted) return snapshot;
+  writeSnapshot(browserStorage, loadedToken, snapshot, nowMs());
+  useAppStore.getState().setActiveToken(loadedToken);
+  return snapshot;
+},
+```
+The App tests currently note that jsdom's `AbortSignal` is not Node's, so the stubbed `fetch` must tolerate a `signal` option.
+
+### WR-12: `errorMessage` looks up server-supplied codes on a plain object, so inherited keys leak through
+
+**File:** `src/i18n/es.ts:4, 24-26`
+**Issue:** `messages` is a plain object literal and `code` comes from the response body (`errorBodySchema`, parsed in `fetchSnapshot.ts:27-29`). For a code such as `"constructor"` or `"toString"`, `messages[code]` returns an inherited function, which is not nullish, so `?? fallback` is skipped. The function is then interpolated into `es.noData(...)` and `es.staleBanner(...)` and rendered as its source text. The server is same-origin and first-party, so the likelihood is low. Network-supplied strings still should not index a prototype-bearing object.
+**Fix:**
+```ts
+export function errorMessage(code: string): string {
+  return Object.hasOwn(messages, code) ? messages[code] : 'Ha ocurrido un error inesperado.';
 }
 ```
-
-### WR-06: Unexpected errors in the proxy collapse into UPSTREAM_UNAVAILABLE with no logged cause
-
-**File:** `server/handler.ts:101-102,139-145`
-**Issue:** `projectRegistry(...)` runs outside `step()`. If it throws (for example a `ZodError` from `snapshotSchema.parse`, or a programming error), the `catch` in `handle` maps any non-`ProxyFailure` to `503 UPSTREAM_UNAVAILABLE`. The only log line is `{"code":"UPSTREAM_UNAVAILABLE"}`, with no error name and no upstream status. The user is told "Tricount no responde" while the real fault is the proxy's own projection. Operators have no signal to tell the two apart in Vercel logs.
-
-**Fix:** Add a distinct code (for example `PROXY_INTERNAL`, 500) and log only the error class name, never the message, since a message could carry data:
-```ts
-console.error(JSON.stringify({ code, upstreamStatus, cause: error instanceof Error ? error.name : typeof error }));
-```
-At minimum, log `error.name` for non-`ProxyFailure` errors.
-
-### WR-07: Registration that fails on a network error or timeout leaves a misleading PENDING file
-
-**File:** `scripts/register.ts:40-41,58-72,89`
-**Issue:** The output file is created exclusively before the POST. This is intentional, but only the "non-OK status" and "no device token" paths tell the user to delete the file. If `fetchFn` throws (timeout after 20 s, DNS, reset) or `response.json()` throws on a 200, the error propagates with just a generic message and the `# PENDING` file stays. The next run prints "Refusing to register... Registration is one-way: keep that file. Delete it only to register a NEW installation." That tells the user to keep a file that holds no credentials. The file may or may not correspond to a registration that actually reached Tricount, and the script cannot tell.
-
-**Fix:** Catch any error after the file is created and log the same "Next step: delete {outPath} and run the registration again" guidance. In the EEXIST branch, read the file and, if it contains only the `# PENDING` marker, say that it is an incomplete registration and can be deleted.
-
-### WR-08: Money is always formatted as euros even though the ledger carries a registry currency
-
-**File:** `src/domain/format.ts:22-34`, `src/domain/normalize.ts:95-97`
-**Issue:** `formatEur` hard-codes `currency: 'EUR'`. `normalize` sums only entries whose currency equals `snapshot.registry.currency`, and that value is carried as `Ledger.currency` but never consulted by the UI. If a tricount's base currency is not EUR, every amount and the total render with a euro sign. This is a silent mislabel, because the cents are correct but the unit is wrong.
-
-**Fix:** Build the formatter from `ledger.currency` (cache `Intl.NumberFormat` per currency code), or show an explicit warning when `registry.currency !== 'EUR'`.
+Or declare `messages` as `Map<string, string>` or build it with a null prototype.
 
 ## Info
 
-### IN-01: A login response with `UserPerson.id: null` yields user id 0
+### IN-08: Stale polyfill comment left behind by the D-23 change
 
-**File:** `server/upstream.ts:67-72`
-**Issue:** The guard checks `person?.id === undefined`, so `null` passes. `Number(null)` and `Number('')` are `0`, which is finite, so the code builds `/v1/user/0/registry`. The result would be an upstream error mapped to UPSTREAM_AUTH or UNAVAILABLE rather than a clear "login response has no user".
-**Fix:** Require `typeof person.id === 'number' || (typeof person.id === 'string' && person.id !== '')` before converting, and use `Number.isSafeInteger`.
+**File:** `shared/clock.ts:3` (outside the scoped list, but a direct consequence of the `main.tsx` change)
+**Issue:** The comment says the browser gets Temporal "from src/main.tsx (native, or a lazily loaded polyfill)". D-23 removed the polyfill, and `main.tsx` now only checks for native `Temporal`.
+**Fix:** Change it to "the browser must provide native Temporal (see the check in src/main.tsx)".
 
-### IN-02: `capture` prints individual rows and accepts the production credentials file
+### IN-09: Unreachable `disabled={query.isFetching}` on the error-screen retry button
 
-**File:** `scripts/capture.ts:219-223,331,345`
-**Issue:** The header comment says console output is "aggregates only", but `log(JSON.stringify(summary))` includes `nearMidnight`: up to four real expenses' exact date and amount. If the script is run in an agent or CI session, that financial data lands in the transcript or log. The `--creds` flag also allows pointing the script at the production credentials file, which contradicts the D-17 "dev installation only" comment next to it.
-**Fix:** Omit `nearMidnight` from the logged copy (keep it in `capture-summary.json`). Reject `--creds` paths not named `*.dev.env`, or drop the flag.
-
-### IN-03: No HTTP security headers on the SPA
-
-**File:** `vercel.json:1-4`
-**Issue:** There are no `headers` rules. Responses carry no `Content-Security-Policy`, `X-Frame-Options` or `frame-ancestors`, or `Referrer-Policy`. React renders untrusted descriptions and names as text nodes, so there is no known XSS today. A CSP (`default-src 'self'`, plus `connect-src 'self'`) would still be cheap defense in depth, and clickjacking protection is free.
-**Fix:** Add a `headers` entry for `/(.*)` with a CSP compatible with Vite's output, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`.
-
-### IN-04: The cooldown `aria-label` replaces the button's accessible name
-
-**File:** `src/features/expenses/Header.tsx:69-70`
-**Issue:** While cooling down, `aria-label` is set to the long sentence "Espera unos segundos...", so assistive tech announces that sentence and no longer "Actualizar". The visible text and the accessible name diverge.
-**Fix:** Drop the `aria-label`. Keep `title`, or use `aria-describedby` pointing at a visually hidden hint.
-
-### IN-05: Generality without instantiation: `ENTRY_COUNT_MODE`
-
-**File:** `src/domain/normalize.ts:12,155,162`
+**File:** `src/App.tsx:47`
 **Category:** necessity
-**Issue:** `ENTRY_COUNT_MODE: 'rows' | 'expenses'` is a module constant with exactly one value. It is not read from config or an environment variable. Nothing sets the `'expenses'` mode, and every test asserts the `'rows'` behavior (`ledger.test.ts:140`). The `countingRows` computation and the `'expenses'` branch therefore never run in a different mode. This rests on judgment, because the comment frames the block as an editable policy, so it is Info.
-**Fix:** Keep one behavior and delete the unused branch and filter. If a mode switch is wanted later, add it when a second behavior exists.
+**Issue:** The button is rendered only when `!query.data && query.error`. In `@tanstack/query-core`, `fetchState()` (`node_modules/@tanstack/query-core/build/modern/query.js:574-583`) resets `error` to `null` and `status` to `'pending'` whenever a fetch starts for a query with no data. So `query.error` set while `isFetching` is true cannot occur here, and a retry moves the screen to the loading branch at line 59. The guard also covers `fetchStatus: 'paused'`, so keeping it is defensible. This is a judgment call, not a proven defect.
+**Fix:** Either drop the `disabled` and `disabled:opacity-50` classes, or keep it as defence against a future library change. No urgent action.
 
-### IN-06: Unused fields on `Ledger`
+### IN-10: Test hygiene in `main.dom.test.tsx`: React roots are never unmounted
 
-**File:** `src/domain/normalize.ts:35-52,157-172`
-**Issue:** `Ledger.memberNames`, `Ledger.currency`, `diagnostics.hiddenCount`, `statusCounts` and `kindCounts` are computed on every render but not read by any UI. App uses `query.data.members` directly. Only tests and the reconciliation test read these fields. This is dead surface in the public type. (`currency` becomes useful if WR-08 is fixed.)
-**Fix:** Remove the unread fields, or keep them deliberately, such as `hiddenCount` for the reconciliation test, with a comment saying why.
-
-### IN-07: Small tooling hazards
-
-**File:** `package.json:21`, `tests/dev/devApi.test.ts:17`, `scripts/smoke.ts:128-140`
-**Issue:**
-- `hooks:install` writes `pre-commit` with `>`, silently replacing any existing hook.
-- The dev API test calls `mkdirSync('.private', { recursive: true })` with default permissions. If it creates the directory first, it ends up 755, while `register.ts` later requests 700 for a directory that already exists.
-- `smoke.ts` interpolates the token from the creds file into the query string without checking `TOKEN_PATTERN`. A stray character gives a confusing 400 case failure instead of a clear message.
-
-**Fix:** Refuse to overwrite an existing non-GSD hook, or append to it. Create the directory with `mode: 0o700` in the test. Check `isValidToken(token)` in `smoke.ts` `main`.
+**File:** `src/main.dom.test.tsx:19-34`
+**Issue:** `main.tsx` calls `createRoot(...).render(...)` at import time and no handle is exposed. Each test replaces `document.body.innerHTML` but never unmounts, so StrictMode roots, QueryClients and pending-forever `fetch` promises from earlier cases stay alive for the rest of the file. This is harmless today, but the cases are not isolated.
+**Fix:** Unmount the root in `afterEach`, for example by exporting the root from `main.tsx` for tests, or by wrapping the call in an exported `boot(root)` function that the test can unmount.
 
 ---
 
-_Reviewed: 2026-12-30T12:30:00Z_
+_Reviewed: 2026-12-30_
 _Reviewer: Claude (gsd-code-reviewer)_
 _Depth: standard_
