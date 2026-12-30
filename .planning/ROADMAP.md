@@ -114,7 +114,7 @@ Plans:
 
 ### Phase 02.1: Sync tags to Tricount (INSERTED)
 
-**Goal:** Write each expense's category back to Tricount (category / category_custom) so tags are identical on every device and in the Tricount app. Reverses the read-only proxy decision; starts with a spike against a throwaway tricount.
+**Goal:** Write each expense's category back to Tricount (category / category_custom) so tags are identical on every device and in the Tricount app. Custom categories go to Tricount as each tagged expense's custom category text (Tricount has no separate category list). Reverses the read-only proxy decision; starts with a spike against a throwaway tricount.
 **Requirements**: TBD
 **Depends on:** Phase 2
 **Plans:** 0 plans
