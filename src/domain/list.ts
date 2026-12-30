@@ -1,3 +1,4 @@
+import type { CategorizedRow, Resolved } from './categorize.ts';
 import type { LedgerRow } from './normalize.ts';
 
 export type MonthGroup<T extends LedgerRow = LedgerRow> = {
@@ -66,4 +67,53 @@ export function displayLabel(rows: readonly LedgerRow[]): string {
     }
   }
   return label;
+}
+
+// One taggable name (D-08): every expense row sharing a nameKey. `count` includes rows that do not
+// count (SETTLED, D-17); `totalMinor` sums only the rows that do. `resolved` is the name-level
+// value, or a Tricount lock when every row is locked (D-03).
+export type NameGroup<T extends CategorizedRow = CategorizedRow> = {
+  nameKey: string;
+  label: string;
+  count: number;
+  totalMinor: number;
+  resolved: Resolved;
+  rows: T[];
+};
+
+function isUndecided(group: NameGroup<CategorizedRow>): boolean {
+  return group.resolved.source === 'none' || group.resolved.source === 'suggestion';
+}
+
+// Income and settle-up rows are left out (D-11). Undecided names come first, then the rest, each
+// block by total descending. `nameLevel` is a callback so this module stays free of tags.
+export function groupByName<T extends CategorizedRow>(
+  rows: readonly T[],
+  nameLevel: (nameKey: string) => Resolved,
+): NameGroup<T>[] {
+  const byKey = new Map<string, T[]>();
+  for (const row of rows) {
+    if (row.kind !== 'expense') continue;
+    const group = byKey.get(row.nameKey);
+    if (group) group.push(row);
+    else byKey.set(row.nameKey, [row]);
+  }
+  const groups: NameGroup<T>[] = [];
+  for (const [nameKey, groupRows] of byKey) {
+    const newest = sortExpenses(groupRows, 'date');
+    const first = newest[0];
+    if (first === undefined) continue;
+    const locked = newest.every((row) => row.source === 'tricount');
+    groups.push({
+      nameKey,
+      label: displayLabel(newest),
+      count: newest.length,
+      totalMinor: newest.reduce((sum, row) => sum + (row.counts ? row.amountMinor : 0), 0),
+      resolved: locked ? { categoryId: first.categoryId, source: 'tricount' } : nameLevel(nameKey),
+      rows: newest,
+    });
+  }
+  return groups.sort(
+    (a, b) => Number(!isUndecided(a)) - Number(!isUndecided(b)) || b.totalMinor - a.totalMinor,
+  );
 }
