@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { knownCategoryIds } from './categories.ts';
+import { type Category, knownCategoryIds, validateCategoryLabel } from './categories.ts';
 import { type TagsData, tagsDataSchema } from './tags.ts';
 
 // The exported tags file (STOR-02): a versioned envelope around ONE tricount's tags. The token,
@@ -39,11 +39,30 @@ export function exportFileName(today: string): string {
   return `expenses-bridge-tags-${today}.json`;
 }
 
-export type ParseFailure = 'unreadable' | 'shape' | 'too-large' | 'newer-version' | 'dangling';
+export type ParseFailure =
+  'unreadable' | 'shape' | 'too-large' | 'newer-version' | 'categories' | 'dangling';
 export type ParseResult = { ok: true; data: TagsData } | { ok: false; reason: ParseFailure };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+
+// The same rules the category form enforces, plus unique ids: a file may carry a blank or emoji-only
+// label, a label equal to a predefined name or to 'Sin categoría', or a repeated id or label (a
+// hand-edited or merged file), which would show a blank chip, repeat React keys and make the
+// Tricount custom-text match ambiguous. Checked on import only: the stored schema stays as it is, so
+// anything the app itself wrote still loads. Each category is checked against the others
+// (`exceptId`), so the category-count limit, which the schema already caps, does not apply here.
+function categoriesAreValid(categories: readonly Category[]): boolean {
+  if (new Set(categories.map((category) => category.id)).size !== categories.length) return false;
+  return categories.every(
+    (category) =>
+      validateCategoryLabel(
+        category.label,
+        categories.filter((other) => other !== category),
+        category.id,
+      ) === null,
+  );
+}
 
 // A file is untrusted input (T-02-15): the size is checked on the UTF-8 bytes first, JSON.parse
 // runs in a try/catch, and the v1 schema the store validates with decides the rest (it drops a
@@ -72,6 +91,7 @@ export function parseTagsFile(text: string): ParseResult {
   const parsed = tagsFileSchema.safeParse(json);
   if (!parsed.success) return { ok: false, reason: 'shape' };
   const { data } = parsed.data;
+  if (!categoriesAreValid(data.customCategories)) return { ok: false, reason: 'categories' };
   const known = knownCategoryIds(data.customCategories);
   const dangling = [...Object.values(data.nameRules), ...Object.values(data.exceptions)].some(
     (id) => !known.has(id),

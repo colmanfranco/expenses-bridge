@@ -206,6 +206,8 @@ export const es = {
     'too-large': 'El archivo es demasiado grande para ser un archivo de etiquetas.',
     'newer-version':
       'Este archivo viene de una versión más nueva de la app. Actualiza la app e inténtalo de nuevo.',
+    categories:
+      'El archivo tiene categorías repetidas o con un nombre que no es válido. Elige un archivo de etiquetas exportado desde esta app.',
     dangling: 'El archivo está incompleto: hay reglas que apuntan a categorías que no existen.',
   } satisfies Record<ParseFailure, string>,
 };

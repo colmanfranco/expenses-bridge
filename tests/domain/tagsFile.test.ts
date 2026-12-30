@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   assignName,
   confirmSuggestions,
+  createCategory,
   EMPTY_TAGS,
   setException,
   tagsDataSchema,
+  updateCategory,
 } from '../../src/domain/tags.ts';
 import {
   exportFileName,
@@ -85,7 +87,43 @@ describe('parseTagsFile (STOR-02, STOR-01)', () => {
     const withLabel = (label: string) =>
       envelope(1, { ...emptyData, customCategories: [category(label)] });
     expect(parseTagsFile(withLabel('😀'.repeat(41)))).toEqual({ ok: false, reason: 'shape' });
-    expect(parseTagsFile(withLabel('😀'.repeat(40))).ok).toBe(true);
+    // A letter keeps the label valid for the form, which refuses an emoji-only one (WR-04).
+    expect(parseTagsFile(withLabel(`a${'😀'.repeat(39)}`)).ok).toBe(true);
+  });
+
+  describe('custom categories the category form would refuse (WR-04)', () => {
+    const ID_1 = 'cus:00000000-0000-4000-8000-000000000001';
+    const ID_2 = 'cus:00000000-0000-4000-8000-000000000002';
+    const cat = (id: string, label: string) => ({ id, label, color: 'teal' });
+    const parseWith = (...categories: ReturnType<typeof cat>[]) =>
+      parseTagsFile(envelope(1, { ...emptyData, customCategories: categories }));
+
+    it.each([
+      ['a blank label', [cat(ID_1, '   ')]],
+      ['an emoji-only label', [cat(ID_1, '🎉🎉')]],
+      ['a predefined name', [cat(ID_1, 'Ocio')]],
+      ['a predefined name in another case', [cat(ID_1, ' ocio ')]],
+      ['Sin categoría', [cat(ID_1, 'Sin categoría')]],
+      ['the same label twice', [cat(ID_1, 'Mascotas'), cat(ID_2, 'mascotas')]],
+      ['the same id twice', [cat(ID_1, 'Mascotas'), cat(ID_1, 'Plantas')]],
+    ])('refuses %s', (_name, categories) => {
+      expect(parseWith(...categories)).toEqual({ ok: false, reason: 'categories' });
+    });
+
+    it('accepts distinct, valid custom categories', () => {
+      expect(parseWith(cat(ID_1, 'Mascotas'), cat(ID_2, 'Plantas')).ok).toBe(true);
+    });
+
+    it('re-imports what the app writes through the store actions', () => {
+      let written = EMPTY_TAGS;
+      written = createCategory(written, { id: ID_1, label: 'Mascotas', color: 'teal' });
+      written = createCategory(written, { id: ID_2, label: 'Plantas 🌱', color: 'blue' });
+      written = updateCategory(written, ID_1, { label: 'Gatos', color: 'pink' });
+      expect(parseTagsFile(serializeTags(written, EXPORTED_AT))).toEqual({
+        ok: true,
+        data: written,
+      });
+    });
   });
 
   it('refuses a rule or an exception that points to an unknown custom category', () => {
