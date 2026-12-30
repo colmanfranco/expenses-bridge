@@ -24,6 +24,12 @@ export function App() {
     else setPendingToken(next);
   };
 
+  const change = () => {
+    // D-03: only the remembered token is cleared; every stored snapshot stays.
+    setActiveToken(null);
+    setPendingToken(null);
+  };
+
   if (!query.data || !ledger) {
     const remembered = token !== null && pendingToken === null;
     // D-07: a remembered tricount with nothing saved gets the message in place of the data.
@@ -34,14 +40,19 @@ export function App() {
             {es.noData(errorMessage(query.error.code))}
           </p>
           {/* D-08: only the user retries, never an automatic refetch. */}
-          <button
-            type="button"
-            onClick={() => void query.refetch()}
-            disabled={query.isFetching}
-            className="rounded bg-black px-3 py-2 text-white disabled:opacity-50"
-          >
-            {es.refresh}
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => void query.refetch()}
+              disabled={query.isFetching}
+              className="rounded bg-black px-3 py-2 text-white disabled:opacity-50"
+            >
+              {es.refresh}
+            </button>
+            <button type="button" onClick={change} className="text-blue-700 underline">
+              {es.change}
+            </button>
+          </div>
         </main>
       );
     }
@@ -74,11 +85,7 @@ export function App() {
             ledger.diagnostics.foreignCurrencyCount,
           unknownStatus: ledger.diagnostics.unknownStatusCount,
         }}
-        onChange={() => {
-          // D-03: only the remembered token is cleared; every stored snapshot stays.
-          setActiveToken(null);
-          setPendingToken(null);
-        }}
+        onChange={change}
       />
       {query.isError && (
         <StaleBanner

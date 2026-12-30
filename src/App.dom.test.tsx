@@ -201,6 +201,32 @@ describe('paste box to proxy to UI', () => {
     }
   });
 
+  it.each([
+    ['text that is not a token', 'not a token'],
+    ['a too short token', 'tABC'],
+    ['a number', 42],
+  ])(
+    'drops a remembered token that is %s and opens on the paste box without a request',
+    async (_label, bad) => {
+      localStorage.setItem('eb:app', JSON.stringify({ state: { activeToken: bad }, version: 1 }));
+      await useAppStore.persist.rehydrate();
+      renderApp();
+
+      expect(useAppStore.getState().activeToken).toBeNull();
+      expect(screen.getByLabelText('Pega el enlace de tu Tricount')).toBeInTheDocument();
+      expect(browserFetchCalls).toBe(0);
+    },
+  );
+
+  it('rehydrates empty storage on the first visit and opens on the paste box without a request', async () => {
+    await expect(useAppStore.persist.rehydrate()).resolves.not.toThrow();
+    renderApp();
+
+    expect(useAppStore.getState().activeToken).toBeNull();
+    expect(screen.getByLabelText('Pega el enlace de tu Tricount')).toBeInTheDocument();
+    expect(browserFetchCalls).toBe(0);
+  });
+
   describe('when Tricount fails', () => {
     function errorResponse(status: number, code: string): Response {
       return new Response(JSON.stringify({ error: { code } }), { status });
@@ -248,6 +274,26 @@ describe('paste box to proxy to UI', () => {
 
       await user.click(screen.getByRole('button', { name: '↻ Actualizar' }));
       await vi.waitFor(() => expect(browserFetchCalls).toBe(2));
+    });
+
+    it('lets the user leave a remembered tricount that cannot load, keeping stored snapshots', async () => {
+      const user = userEvent.setup();
+      localStorage.setItem('eb:app', JSON.stringify({ state: { activeToken: TOKEN }, version: 1 }));
+      localStorage.setItem('eb:snap:tKEEP123456', 'keep-me');
+      void useAppStore.persist.rehydrate();
+      browserFetchOverride = async () => errorResponse(403, 'TOKEN_NOT_ALLOWED');
+      renderApp();
+
+      await vi.waitFor(() => expect(alertText()).toContain('No se pudieron cargar los gastos'));
+      expect(alertText()).toContain('TRICOUNT_ALLOWED_TOKENS');
+      expect(screen.getByRole('button', { name: '↻ Actualizar' })).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Cambiar' }));
+
+      expect(await screen.findByLabelText('Pega el enlace de tu Tricount')).toBeInTheDocument();
+      expect(useAppStore.getState().activeToken).toBeNull();
+      expect(browserFetchCalls).toBe(1);
+      expect(localStorage.getItem('eb:snap:tKEEP123456')).toBe('keep-me');
     });
 
     it('shows a loading state while the remembered tricount loads for the first time', () => {
