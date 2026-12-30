@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nameKey } from '../../src/domain/names.ts';
+import { labelKey, nameKey } from '../../src/domain/names.ts';
 
 describe('nameKey (D-09)', () => {
   it('ignores case', () => {
@@ -24,5 +24,22 @@ describe('nameKey (D-09)', () => {
 
   it('lower-cases without depending on the device locale', () => {
     expect(nameKey('ISIK')).toBe('isik');
+  });
+});
+
+describe('labelKey (D-04)', () => {
+  it.each([
+    ['Coffee ☕️', 'coffee'],
+    ['  Ocio 🎉 ', 'ocio'],
+    ['Viajes y alojamiento', 'viajes y alojamiento'],
+    ['Cafè', 'cafe'],
+    ['🎉', ''],
+  ])('%j gives %j', (label, expected) => {
+    expect(labelKey(label)).toBe(expected);
+  });
+
+  it('keeps emoji out of the label key but inside the name key', () => {
+    expect(nameKey('Ocio 🎉')).not.toBe(nameKey('Ocio'));
+    expect(labelKey('Ocio 🎉')).toBe(labelKey('Ocio'));
   });
 });

@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../shared/snapshot.ts';
-import { PREDEFINED_CATEGORIES } from '../../src/domain/categories.ts';
-import { categorizeRows, scopeCount } from '../../src/domain/categorize.ts';
+import { type Category, PREDEFINED_CATEGORIES } from '../../src/domain/categories.ts';
+import {
+  categorizeRows,
+  resolveContext,
+  scopeCount,
+  TRICOUNT_MAP,
+  tricountCategoryId,
+} from '../../src/domain/categorize.ts';
 import { nameKey } from '../../src/domain/names.ts';
 import { type LedgerRow, normalize } from '../../src/domain/normalize.ts';
 import { assignName, EMPTY_TAGS, setException, type TagsData } from '../../src/domain/tags.ts';
@@ -191,5 +197,118 @@ describe('scopeCount', () => {
     expect(scopeCount(resolved, nameKey('Lorem'))).toBe(2);
     expect(scopeCount(resolved, nameKey('Ipsum'))).toBe(1);
     expect(scopeCount(resolved, nameKey('Nada'))).toBe(0);
+  });
+});
+
+describe('Tricount category (D-02, D-03, D-04, D-15)', () => {
+  const resolveOne = (
+    category: string,
+    categoryCustom = '',
+    tags: TagsData = EMPTY_TAGS,
+    description = 'Lorem',
+  ) => {
+    const rows = rowsOf([entry({ id: 't-1', description, category, categoryCustom })]);
+    return categorizeRows(rows, tags)[0];
+  };
+
+  it.each([
+    ['GROCERIES', 'std:supermercado'],
+    ['FOOD_AND_DRINK', 'std:restaurantes'],
+    ['TRANSPORT', 'std:transporte'],
+    ['TRAVEL', 'std:viajes-alojamiento'],
+    ['ENTERTAINMENT', 'std:ocio'],
+    ['HEALTHCARE', 'std:salud'],
+    ['RENT_AND_UTILITIES', 'std:hogar'],
+  ])('maps %s to %s with source tricount, above an exception and a rule', (standard, id) => {
+    expect(resolveOne(standard)).toMatchObject({ categoryId: id, source: 'tricount' });
+    const ruled = assignName(EMPTY_TAGS, nameKey('Lorem'), 'std:regalos');
+    const both = setException(ruled, 't-1', 'std:deporte');
+    expect(resolveOne(standard, '', both)).toMatchObject({ categoryId: id, source: 'tricount' });
+  });
+
+  it.each(['UNCATEGORIZED', 'SHOPPING', 'INSURANCE', 'OTHER', 'WEIRD', ''])(
+    'lets %j fall through to the exception, the rule or none',
+    (standard) => {
+      expect(resolveOne(standard)).toMatchObject({ categoryId: 'none', source: 'none' });
+      const ruled = assignName(EMPTY_TAGS, nameKey('Lorem'), 'std:regalos');
+      expect(resolveOne(standard, '', ruled)).toMatchObject({
+        categoryId: 'std:regalos',
+        source: 'rule',
+      });
+      const pinned = setException(ruled, 't-1', 'std:deporte');
+      expect(resolveOne(standard, '', pinned)).toMatchObject({
+        categoryId: 'std:deporte',
+        source: 'exception',
+      });
+    },
+  );
+
+  it('leaves SHOPPING, INSURANCE, OTHER and UNCATEGORIZED out of the table (D-15)', () => {
+    for (const key of ['SHOPPING', 'INSURANCE', 'OTHER', 'UNCATEGORIZED']) {
+      expect(Object.hasOwn(TRICOUNT_MAP, key)).toBe(false);
+    }
+  });
+
+  it('matches custom text to a predefined label ignoring case, accents, emoji and spaces', () => {
+    expect(resolveOne('OTHER', 'Ocio 🎉')).toMatchObject({
+      categoryId: 'std:ocio',
+      source: 'tricount',
+    });
+    expect(resolveOne('OTHER', '  OCIO ')).toMatchObject({
+      categoryId: 'std:ocio',
+      source: 'tricount',
+    });
+  });
+
+  it('tries the custom text before the enum', () => {
+    expect(resolveOne('GROCERIES', 'Ocio')).toMatchObject({
+      categoryId: 'std:ocio',
+      source: 'tricount',
+    });
+  });
+
+  it('falls back to the enum when the custom text matches no label', () => {
+    expect(resolveOne('GROCERIES', 'Nada parecido')).toMatchObject({
+      categoryId: 'std:supermercado',
+      source: 'tricount',
+    });
+  });
+
+  it('matches a custom category label at resolve time without storing the match', () => {
+    const mascotas: Category = { id: 'cus:1', label: 'Mascotas', color: 'teal' };
+    expect(resolveOne('OTHER', 'Mascotas 🐶')).toMatchObject({
+      categoryId: 'none',
+      source: 'none',
+    });
+    const tags: TagsData = { ...EMPTY_TAGS, customCategories: [mascotas] };
+    const copy = structuredClone(tags);
+    expect(resolveOne('OTHER', 'Mascotas 🐶', tags)).toMatchObject({
+      categoryId: 'cus:1',
+      source: 'tricount',
+    });
+    expect(tags).toEqual(copy);
+  });
+
+  it('keeps a Tricount-categorized row locked after a rule and an exception target it', () => {
+    const rows = rowsOf([
+      entry({ id: 'a', description: 'Lorem', category: 'TRANSPORT' }),
+      entry({ id: 'b', description: 'Lorem' }),
+    ]);
+    const tags = setException(
+      assignName(EMPTY_TAGS, nameKey('Lorem'), 'std:ocio'),
+      'a',
+      'std:salud',
+    );
+    const resolved = categorizeRows(rows, tags);
+    expect(resolved[0]).toMatchObject({ categoryId: 'std:transporte', source: 'tricount' });
+    expect(resolved[1]).toMatchObject({ categoryId: 'std:ocio', source: 'rule' });
+    expect(scopeCount(resolved, nameKey('Lorem'))).toBe(1);
+  });
+
+  it("maps an upstream standard of 'constructor' or '__proto__' to no category", () => {
+    const { byLabel } = resolveContext([]);
+    expect(tricountCategoryId({ standard: 'constructor', custom: '' }, byLabel)).toBeNull();
+    expect(tricountCategoryId({ standard: '__proto__', custom: '' }, byLabel)).toBeNull();
+    expect(resolveOne('constructor')).toMatchObject({ categoryId: 'none', source: 'none' });
   });
 });
