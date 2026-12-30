@@ -1,7 +1,7 @@
 ---
 phase: 01-live-tricount-expenses
 verified: 2026-12-30T13:20:00Z
-status: human_needed
+status: passed
 score: 6/6 must-haves verified
 covered_files:
   - ".planning/phases/01-live-tricount-expenses/01-01-PLAN.md"
@@ -296,3 +296,10 @@ No gaps. G-01-8 stays closed after the later changes, and the reconciliation ide
 
 _Verified: 2026-12-30T13:20:00Z_
 _Verifier: Claude (gsd-verifier)_
+
+## Human Verification Outcome (2026-12-30)
+
+Both human items were confirmed by the user on the deployed app (commit a871e02, Vercel deployment success), so status moved from human_needed to passed:
+
+1. UAT test 8 re-run: failure states offer a way back to the paste box. User: "already check test 8 and is ok". Recorded in 01-UAT.md (retest: pass).
+2. Real tricount header after WR-05: movement count matches Tricount, total within the accepted 0.04 EUR, no "no se pudieron leer" or "estado nuevo" warning. User: "yes header looks right".
