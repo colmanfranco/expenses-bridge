@@ -34,6 +34,7 @@ export function FilterBar({
   custom,
   sortControl,
   summary,
+  showPeriod = true,
 }: {
   filters: Filters;
   onChange(filters: Filters): void;
@@ -42,6 +43,8 @@ export function FilterBar({
   custom: readonly Category[];
   sortControl?: ReactNode;
   summary: string | null;
+  // False inside a single month, where a period filter has nothing to choose.
+  showPeriod?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const searchId = useId();
@@ -91,7 +94,7 @@ export function FilterBar({
       {open && (
         <div
           id={panelId}
-          className="grid gap-4 rounded border border-gray-300 bg-gray-50 p-4 sm:grid-cols-3"
+          className={`grid gap-4 rounded border border-gray-300 bg-gray-50 p-4 ${showPeriod ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}
         >
           <Field id={categoryId} label={es.filterCategory}>
             <select
@@ -124,24 +127,26 @@ export function FilterBar({
               ))}
             </select>
           </Field>
-          <Field id={periodId} label={es.filterPeriod}>
-            <select
-              id={periodId}
-              value={filters.period}
-              onChange={(event) => onChange({ ...filters, period: event.target.value as Period })}
-              className={SELECT_CLASS}
-            >
-              <option value="all">{es.periodAll}</option>
-              <option value="this-month">{es.periodThisMonth}</option>
-              <option value="last-3-months">{es.periodLast3}</option>
-              <option value="this-year">{es.periodThisYear}</option>
-              {months.map((month) => (
-                <option key={month} value={`month:${month}`}>
-                  {monthLabel(month)}
-                </option>
-              ))}
-            </select>
-          </Field>
+          {showPeriod && (
+            <Field id={periodId} label={es.filterPeriod}>
+              <select
+                id={periodId}
+                value={filters.period}
+                onChange={(event) => onChange({ ...filters, period: event.target.value as Period })}
+                className={SELECT_CLASS}
+              >
+                <option value="all">{es.periodAll}</option>
+                <option value="this-month">{es.periodThisMonth}</option>
+                <option value="last-3-months">{es.periodLast3}</option>
+                <option value="this-year">{es.periodThisYear}</option>
+                {months.map((month) => (
+                  <option key={month} value={`month:${month}`}>
+                    {monthLabel(month)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
         </div>
       )}
       {summary !== null && (

@@ -3,9 +3,11 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
+import { EMPTY_FILTERS } from '../../domain/filter.ts';
 import { type Ledger, normalize } from '../../domain/normalize.ts';
 import { useTagsStore } from '../../state/tagsStore.ts';
 import { ExpenseList } from './ExpenseList.tsx';
+import { FilterBar } from './FilterBar.tsx';
 
 const TOKEN = 'tSYNTH12345';
 const TODAY = '2026-12-15';
@@ -214,5 +216,28 @@ describe('filter panel (EXP-02)', () => {
       expect(item.textContent).not.toContain('Nómina compartida');
       expect(item.textContent).not.toContain('Liquidación');
     }
+  });
+});
+
+describe('showPeriod={false}', () => {
+  it('leaves the period filter out and lays out in two columns', async () => {
+    const user = userEvent.setup();
+    render(
+      <FilterBar
+        filters={EMPTY_FILTERS}
+        onChange={() => {}}
+        memberNames={['Persona A', 'Persona B']}
+        months={['2026-12']}
+        custom={[]}
+        summary={null}
+        showPeriod={false}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: /^Filtros/ }));
+    expect(screen.getByLabelText('Categoría')).toBeInTheDocument();
+    expect(screen.getByLabelText('Pagó')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Período')).toBeNull();
+    const panel = screen.getByLabelText('Categoría').closest('div.grid');
+    expect(panel).toHaveClass('sm:grid-cols-2');
   });
 });
