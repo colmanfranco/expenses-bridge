@@ -1,3 +1,5 @@
+import type { Source } from '../domain/categorize.ts';
+
 const MALFORMED_LINK =
   'Ese enlace no parece de Tricount. Pega el enlace completo (https://tricount.com/t…) o solo el código que empieza por «t».';
 
@@ -42,6 +44,17 @@ export const es = {
   uncategorized: 'Sin categoría',
   fromTricount: 'desde Tricount',
   lockedSuffix: ', desde Tricount, no se puede cambiar aquí',
+  close: 'Cerrar',
+  sheetTitle: (name: string) => `Categoría de «${name}»`,
+  pillState: {
+    suggestion: 'sugerida sin confirmar',
+    rule: 'confirmada',
+    exception: 'solo este movimiento',
+    none: 'sin categoría',
+    tricount: 'desde Tricount',
+  } satisfies Record<Source, string>,
+  pillLabel: (category: string, state: string, name: string) =>
+    `${category}, ${state}. Cambiar categoría de ${name}`,
   paidBy: (name: string) => `pagó ${name}`,
   totalSpent: (amount: string) => `Total gastado ${amount}`,
   incomeExcluded: (n: number) => (n === 1 ? '1 ingreso excluido' : `${n} ingresos excluidos`),

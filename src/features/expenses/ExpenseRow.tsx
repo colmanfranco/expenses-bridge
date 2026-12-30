@@ -16,7 +16,15 @@ const BADGE: Record<NonNullable<LedgerRow['excludedReason']>, string> = {
 // D-09 phone-first, D-11 income and settle-up rows get a badge and no pill, D-12 layout. A row that
 // does not count dims its name, badge, amount and meta, never the category pill (D-17). The
 // description and payer name are untrusted text: React text nodes only, never raw HTML.
-export function ExpenseRow({ row, custom }: { row: CategorizedRow; custom: readonly Category[] }) {
+export function ExpenseRow({
+  row,
+  custom,
+  onTag,
+}: {
+  row: CategorizedRow;
+  custom: readonly Category[];
+  onTag?: (row: CategorizedRow) => void;
+}) {
   const dim = row.counts ? '' : 'opacity-60';
   return (
     <li className="border-b border-gray-100 py-2">
@@ -37,7 +45,12 @@ export function ExpenseRow({ row, custom }: { row: CategorizedRow; custom: reado
         </span>
         {row.kind === 'expense' && (
           <span className="max-w-[60%] shrink-0">
-            <CategoryPill resolved={row} category={categoryById(row.categoryId, custom)} />
+            <CategoryPill
+              resolved={row}
+              category={categoryById(row.categoryId, custom)}
+              name={row.name}
+              onPress={onTag && row.source !== 'tricount' ? () => onTag(row) : undefined}
+            />
           </span>
         )}
       </div>

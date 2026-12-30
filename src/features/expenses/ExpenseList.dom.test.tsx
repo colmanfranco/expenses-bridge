@@ -253,7 +253,9 @@ describe('ExpenseList', () => {
       expect(pill).toHaveClass('bg-(--cat)');
       expect(pill.textContent).toBe('Supermercado, desde Tricount, no se puede cambiar aquí');
       expect(within(row).getByText('desde Tricount')).toBeInTheDocument();
-      expect(row.querySelector('[aria-hidden="true"]')).toBeNull();
+      // D-03: a lock icon and no button; the tagging control (02-04) never wraps a locked pill.
+      expect(pill.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+      expect(within(row).queryByRole('button')).toBeNull();
       // Rows without a Tricount category show no such line.
       expect(within(rowNamed('Alquiler')).queryByText('desde Tricount')).toBeNull();
     });

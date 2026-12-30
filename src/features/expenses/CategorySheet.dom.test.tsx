@@ -1,0 +1,136 @@
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
+import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
+import { type Ledger, normalize } from '../../domain/normalize.ts';
+import { useTagsStore } from '../../state/tagsStore.ts';
+import { ExpenseList } from './ExpenseList.tsx';
+
+const TOKEN = 'tSYNTH12345';
+
+beforeEach(() => {
+  useTagsStore.setState({ byToken: {} });
+  // After the setState: persist writes the emptied state, and a first visit has no key at all.
+  localStorage.clear();
+});
+
+afterEach(cleanup);
+
+const snapshot = snapshotSchema.parse(syntheticSnapshot);
+
+function entry(id: string, description: string, date: string): Snapshot['entries'][number] {
+  return {
+    id,
+    date,
+    description,
+    typeTransaction: 'NORMAL',
+    status: 'ACTIVE',
+    amount: { value: '-10.00', currency: 'EUR' },
+    payerUuid: 'mem-a',
+    category: 'UNCATEGORIZED',
+    categoryCustom: '',
+  };
+}
+
+function inline(entries: Snapshot['entries']): Ledger {
+  return normalize({
+    ...snapshot,
+    entries,
+    diagnostics: { dropped: 0, totalUpstreamEntries: entries.length },
+  });
+}
+
+// Invented names that must never match a keyword suggestion (02-07).
+const loremLedger = inline([
+  entry('e1', 'Lorem', '2026-12-02'),
+  entry('e2', 'lorém ', '2026-11-15'),
+  entry('e3', 'Ipsum', '2026-12-01'),
+]);
+
+function rowNamed(name: string): HTMLElement {
+  const item = screen
+    .getAllByRole('listitem')
+    .find((li) => within(li).queryAllByText(name).length > 0);
+  if (!item) throw new Error(`no row named ${name}`);
+  return item;
+}
+
+function rowNames(): (string | null | undefined)[] {
+  return screen.getAllByRole('listitem').map((li) => li.querySelector('.truncate')?.textContent);
+}
+
+function chips(dialog: HTMLElement): HTMLElement[] {
+  return within(dialog)
+    .getAllByRole('button')
+    .filter((button) => button.hasAttribute('aria-pressed'));
+}
+
+function pillOf(row: HTMLElement, label: string): HTMLElement {
+  const text = within(row).getAllByText(label)[0] as HTMLElement;
+  return text.parentElement as HTMLElement;
+}
+
+describe('CategorySheet', () => {
+  it('tags a name from a row, keeps it after a reload and applies it to a later expense', async () => {
+    const user = userEvent.setup();
+    render(<ExpenseList ledger={loremLedger} token={TOKEN} />);
+    const order = rowNames();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Sin categoría, sin categoría. Cambiar categoría de Lorem',
+      }),
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Categoría de «Lorem»' });
+    expect(chips(dialog).map((chip) => chip.textContent)).toEqual([
+      'Sin categoría',
+      'Transporte',
+      'Viajes y alojamiento',
+      'Ocio',
+      'Regalos',
+      'Supermercado',
+      'Restaurantes',
+      'Hogar',
+      'Deporte',
+      'Salud',
+      'Otros',
+    ]);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Restaurantes' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    for (const name of ['Lorem', 'lorém']) {
+      const pill = pillOf(rowNamed(name), 'Restaurantes');
+      expect(pill).toHaveClass('bg-(--cat)');
+      expect(pill).toHaveAttribute('data-cat', 'orange');
+    }
+    expect(within(rowNamed('Ipsum')).getByText('Sin categoría')).toBeInTheDocument();
+    expect(rowNames()).toEqual(order);
+
+    const stored = JSON.parse(localStorage.getItem('eb:tags') as string);
+    expect(stored.version).toBe(1);
+    expect(stored.state.byToken[TOKEN].nameRules.lorem).toBe('std:restaurantes');
+
+    // A reload, and a later snapshot that holds one more expense with the same name.
+    cleanup();
+    // setState on a persisted store writes the emptied state, so the stored blob is put back first.
+    const saved = localStorage.getItem('eb:tags') as string;
+    useTagsStore.setState({ byToken: {} });
+    localStorage.setItem('eb:tags', saved);
+    await useTagsStore.persist.rehydrate();
+    render(
+      <ExpenseList
+        ledger={inline([
+          entry('e1', 'Lorem', '2026-12-02'),
+          entry('e2', 'lorém ', '2026-11-15'),
+          entry('e4', 'LOREM', '2026-12-05'),
+        ])}
+        token={TOKEN}
+      />,
+    );
+    const pills = screen.getAllByRole('button', { name: /Cambiar categoría de/ });
+    expect(pills).toHaveLength(3);
+    for (const pill of pills) expect(pill).toHaveAccessibleName(/^Restaurantes, confirmada/);
+  });
+});

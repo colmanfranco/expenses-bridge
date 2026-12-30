@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { categorizeRows } from '../../domain/categorize.ts';
+import { type CategorizedRow, categorizeRows } from '../../domain/categorize.ts';
 import { formatEur, monthLabel } from '../../domain/format.ts';
 import { groupByMonth, sortExpenses } from '../../domain/list.ts';
 import type { Ledger } from '../../domain/normalize.ts';
 import { es } from '../../i18n/es.ts';
-import { useTags } from '../../state/tagsStore.ts';
+import { useTags, useTagsStore } from '../../state/tagsStore.ts';
+import { CategorySheet } from './CategorySheet.tsx';
 import { ExpenseRow } from './ExpenseRow.tsx';
 
 type SortBy = 'date' | 'amount';
@@ -14,6 +15,8 @@ type SortBy = 'date' | 'amount';
 export function ExpenseList({ ledger, token }: { ledger: Ledger; token: string }) {
   const [sortBy, setSortBy] = useState<SortBy>('date');
   const tags = useTags(token);
+  const assignName = useTagsStore((s) => s.assignName);
+  const [target, setTarget] = useState<CategorizedRow | null>(null);
   const rows = useMemo(() => categorizeRows(ledger.rows, tags), [ledger.rows, tags]);
 
   if (ledger.rows.length === 0) {
@@ -45,7 +48,7 @@ export function ExpenseList({ ledger, token }: { ledger: Ledger; token: string }
       {sortBy === 'amount' ? (
         <ul>
           {sortExpenses(rows, 'amount').map((row) => (
-            <ExpenseRow key={row.id} row={row} custom={tags.customCategories} />
+            <ExpenseRow key={row.id} row={row} custom={tags.customCategories} onTag={setTarget} />
           ))}
         </ul>
       ) : (
@@ -56,11 +59,30 @@ export function ExpenseList({ ledger, token }: { ledger: Ledger; token: string }
             </h2>
             <ul>
               {group.rows.map((row) => (
-                <ExpenseRow key={row.id} row={row} custom={tags.customCategories} />
+                <ExpenseRow
+                  key={row.id}
+                  row={row}
+                  custom={tags.customCategories}
+                  onTag={setTarget}
+                />
               ))}
             </ul>
           </section>
         ))
+      )}
+      {target !== null && (
+        <CategorySheet
+          name={target.name}
+          currentId={
+            target.source === 'rule' || target.source === 'exception' ? target.categoryId : null
+          }
+          custom={tags.customCategories}
+          onPick={(id) => {
+            assignName(token, target.nameKey, id);
+            setTarget(null);
+          }}
+          onClose={() => setTarget(null)}
+        />
       )}
     </div>
   );
