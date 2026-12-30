@@ -117,7 +117,7 @@ Plans:
 **Goal:** Write each expense's category back to Tricount (category / category_custom) so tags are identical on every device and in the Tricount app. Custom categories go to Tricount as each tagged expense's custom category text (Tricount has no separate category list). Reverses the read-only proxy decision; starts with a spike against a throwaway tricount.
 **Requirements**: TBD
 **Depends on:** Phase 2
-**Plans:** 14 plans
+**Plans:** 17 plans
 
 Plans:
 - [ ] 02.1-01-PLAN.md — Spike tooling: upstream PUT and join helpers, entry index, safety-gated `npm run spike:write` (shape and rate steps)
@@ -125,15 +125,18 @@ Plans:
 - [ ] 02.1-03-PLAN.md — Proxy POST category-write route with every gate (method, origin, body, schema, allowlist, entry index, lockout)
 - [ ] 02.1-04-PLAN.md — SYNC-01..07 and revised requirements, roadmap, PROJECT, CLAUDE.md, STACK, Phase 2 threat supersede, README runbook
 - [ ] 02.1-05-PLAN.md — Dev API write route (fixture and live) and smoke write cases
-- [ ] 02.1-06-PLAN.md — Client write layer and "Solo este" optimistic write with rollback; test harness
-- [ ] 02.1-07-PLAN.md — "Todos" bulk writes: paced runner, progress sheet, write set by name
+- [ ] 02.1-06-PLAN.md — Client write layer: inverse category mapping, write client, in-memory Tricount test harness
+- [ ] 02.1-07-PLAN.md — "Todos" bulk writes: progress sheet, pause, cancel and retry over the paced runner
 - [ ] 02.1-08-PLAN.md — One-time push of local rules and exceptions with preview; legacy tags cleared after a clean run
-- [ ] 02.1-09-PLAN.md — Resolver switch: stored Tricount category first, history suggestion, keyword, none
+- [ ] 02.1-09-PLAN.md — Resolver switch: stored Tricount category first, history suggestion, keyword, none; pending count
 - [ ] 02.1-10-PLAN.md — Bulk confirm of suggestions writes to Tricount; stored categories editable (lock removed)
 - [ ] 02.1-11-PLAN.md — Custom categories derived from Tricount text; color from the label
 - [ ] 02.1-12-PLAN.md — Recolor removed: name-only category form, color from the label
 - [ ] 02.1-13-PLAN.md — Categorías rename and delete rewrite the expenses in Tricount after showing the count
-- [ ] 02.1-14-PLAN.md — Legacy rule and exception writers removed; phase gate and end-of-phase checks
+- [ ] 02.1-14-PLAN.md — Legacy rule and exception writers removed; backup keys on the shared hash; phase gate and end-of-phase checks
+- [ ] 02.1-15-PLAN.md — "Solo este" optimistic write with per-expense rollback and Spanish alert
+- [ ] 02.1-16-PLAN.md — Paced bulk runner and write set by name (pure, test-first)
+- [ ] 02.1-17-PLAN.md — Production join, only on the go-bulk-join ruling (user-run script; retired otherwise)
 
 ### Phase 3: Spending Insights
 **Goal:** As a member of our shared tricount, I want to see our spending by category, by month and by who paid, with filters, averages and trends, so that I understand where our money goes and how it changes over time.
