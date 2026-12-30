@@ -40,6 +40,8 @@ export const es = {
   badgeTransfer: 'Liquidación',
   badgeNotCounted: 'No cuenta',
   uncategorized: 'Sin categoría',
+  fromTricount: 'desde Tricount',
+  lockedSuffix: ', desde Tricount, no se puede cambiar aquí',
   paidBy: (name: string) => `pagó ${name}`,
   totalSpent: (amount: string) => `Total gastado ${amount}`,
   incomeExcluded: (n: number) => (n === 1 ? '1 ingreso excluido' : `${n} ingresos excluidos`),

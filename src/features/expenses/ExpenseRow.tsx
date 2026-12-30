@@ -41,6 +41,7 @@ export function ExpenseRow({ row, custom }: { row: CategorizedRow; custom: reado
           </span>
         )}
       </div>
+      {row.source === 'tricount' && <p className="text-sm text-gray-600">{es.fromTricount}</p>}
     </li>
   );
 }
