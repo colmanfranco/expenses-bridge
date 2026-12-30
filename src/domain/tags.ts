@@ -1,4 +1,5 @@
-import type { Category } from './categories.ts';
+import { z } from 'zod';
+import { type Category, PALETTE_IDS } from './categories.ts';
 
 // What the user authored (STOR-01): nameRules maps a name key to a category id, exceptions maps an
 // entry id to a category id. `excluded` holds entry ids reserved for Phase 3 and has no UI here.
@@ -45,3 +46,24 @@ export function assignName(
 export function setException(tags: TagsData, rowId: string, categoryId: string): TagsData {
   return { ...tags, exceptions: { ...tags.exceptions, [rowId]: categoryId } };
 }
+
+// Persisted shape of one tricount's entry (STOR-01). Max lengths and array caps bound what a
+// hand-edited or corrupted blob can make the app hold. The label is counted in code points with the
+// array spread, the same count the category form uses, so an emoji label accepted by the form is
+// never backed up and dropped on reload. No transforms: the parsed value is the stored value, and
+// Zod 4 records drop a '__proto__' key and keep 'constructor' as an own key.
+// `excluded` defaults to [] so a Phase 3 that starts writing it needs no migration.
+export const tagsDataSchema = z.object({
+  customCategories: z
+    .array(
+      z.object({
+        id: z.string().regex(/^cus:[0-9a-f-]{36}$/),
+        label: z.string().refine((label) => [...label].length >= 1 && [...label].length <= 40),
+        color: z.enum(PALETTE_IDS),
+      }),
+    )
+    .max(100),
+  nameRules: z.record(z.string().max(200), z.string().max(100)),
+  exceptions: z.record(z.string().max(100), z.string().max(100)),
+  excluded: z.array(z.string().max(100)).max(5000).default([]),
+});

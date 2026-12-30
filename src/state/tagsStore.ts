@@ -1,7 +1,16 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { assignName, EMPTY_TAGS, setException, type TagsData } from '../domain/tags.ts';
+import { nowMs } from '../../shared/clock.ts';
+import { isValidToken } from '../../shared/token.ts';
+import {
+  assignName,
+  EMPTY_TAGS,
+  setException,
+  type TagsData,
+  tagsDataSchema,
+} from '../domain/tags.ts';
 import { browserStorage } from '../storage/browserStorage.ts';
+import type { StoragePort } from '../storage/snapshotCache.ts';
 
 type TagsState = {
   byToken: Record<string, TagsData>;
@@ -13,6 +22,38 @@ type TagsState = {
 // Object.hasOwn so a token such as 'constructor' never resolves through an inherited property.
 export function tagsFor(byToken: Record<string, TagsData>, token: string): TagsData {
   return Object.hasOwn(byToken, token) ? (byToken[token] as TagsData) : EMPTY_TAGS;
+}
+
+// The store hydrates synchronously while src/main.tsx is still importing modules, before its
+// native-Temporal check (Phase 1 D-23), so loading this module must never require Temporal. The
+// stamp only names a backup key, so 0 is acceptable without Temporal.
+const backupStamp = (): number => (typeof globalThis.Temporal === 'undefined' ? 0 : nowMs());
+
+// Validates every stored tricount entry. A broken entry is copied verbatim to
+// 'eb:tags-backup:<key>:<epochMs>' and dropped, a blob whose byToken is not a plain object is
+// copied whole to 'eb:tags-backup:all:<epochMs>', and nothing throws: the user's tags are never
+// silently reset (STOR-01). Entries of other tokens still load.
+export function mergeStoredTags(
+  persisted: unknown,
+  port: StoragePort,
+  stampMs: () => number,
+): Record<string, TagsData> {
+  if (typeof persisted !== 'object' || persisted === null) return {};
+  const stored = (persisted as { byToken?: unknown }).byToken;
+  if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) {
+    port.setItem(`eb:tags-backup:all:${stampMs()}`, JSON.stringify(persisted));
+    return {};
+  }
+  let byToken: Record<string, TagsData> = {};
+  for (const [key, raw] of Object.entries(stored)) {
+    const parsed = isValidToken(key) ? tagsDataSchema.safeParse(raw) : null;
+    if (parsed?.success) {
+      byToken = { ...byToken, [key]: parsed.data };
+    } else {
+      port.setItem(`eb:tags-backup:${key}:${stampMs()}`, JSON.stringify(raw));
+    }
+  }
+  return byToken;
 }
 
 // What the user authored, per tricount (STOR-01). Nothing here writes on load, refresh or
@@ -43,19 +84,11 @@ export const useTagsStore = create<TagsState>()(
       version: 1,
       storage: createJSONStorage(() => browserStorage),
       partialize: (state) => ({ byToken: state.byToken }),
-      // Shape-only for now: 02-05 replaces this with the validating merge. zustand calls merge on
-      // the first visit too, with persistedState undefined.
-      merge: (persistedState, currentState) => {
-        const stored =
-          typeof persistedState === 'object' && persistedState !== null
-            ? (persistedState as { byToken?: unknown }).byToken
-            : null;
-        const byToken =
-          typeof stored === 'object' && stored !== null && !Array.isArray(stored)
-            ? (stored as Record<string, TagsData>)
-            : {};
-        return { ...currentState, byToken };
-      },
+      // zustand calls merge on the first visit too, with persistedState undefined.
+      merge: (persistedState, currentState) => ({
+        ...currentState,
+        byToken: mergeStoredTags(persistedState, browserStorage, backupStamp),
+      }),
     },
   ),
 );
