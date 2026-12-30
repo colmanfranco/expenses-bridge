@@ -69,7 +69,7 @@ Plans:
   4. User can create and rename a custom category with a color and use it like a predefined one; deleting it shows how many expenses use it and moves them to a chosen category (default "Sin categoría"), while predefined categories offer no delete.
   5. Tags survive a page reload and a refresh from Tricount, and user can export them to a JSON file and import that file on the partner's device to get the same categories and assignments.
 **Notes**: Tune the keyword suggestion table against the real distinct-name list from the Phase 1 fixture.
-**Plans**: 8/14 plans executed
+**Plans**: 9/14 plans executed
 
 Plans:
 **Wave 1**
@@ -93,7 +93,7 @@ Plans:
 - [x] 02-08-PLAN.md — Suggestion strip and review sheet to confirm suggestions in bulk
 
 **Wave 7** *(blocked on Wave 6 completion)*
-- [ ] 02-09-PLAN.md — Search and category/payer/period filters with a summary line
+- [x] 02-09-PLAN.md — Search and category/payer/period filters with a summary line
 
 **Wave 8** *(blocked on Wave 7 completion)*
 - [ ] 02-10-PLAN.md — Group-by-name view: undecided names first, inline expansion, tag whole names
@@ -133,5 +133,5 @@ Phases execute in numeric order: 1 → 2 → 3
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Live Tricount Expenses | 9/9 | Complete    | 2026-12-30 |
-| 2. Categorize Expenses | 8/14 | In Progress | - |
+| 2. Categorize Expenses | 9/14 | In Progress | - |
 | 3. Spending Insights | 0/TBD | Not started | - |

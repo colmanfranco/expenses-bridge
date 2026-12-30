@@ -20,7 +20,7 @@
 
 ### Expenses tab
 
-- [ ] **EXP-01**: User sees the list of expenses with date, name, amount, who paid, category and a badge for income/transfer entries
+- [x] **EXP-01**: User sees the list of expenses with date, name, amount, who paid, category and a badge for income/transfer entries
 - [ ] **EXP-02**: User can search by name and filter by category (including "Sin categoría"), payer and period
 - [x] **EXP-03**: User can sort by date or amount
 - [ ] **EXP-04**: User can switch to a group-by-name view (sorted by total, untagged first) for fast tagging
@@ -94,7 +94,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DATA-08 | Phase 1 | Complete |
 | DATA-09 | Phase 1 | Complete |
 | DATA-10 | Phase 1 | Complete |
-| EXP-01 | Phase 2 | Pending |
+| EXP-01 | Phase 2 | Complete |
 | EXP-02 | Phase 2 | Pending |
 | EXP-03 | Phase 1 | Complete |
 | EXP-04 | Phase 2 | Pending |
