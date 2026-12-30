@@ -84,6 +84,10 @@ export const useTagsStore = create<TagsState>()(
       version: 1,
       storage: createJSONStorage(() => browserStorage),
       partialize: (state) => ({ byToken: state.byToken }),
+      // Version 1 is the identity step: zustand calls migrate only when the stored version differs
+      // from 1. A future version adds its step here together with a new committed fixture
+      // (tests/fixtures/tags.v1.json pins the v1 shape).
+      migrate: (persistedState) => persistedState as { byToken: Record<string, TagsData> },
       // zustand calls merge on the first visit too, with persistedState undefined.
       merge: (persistedState, currentState) => ({
         ...currentState,
