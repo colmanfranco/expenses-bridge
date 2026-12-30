@@ -20,7 +20,7 @@ Why: the app has one screen-set (two tabs), no SSR/SEO need, no server-rendered 
 | @vitejs/plugin-react | 6.4.0 | React transform | v6 peer-requires `vite ^8`; uses oxc, no Babel by default. Do NOT mix with Vite 7. | HIGH |
 | React / React DOM | 19.3.1 | UI | Current. Install `react-is@19.3.1` too (Recharts peer, see below). | HIGH |
 | TypeScript | 7.1.2 | Typecheck only (`tsc --noEmit`) | TS 7 is the native (Go) compiler, GA since 2026-07-08, shipped as the `typescript` package with the `tsc` bin. Vite/Vitest do not typecheck, so only `tsc` matters and it is fast. The new programmatic API landed in 7.x; our toolchain does not need it (see "What NOT to use"). | MEDIUM-HIGH |
-| Node.js (runtime + local) | 26.x (`"engines": {"node": "26.x"}`, `.nvmrc` `26`) | Function runtime + dev | Vercel offers 26.x/24.x/22.x (Node 20 deprecated 2026-10-01). Pin 26.x for native `Temporal` (Node 26.0+; all date code uses Temporal), local dev v26.15.1 via nvm; Vite 8 / Vitest 5 engines accept it. Browsers without native Temporal (e.g. Safari/iOS < 27.3) lazy-load `temporal-polyfill` 1.0.9. | HIGH |
+| Node.js (runtime + local) | 26.x (`"engines": {"node": "26.x"}`, `.nvmrc` `26`) | Function runtime + dev | Vercel offers 26.x/24.x/22.x (Node 20 deprecated 2026-10-01). Pin 26.x for native `Temporal` (Node 26.0+; all date code uses Temporal), local dev v26.15.1 via nvm; Vite 8 / Vitest 5 engines accept it. Browsers must provide native Temporal (Chrome 144+, Firefox 139+, Safari/iOS 27.3+); no polyfill — older browsers see an update-your-browser screen. | HIGH |
 
 ### Frontend Libraries
 
