@@ -3,7 +3,7 @@ status: complete
 phase: 01-live-tricount-expenses
 source: [01-VERIFICATION.md]
 started: 2026-12-30T11:24:27Z
-updated: 2026-12-30T11:59:37.361Z
+updated: 2026-12-30T12:52:17.726Z
 ---
 
 ## Current Test
@@ -61,7 +61,9 @@ blocked: 0
 
 - gap_id: G-01-8
   truth: "Every failure state offers a way back to the paste box; the app never shows a dead end or a blank page"
-  status: failed
+  status: resolved
+  resolved_by: 01-09-PLAN.md
+  resolved_at: 2026-12-30
   reason: "User reported: WR-01 – no way back after a failed load -> we should add a way back to the main page. WR-02 / WR-03 – blank page -> same case here, the ability to go to the initial page always"
   severity: major
   test: 8
