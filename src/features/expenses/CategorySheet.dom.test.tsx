@@ -133,4 +133,109 @@ describe('CategorySheet', () => {
     expect(pills).toHaveLength(3);
     for (const pill of pills) expect(pill).toHaveAccessibleName(/^Restaurantes, confirmada/);
   });
+
+  it('marks the current category in the sheet with aria-pressed, a ring and a check', async () => {
+    const user = userEvent.setup();
+    render(<ExpenseList ledger={loremLedger} token={TOKEN} />);
+    await user.click(
+      screen.getAllByRole('button', { name: /Cambiar categoría de Lorem/ })[0] as HTMLElement,
+    );
+    await user.click(screen.getByRole('button', { name: 'Restaurantes' }));
+
+    await user.click(
+      screen.getAllByRole('button', { name: /^Restaurantes, confirmada/ })[0] as HTMLElement,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Categoría de «Lorem»' });
+    for (const chip of chips(dialog)) {
+      const current = chip.textContent === 'Restaurantes';
+      expect(chip).toHaveAttribute('aria-pressed', String(current));
+      expect(chip.classList.contains('ring-black')).toBe(current);
+      expect(chip.querySelector('svg') !== null).toBe(current);
+    }
+  });
+
+  it('stores an explicit none, shows it as the current choice and keeps the order', async () => {
+    const user = userEvent.setup();
+    render(<ExpenseList ledger={loremLedger} token={TOKEN} />);
+    const order = rowNames();
+    await user.click(
+      screen.getAllByRole('button', { name: /Cambiar categoría de Lorem/ })[0] as HTMLElement,
+    );
+    await user.click(screen.getByRole('button', { name: 'Restaurantes' }));
+    await user.click(
+      screen.getAllByRole('button', { name: /^Restaurantes, confirmada/ })[0] as HTMLElement,
+    );
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Sin categoría' }),
+    );
+
+    const stored = JSON.parse(localStorage.getItem('eb:tags') as string);
+    expect(stored.state.byToken[TOKEN].nameRules.lorem).toBe('none');
+    for (const name of ['Lorem', 'lorém']) {
+      expect(within(rowNamed(name)).getByRole('button')).toHaveAccessibleName(
+        `Sin categoría, confirmada. Cambiar categoría de ${name}`,
+      );
+    }
+    expect(rowNames()).toEqual(order);
+
+    await user.click(
+      screen.getAllByRole('button', { name: /Cambiar categoría de Lorem/ })[0] as HTMLElement,
+    );
+    const dialog = screen.getByRole('dialog');
+    expect(
+      within(dialog).getByRole('button', { name: 'Sin categoría', pressed: true }),
+    ).toHaveClass('ring-2', 'ring-black');
+    expect(
+      chips(dialog).filter((chip) => chip.getAttribute('aria-pressed') === 'true'),
+    ).toHaveLength(1);
+  });
+
+  it('offers no tagging control on locked, income and settle-up rows, and one on SETTLED', () => {
+    render(<ExpenseList ledger={normalize(snapshot)} token={TOKEN} />);
+    const locked = rowNamed('Supermercado');
+    expect(
+      within(locked).queryByRole('button', { name: /Cambiar categoría de Supermercado/ }),
+    ).toBeNull();
+    expect(locked.querySelector('[data-cat] svg')).not.toBeNull();
+    for (const name of ['Nómina compartida', 'Liquidación']) {
+      expect(
+        within(rowNamed(name)).queryByRole('button', { name: /Cambiar categoría/ }),
+      ).toBeNull();
+    }
+    expect(
+      within(rowNamed('Gasto saldado')).getByRole('button', {
+        name: /Cambiar categoría de Gasto saldado/,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('renders a name that looks like markup as text and adds no img', async () => {
+    const user = userEvent.setup();
+    const markup = '<img src=x onerror=alert(1)>';
+    const { container } = render(
+      <ExpenseList ledger={inline([entry('m1', markup, '2026-12-02')])} token={TOKEN} />,
+    );
+    expect(within(rowNamed(markup)).getByText(markup)).toBeInTheDocument();
+    await user.click(
+      screen.getByRole('button', {
+        name: `Sin categoría, sin categoría. Cambiar categoría de ${markup}`,
+      }),
+    );
+    expect(screen.getByRole('dialog', { name: `Categoría de «${markup}»` })).toBeInTheDocument();
+    expect(container.querySelector('img')).toBeNull();
+    expect(document.querySelector('img')).toBeNull();
+  });
+
+  it('scrolls inside the viewport and clamps chip labels to two lines', async () => {
+    const user = userEvent.setup();
+    render(<ExpenseList ledger={loremLedger} token={TOKEN} />);
+    await user.click(
+      screen.getAllByRole('button', { name: /Cambiar categoría de Lorem/ })[0] as HTMLElement,
+    );
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveClass('max-h-[85dvh]', 'overflow-y-auto');
+    for (const chip of chips(dialog)) {
+      expect(chip.querySelector('span')).toHaveClass('line-clamp-2');
+    }
+  });
 });
