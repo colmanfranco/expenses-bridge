@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { type CategorizedRow, categorizeRows } from '../../domain/categorize.ts';
+import { categoryById } from '../../domain/categories.ts';
+import { type CategorizedRow, categorizeRows, scopeCount } from '../../domain/categorize.ts';
 import { formatEur, monthLabel } from '../../domain/format.ts';
 import { groupByMonth, sortExpenses } from '../../domain/list.ts';
 import type { Ledger } from '../../domain/normalize.ts';
@@ -16,6 +17,8 @@ export function ExpenseList({ ledger, token }: { ledger: Ledger; token: string }
   const [sortBy, setSortBy] = useState<SortBy>('date');
   const tags = useTags(token);
   const assignName = useTagsStore((s) => s.assignName);
+  const setException = useTagsStore((s) => s.setException);
+  const [announcement, setAnnouncement] = useState('');
   const [target, setTarget] = useState<CategorizedRow | null>(null);
   const rows = useMemo(() => categorizeRows(ledger.rows, tags), [ledger.rows, tags]);
 
@@ -70,15 +73,25 @@ export function ExpenseList({ ledger, token }: { ledger: Ledger; token: string }
           </section>
         ))
       )}
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
       {target !== null && (
         <CategorySheet
+          key={target.id}
           name={target.name}
           currentId={
             target.source === 'rule' || target.source === 'exception' ? target.categoryId : null
           }
           custom={tags.customCategories}
-          onPick={(id) => {
-            assignName(token, target.nameKey, id);
+          scopeCount={scopeCount(rows, target.nameKey)}
+          onPick={(id, scope) => {
+            // 'Solo este' always writes an exception (D-06); 'Todos' writes the rule and clears this
+            // row's own exception so it follows the rule again.
+            if (scope === 'one') setException(token, target.id, id);
+            else assignName(token, target.nameKey, id, target.id);
+            const label = categoryById(id, tags.customCategories)?.label ?? es.uncategorized;
+            setAnnouncement(es.tagAnnouncement(target.name, label));
             setTarget(null);
           }}
           onClose={() => setTarget(null)}

@@ -238,4 +238,38 @@ describe('CategorySheet', () => {
       expect(chip.querySelector('span')).toHaveClass('line-clamp-2');
     }
   });
+  describe('scope toggle', () => {
+    // x-1 is newer, so it is the first row and x-2 the second.
+    const pair = () =>
+      inline([entry('x-1', 'Lorem', '2026-12-02'), entry('x-2', 'Lorem', '2026-12-01')]);
+    const rowButton = (index: number) =>
+      within(screen.getAllByRole('listitem')[index] as HTMLElement).getByRole('button');
+
+    it('tags every row with Todos and pins one row with Solo este', async () => {
+      const user = userEvent.setup();
+      render(<ExpenseList ledger={pair()} token={TOKEN} />);
+
+      await user.click(rowButton(1));
+      const group = screen.getByRole('group', { name: 'Aplicar a' });
+      expect(within(group).getByRole('radio', { name: 'Solo este' })).not.toBeChecked();
+      expect(within(group).getByRole('radio', { name: 'Todos "Lorem" (2)' })).toBeChecked();
+
+      await user.click(
+        within(screen.getByRole('dialog')).getByRole('button', { name: 'Restaurantes' }),
+      );
+      expect(rowButton(0)).toHaveAccessibleName(/^Restaurantes, confirmada/);
+      expect(rowButton(1)).toHaveAccessibleName(/^Restaurantes, confirmada/);
+      expect(screen.getByRole('status')).toHaveTextContent('Categoría de «Lorem»: Restaurantes.');
+
+      await user.click(rowButton(1));
+      await user.click(screen.getByRole('radio', { name: 'Solo este' }));
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Ocio' }));
+
+      expect(rowButton(1)).toHaveAccessibleName(/^Ocio, solo este movimiento/);
+      expect(rowButton(0)).toHaveAccessibleName(/^Restaurantes, confirmada/);
+      const stored = JSON.parse(localStorage.getItem('eb:tags') as string);
+      expect(stored.state.byToken[TOKEN].exceptions['x-2']).toBe('std:ocio');
+      expect(stored.state.byToken[TOKEN].nameRules.lorem).toBe('std:restaurantes');
+    });
+  });
 });

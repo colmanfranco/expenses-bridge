@@ -46,6 +46,10 @@ export const es = {
   lockedSuffix: ', desde Tricount, no se puede cambiar aquí',
   close: 'Cerrar',
   sheetTitle: (name: string) => `Categoría de «${name}»`,
+  scopeLegend: 'Aplicar a',
+  scopeOne: 'Solo este',
+  scopeAll: (name: string, n: number) => `Todos "${name}" (${n})`,
+  tagAnnouncement: (name: string, category: string) => `Categoría de «${name}»: ${category}.`,
   pillState: {
     suggestion: 'sugerida sin confirmar',
     rule: 'confirmada',
