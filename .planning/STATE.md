@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 02
-current_phase_name: Categorize Expenses
-status: verifying
-stopped_at: Phase 02.1 context gathered
-last_updated: "2026-12-30T20:34:44.198Z"
+current_phase: "02.1"
+current_phase_name: Sync tags to Tricount
+status: executing
+stopped_at: Completed 02.1-01-PLAN.md
+last_updated: "2026-12-30T20:51:06.238Z"
 last_activity: 2026-12-30
-last_activity_desc: Phase 02 execution started
-state_head: 842d79a77256da73a166f5ac43d636a8b40438e5
+last_activity_desc: Phase 02.1 execution started
+state_head: d667dd147017eee9fc995391b8357d1d19c80b0e
 progress:
   total_phases: 4
   completed_phases: 1
   total_plans: 40
-  completed_plans: 23
-  percent: 50
+  completed_plans: 24
+  percent: 51
 ---
 
 # Project State
@@ -23,16 +23,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-30)
 
 **Core value:** Paste the Tricount link and immediately see up-to-date, categorized spending — no manual export.
-**Current focus:** Phase 02 — Categorize Expenses
+**Current focus:** Phase 02.1 — Sync tags to Tricount
 
 ## Current Position
 
-Phase: 02 (Categorize Expenses) — EXECUTING
-Plan: 14 of 14
-Status: Phase complete — ready for verification
-Last activity: 2026-12-30 - Completed quick task 261230-pqx: Header: Volver button on top, title row with update time left of Actualizar, total under title, no movimientos line
+Phase: 02.1 (Sync tags to Tricount) — EXECUTING
+Plan: 2 of 17
+Status: In progress
+Last activity: 2026-12-30 — Phase 02.1 execution started
 
-Progress: [█████░░░░░] 50%
+Progress: [█████░░░░░] 51%
 Also planned: Phase 02.1 (Sync tags to Tricount) — 17 plans
 
 ## Performance Metrics
@@ -80,6 +80,7 @@ Also planned: Phase 02.1 (Sync tags to Tricount) — 17 plans
 | Phase 02 P12 | 20min | 2 tasks | 9 files |
 | Phase 02 P13 | 2 min | 2 tasks | 6 files |
 | Phase 02 P14 | 3 min | 2 tasks | 8 files |
+| Phase 02.1 P01 | 35 min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -124,6 +125,7 @@ Recent decisions affecting current work:
 - [Phase 02]: 02-12: categoryUsage skips every row resolved to none (including explicit Sin categoría); the Categorías create form replaces the list while open and creates through the same CategoryForm validation and store action as the tagging sheet
 - [Phase 02]: 02-13: moved exceptions stay exceptions on category delete; updateCategory store action validates labels with validateCategoryLabel(exceptId); 0 assigned hides 'Mover a' and moves leftovers to explicit 'none'
 - [Phase 02]: Tags file carries only customCategories, nameRules, exceptions and excluded, validated on import with the store's tagsDataSchema plus a dangling-id check; import replaces only the active tricount's tags after confirmation
+- [Phase 02.1]: 02.1-01: spike calls the production putRegistryEntry; the join call lives only in scripts/spike-write.ts; slow 30 s group runs after any survived 429 when GO-BULK does not hold; unresolved lockout recorded as 1800000 ms lower bound
 
 ### Pending Todos
 
@@ -162,6 +164,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-30T18:34:15.946Z
-Stopped at: Phase 02.1 context gathered
-Resume file: /Users/franco.colman/Workspace/expenses-bridge/.planning/phases/02.1-sync-tags-to-tricount/02.1-CONTEXT.md
+Last session: 2026-12-30T20:51:06.075Z
+Stopped at: Completed 02.1-01-PLAN.md
+Resume file: None
