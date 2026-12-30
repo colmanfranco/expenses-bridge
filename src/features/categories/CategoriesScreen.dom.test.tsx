@@ -166,4 +166,114 @@ describe('CategoriesScreen', () => {
       ).toBeVisible();
     });
   });
+
+  describe('editing a custom category (CAT-07)', () => {
+    it('shows the form filled, and renames and recolors everywhere at once', async () => {
+      const user = userEvent.setup();
+      const id = 'cus:00000000-0000-0000-0000-0000000000aa';
+      const store = useTagsStore.getState();
+      store.createCategory(TOKEN, { id, label: 'Mascotas', color: 'teal' }, null);
+      store.assignName(TOKEN, nameKey('Alquiler'), id);
+      store.setException(TOKEN, 'e-12', id);
+      renderScreen();
+      const custom = () => section('Personalizadas');
+      expect(within(custom()).getByText('Mascotas').closest('li')).toHaveTextContent(
+        '3 movimientos',
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Editar categoría «Mascotas»' }));
+      expect(screen.getByLabelText('Nombre de la categoría')).toHaveValue('Mascotas');
+      expect(screen.getByRole('radio', { name: 'Verde azulado' })).toBeChecked();
+      expect(screen.getByRole('button', { name: 'Descartar cambios' })).toBeVisible();
+
+      await user.clear(screen.getByLabelText('Nombre de la categoría'));
+      await user.type(screen.getByLabelText('Nombre de la categoría'), 'Animales');
+      await user.click(screen.getByRole('radio', { name: 'Rosa' }));
+      await user.click(screen.getByRole('button', { name: 'Guardar nombre y color' }));
+
+      const stored = useTagsStore.getState().byToken[TOKEN];
+      expect(stored?.customCategories).toEqual([{ id, label: 'Animales', color: 'pink' }]);
+      expect(stored?.nameRules[nameKey('Alquiler')]).toBe(id);
+      const row = within(custom()).getByText('Animales').closest('li');
+      expect(row?.querySelector('[data-cat="pink"]')).not.toBeNull();
+      // The Con adjunto entry matched the old label through its Tricount text (D-04): it no longer does.
+      expect(row).toHaveTextContent('2 movimientos');
+      expect(screen.queryByLabelText('Nombre de la categoría')).not.toBeInTheDocument();
+    });
+
+    it('refuses a taken name but accepts saving the unchanged label', async () => {
+      const user = userEvent.setup();
+      const id = 'cus:00000000-0000-0000-0000-0000000000aa';
+      useTagsStore.getState().createCategory(TOKEN, { id, label: 'Plantas', color: 'teal' }, null);
+      renderScreen();
+      await user.click(screen.getByRole('button', { name: 'Editar categoría «Plantas»' }));
+      await user.clear(screen.getByLabelText('Nombre de la categoría'));
+      await user.type(screen.getByLabelText('Nombre de la categoría'), 'Ocio');
+      await user.click(screen.getByRole('button', { name: 'Guardar nombre y color' }));
+      expect(screen.getByText('Ya existe una categoría con ese nombre.')).toBeVisible();
+      expect(useTagsStore.getState().byToken[TOKEN]?.customCategories[0]?.label).toBe('Plantas');
+
+      await user.clear(screen.getByLabelText('Nombre de la categoría'));
+      await user.type(screen.getByLabelText('Nombre de la categoría'), 'Plantas');
+      await user.click(screen.getByRole('button', { name: 'Guardar nombre y color' }));
+      expect(screen.queryByLabelText('Nombre de la categoría')).not.toBeInTheDocument();
+      expect(useTagsStore.getState().byToken[TOKEN]?.customCategories).toEqual([
+        { id, label: 'Plantas', color: 'teal' },
+      ]);
+    });
+
+    it('returns the row unchanged, with no write, on Descartar cambios', async () => {
+      const user = userEvent.setup();
+      const id = 'cus:00000000-0000-0000-0000-0000000000aa';
+      useTagsStore.getState().createCategory(TOKEN, { id, label: 'Plantas', color: 'teal' }, null);
+      const before = structuredClone(useTagsStore.getState().byToken[TOKEN]);
+      renderScreen();
+      await user.click(screen.getByRole('button', { name: 'Editar categoría «Plantas»' }));
+      await user.clear(screen.getByLabelText('Nombre de la categoría'));
+      await user.type(screen.getByLabelText('Nombre de la categoría'), 'Otra');
+      await user.click(screen.getByRole('radio', { name: 'Rosa' }));
+      await user.click(screen.getByRole('button', { name: 'Descartar cambios' }));
+      expect(screen.queryByLabelText('Nombre de la categoría')).not.toBeInTheDocument();
+      expect(within(section('Personalizadas')).getByText('Plantas')).toBeVisible();
+      expect(useTagsStore.getState().byToken[TOKEN]).toEqual(before);
+    });
+
+    it('never offers Editar or Eliminar on a predefined row', () => {
+      renderScreen();
+      expect(screen.queryByRole('button', { name: /^Editar categoría/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Eliminar categoría/ })).not.toBeInTheDocument();
+    });
+  });
+
+  describe('delete dialog copy (CAT-08, D-04)', () => {
+    const id = 'cus:00000000-0000-0000-0000-0000000000aa';
+
+    it('says only the Tricount match when nothing is assigned, and shows no Mover a', async () => {
+      const user = userEvent.setup();
+      useTagsStore.getState().createCategory(TOKEN, { id, label: 'Mascotas', color: 'teal' }, null);
+      renderScreen();
+      await user.click(screen.getByRole('button', { name: 'Eliminar categoría «Mascotas»' }));
+      const dialog = screen.getByRole('dialog', { name: 'Eliminar «Mascotas»' });
+      expect(within(dialog).getByText('Ningún movimiento usa esta categoría.')).toBeVisible();
+      expect(
+        within(dialog).getByText(
+          '1 movimiento tiene esta categoría en Tricount; al eliminarla aquí dejará de mostrarla.',
+        ),
+      ).toBeVisible();
+      expect(within(dialog).queryByLabelText('Mover a')).not.toBeInTheDocument();
+    });
+
+    it('uses the singular copy for one assigned row', async () => {
+      const user = userEvent.setup();
+      const store = useTagsStore.getState();
+      store.createCategory(TOKEN, { id, label: 'Mascotas', color: 'teal' }, null);
+      store.assignName(TOKEN, nameKey('Alquiler'), id);
+      renderScreen();
+      await user.click(screen.getByRole('button', { name: 'Eliminar categoría «Mascotas»' }));
+      const dialog = screen.getByRole('dialog', { name: 'Eliminar «Mascotas»' });
+      expect(
+        within(dialog).getByText('1 movimiento usa esta categoría. Se moverá a:'),
+      ).toBeVisible();
+    });
+  });
 });

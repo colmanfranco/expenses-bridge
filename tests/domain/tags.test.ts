@@ -6,6 +6,7 @@ import {
   EMPTY_TAGS,
   setException,
   type TagsData,
+  updateCategory,
 } from '../../src/domain/tags.ts';
 
 describe('assignName', () => {
@@ -198,5 +199,46 @@ describe('deleteCategory (CAT-08)', () => {
     const next = deleteCategory(tags, CUS, 'std:hogar');
     expect(Object.hasOwn(next.nameRules, 'constructor')).toBe(true);
     expect(next.nameRules.constructor).toBe('std:hogar');
+  });
+});
+
+describe('updateCategory (CAT-07)', () => {
+  const A = 'cus:00000000-0000-0000-0000-000000000001';
+  const B = 'cus:00000000-0000-0000-0000-000000000002';
+  const tagsWithTwo = (): TagsData => ({
+    ...EMPTY_TAGS,
+    customCategories: [
+      { id: A, label: 'Mascotas', color: 'teal' },
+      { id: B, label: 'Plantas', color: 'lime' },
+    ],
+    nameRules: { alquiler: A },
+    exceptions: { 'e-12': A },
+  });
+
+  it('changes label and color of one category, keeping its id, position and the rules', () => {
+    const next = updateCategory(tagsWithTwo(), A, { label: 'Animales', color: 'pink' });
+    expect(next.customCategories).toEqual([
+      { id: A, label: 'Animales', color: 'pink' },
+      { id: B, label: 'Plantas', color: 'lime' },
+    ]);
+    expect(next.nameRules).toEqual({ alquiler: A });
+    expect(next.exceptions).toEqual({ 'e-12': A });
+  });
+
+  it('returns deep-equal tags for a std: id, none and an unknown id', () => {
+    const tags = tagsWithTwo();
+    const patch = { label: 'X', color: 'red' } as const;
+    expect(updateCategory(tags, 'std:hogar', patch)).toEqual(tagsWithTwo());
+    expect(updateCategory(tags, 'none', patch)).toEqual(tagsWithTwo());
+    expect(updateCategory(tags, 'cus:00000000-0000-0000-0000-0000000000ff', patch)).toEqual(
+      tagsWithTwo(),
+    );
+  });
+
+  it('leaves its input deep-equal to a copy taken before', () => {
+    const tags = tagsWithTwo();
+    const before = structuredClone(tags);
+    updateCategory(tags, A, { label: 'Animales', color: 'pink' });
+    expect(tags).toEqual(before);
   });
 });
