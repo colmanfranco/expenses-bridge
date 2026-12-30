@@ -3,11 +3,13 @@ import { type Snapshot, snapshotSchema } from '../../shared/snapshot.ts';
 import { type Category, PREDEFINED_CATEGORIES } from '../../src/domain/categories.ts';
 import {
   categorizeRows,
+  pendingSuggestions,
   resolveContext,
   scopeCount,
   TRICOUNT_MAP,
   tricountCategoryId,
 } from '../../src/domain/categorize.ts';
+import { displayLabel } from '../../src/domain/list.ts';
 import { nameKey } from '../../src/domain/names.ts';
 import { type LedgerRow, normalize } from '../../src/domain/normalize.ts';
 import { assignName, EMPTY_TAGS, setException, type TagsData } from '../../src/domain/tags.ts';
@@ -374,5 +376,117 @@ describe('keyword suggestion level (CAT-05, D-02, D-16)', () => {
       categoryId: 'none',
       source: 'none',
     });
+  });
+});
+
+describe('displayLabel', () => {
+  const named = (name: string, sortKey: string) =>
+    rowsOf([
+      entry({ id: `${name}-${sortKey}`, description: name, date: `${sortKey} 10:00:00.000000` }),
+    ])[0] as LedgerRow;
+
+  it('gives the most frequent spelling', () => {
+    const rows = [
+      named('BonArea', '2026-12-01'),
+      named('BonArea', '2026-12-02'),
+      named('Bonarea', '2026-12-03'),
+    ];
+    expect(displayLabel(rows)).toBe('BonArea');
+  });
+
+  it('breaks a tie with the spelling of the newest row', () => {
+    const rows = [named('BonArea', '2026-12-01'), named('Bonarea', '2026-12-03')];
+    expect(displayLabel(rows)).toBe('Bonarea');
+    expect(displayLabel([...rows].reverse())).toBe('Bonarea');
+  });
+});
+
+describe('pendingSuggestions (D-12, D-03)', () => {
+  const pending = (entries: Entry[], tags: TagsData = EMPTY_TAGS) =>
+    pendingSuggestions(categorizeRows(rowsOf(entries), tags));
+
+  it('gives one entry per name with a visible suggestion: label, id, count and cent total', () => {
+    const result = pending([
+      entry({ id: 'a', description: 'Mercadona', amount: { value: '-10.50', currency: 'EUR' } }),
+      entry({ id: 'b', description: 'mercadoná', amount: { value: '-4.25', currency: 'EUR' } }),
+      entry({ id: 'c', description: 'Mercadona', amount: { value: '-1.00', currency: 'EUR' } }),
+    ]);
+    expect(result).toEqual([
+      {
+        nameKey: 'mercadona',
+        label: 'Mercadona',
+        categoryId: 'std:supermercado',
+        count: 3,
+        totalMinor: 1_575,
+      },
+    ]);
+  });
+
+  it('counts a SETTLED row in count but not in totalMinor (D-17)', () => {
+    const [only] = pending([
+      entry({ id: 'a', description: 'Taxi', amount: { value: '-3.00', currency: 'EUR' } }),
+      entry({
+        id: 'b',
+        description: 'Taxi',
+        status: 'SETTLED',
+        amount: { value: '-7.00', currency: 'EUR' },
+      }),
+    ]);
+    expect(only).toMatchObject({ count: 2, totalMinor: 300 });
+  });
+
+  it('leaves out a name whose rows are all Tricount-locked', () => {
+    expect(pending([entry({ id: 'a', description: 'Mercadona', category: 'GROCERIES' })])).toEqual(
+      [],
+    );
+  });
+
+  it('keeps a name with one locked row and one suggested row, counting both rows', () => {
+    const result = pending([
+      entry({ id: 'a', description: 'Mercadona', category: 'GROCERIES' }),
+      entry({ id: 'b', description: 'Mercadona' }),
+    ]);
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({ nameKey: 'mercadona', count: 2, totalMinor: 2_000 });
+  });
+
+  it('leaves out a name with a rule, including an explicit none rule', () => {
+    const ruled = assignName(EMPTY_TAGS, nameKey('Mercadona'), 'std:ocio');
+    const none = assignName(EMPTY_TAGS, nameKey('Mercadona'), 'none');
+    expect(pending([entry({ description: 'Mercadona' })], ruled)).toEqual([]);
+    expect(pending([entry({ description: 'Mercadona' })], none)).toEqual([]);
+  });
+
+  it('leaves out a name with no keyword and a name whose rows all carry exceptions', () => {
+    const pinned = setException(EMPTY_TAGS, 'a', 'std:ocio');
+    expect(pending([entry({ id: 'a', description: 'Lorem' })])).toEqual([]);
+    expect(pending([entry({ id: 'a', description: 'Mercadona' })], pinned)).toEqual([]);
+  });
+
+  it('never lists income and settle-up rows', () => {
+    expect(
+      pending([
+        entry({ id: 'a', description: 'Mercadona', typeTransaction: 'INCOME' }),
+        entry({ id: 'b', description: 'Mercadona', typeTransaction: 'BALANCE' }),
+      ]),
+    ).toEqual([]);
+  });
+
+  it('orders by total descending, ties by the Spanish collation of the label', () => {
+    const result = pending([
+      entry({ id: 'a', description: 'Taxi', amount: { value: '-5.00', currency: 'EUR' } }),
+      entry({ id: 'b', description: 'Ñoño Bar', amount: { value: '-20.00', currency: 'EUR' } }),
+      entry({ id: 'c', description: 'Uber', amount: { value: '-5.00', currency: 'EUR' } }),
+      entry({ id: 'd', description: 'Hotel', amount: { value: '-5.00', currency: 'EUR' } }),
+      entry({ id: 'e', description: 'Óptica', amount: { value: '-5.00', currency: 'EUR' } }),
+    ]);
+    expect(result.map((p) => p.label)).toEqual(['Ñoño Bar', 'Hotel', 'Óptica', 'Taxi', 'Uber']);
+  });
+
+  it('returns a new array and leaves the rows unchanged', () => {
+    const rows = categorizeRows(rowsOf([entry({ description: 'Mercadona' })]), EMPTY_TAGS);
+    const snapshotBefore = JSON.stringify(rows);
+    expect(pendingSuggestions(rows)).not.toBe(pendingSuggestions(rows));
+    expect(JSON.stringify(rows)).toBe(snapshotBefore);
   });
 });
