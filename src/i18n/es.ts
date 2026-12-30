@@ -103,6 +103,16 @@ export const es = {
   rowsSummary: (n: number, total: string) =>
     n === 1 ? `1 movimiento · ${total}` : `${n} movimientos · ${total}`,
   clearFilters: 'Limpiar filtros',
+  filtersButton: (n: number) => (n === 0 ? 'Filtros' : `Filtros (${n})`),
+  filterCategory: 'Categoría',
+  filterPayer: 'Pagó',
+  filterPeriod: 'Período',
+  allCategories: 'Todas las categorías',
+  allPayers: 'Todos',
+  periodAll: 'Todo el período',
+  periodThisMonth: 'Este mes',
+  periodLast3: 'Últimos 3 meses',
+  periodThisYear: 'Este año',
   noMatchTitle: 'Nada coincide con tu búsqueda',
   noMatchBody:
     'Ningún movimiento cumple la búsqueda y los filtros activos. Prueba con otra palabra o limpia los filtros.',

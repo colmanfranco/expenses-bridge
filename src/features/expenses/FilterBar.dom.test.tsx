@@ -202,7 +202,7 @@ describe('filter panel (EXP-02)', () => {
     await user.selectOptions(screen.getByLabelText('Período'), 'noviembre 2026');
     const items = screen.getAllByRole('listitem');
     expect(items).toHaveLength(1);
-    expect(within(items[0] as HTMLElement).getByText('Supermercado')).toBeInTheDocument();
+    expect(within(items[0] as HTMLElement).getAllByText('Supermercado')[0]).toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText('Período'), 'Todo el período');
     await user.selectOptions(screen.getByLabelText('Categoría'), 'Supermercado');

@@ -143,7 +143,7 @@ describe('filterRows: period with an injected today (2026-12-15)', () => {
   });
 
   it('last-3-months crosses a year boundary', () => {
-    expect(by('last-3-months', '2027-01-05')).toEqual(['2026-12']);
+    expect(by('last-3-months', '2027-01-05')).toEqual(['2026-12', '2026-11']);
     expect(
       filterRows(
         [row('x', { month: '2026-11' }), row('y', { month: '2026-10' })],

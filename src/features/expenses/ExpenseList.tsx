@@ -7,7 +7,13 @@ import {
   pendingSuggestions,
   scopeCount,
 } from '../../domain/categorize.ts';
-import { EMPTY_FILTERS, filterRows, isFiltering, summarize } from '../../domain/filter.ts';
+import {
+  EMPTY_FILTERS,
+  filterRows,
+  isFiltering,
+  periodMonths,
+  summarize,
+} from '../../domain/filter.ts';
 import { formatEur, monthLabel } from '../../domain/format.ts';
 import { groupByMonth, sortExpenses } from '../../domain/list.ts';
 import type { Ledger } from '../../domain/normalize.ts';
@@ -48,6 +54,7 @@ export function ExpenseList({
   const rows = useMemo(() => categorizeRows(ledger.rows, tags), [ledger.rows, tags]);
   // Derived over every row: the strip ignores any filter and nothing here is stored (D-12).
   const pending = useMemo(() => pendingSuggestions(rows), [rows]);
+  const months = useMemo(() => periodMonths(rows), [rows]);
   const visible = useMemo(() => filterRows(rows, filters, todayValue), [rows, filters, todayValue]);
 
   if (ledger.rows.length === 0) {
@@ -64,7 +71,7 @@ export function ExpenseList({
         filters={filters}
         onChange={setFilters}
         memberNames={ledger.memberNames}
-        months={[]}
+        months={months}
         custom={tags.customCategories}
         sortControl={
           <SegmentedControl<SortBy>
