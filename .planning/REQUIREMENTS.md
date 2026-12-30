@@ -15,14 +15,14 @@
 - [x] **DATA-06**: When Tricount rejects the client version (HTTP 422), rate-limits (429) or is down, the user sees a clear Spanish error, and the last successfully loaded data is still shown
 - [x] **DATA-07**: The Tricount User-Agent is configurable via env var so a 422 is fixed without a code change
 - [x] **DATA-08**: User can refresh manually and sees when data was last updated
-- [ ] **DATA-09**: Only normal expenses count as spending; settle-ups between members never count; income entries are excluded with a visible "N ingresos excluidos" count
-- [ ] **DATA-10**: Totals match the Tricount app to the cent (integer-cent math; dates bucketed from the date string, never via timezone conversion)
+- [x] **DATA-09**: Only normal expenses count as spending; settle-ups between members never count; income entries are excluded with a visible "N ingresos excluidos" count
+- [x] **DATA-10**: Totals match the Tricount app to the cent (integer-cent math; dates bucketed from the date string, never via timezone conversion)
 
 ### Expenses tab
 
 - [ ] **EXP-01**: User sees the list of expenses with date, name, amount, who paid, category and a badge for income/transfer entries
 - [ ] **EXP-02**: User can search by name and filter by category (including "Sin categoría"), payer and period
-- [ ] **EXP-03**: User can sort by date or amount
+- [x] **EXP-03**: User can sort by date or amount
 - [ ] **EXP-04**: User can switch to a group-by-name view (sorted by total, untagged first) for fast tagging
 - [ ] **EXP-05**: User can mark a single expense "excluir de los gráficos"; excluded expenses are left out of insights with a visible count
 
@@ -92,11 +92,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DATA-06 | Phase 1 | Complete |
 | DATA-07 | Phase 1 | Complete |
 | DATA-08 | Phase 1 | Complete |
-| DATA-09 | Phase 1 | Pending |
-| DATA-10 | Phase 1 | Pending |
+| DATA-09 | Phase 1 | Complete |
+| DATA-10 | Phase 1 | Complete |
 | EXP-01 | Phase 2 | Pending |
 | EXP-02 | Phase 2 | Pending |
-| EXP-03 | Phase 1 | Pending |
+| EXP-03 | Phase 1 | Complete |
 | EXP-04 | Phase 2 | Pending |
 | EXP-05 | Phase 3 | Pending |
 | CAT-01 | Phase 2 | Pending |

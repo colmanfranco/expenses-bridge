@@ -2,18 +2,18 @@
 gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Live Tricount Expenses
-status: executing
-stopped_at: Completed 01-05-PLAN.md
-last_updated: "2026-12-30T10:38:42.579Z"
+status: verifying
+stopped_at: Completed 01-07-PLAN.md
+last_updated: "2026-12-30T11:13:47.583Z"
 last_activity: 2026-12-29
 last_activity_desc: Phase 01 execution started
-state_head: 693d89b3e1c566d0787e38c2b894b6fdeedb67f0
+state_head: ea77ec45ce2830c5d33b59e3078c6ac7b065cc96
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 7
-  completed_plans: 6
-  percent: 29
+  completed_plans: 7
+  percent: 33
 ---
 
 # Project State
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-12-29)
 
 Phase: 01 (Live Tricount Expenses) — EXECUTING
 Plan: 7 of 7
-Status: In progress
+Status: Phase complete — ready for verification
 Last activity: 2026-12-29 — Phase 01 execution started
 
-Progress: [███░░░░░░░] 29%
+Progress: [███░░░░░░░] 33%
 
 ## Performance Metrics
 
@@ -62,6 +62,7 @@ Progress: [███░░░░░░░] 29%
 | Phase 01 P04 | 5 min | 3 tasks | 11 files |
 | Phase 01 P06 | 4 min | 3 tasks | 13 files |
 | Phase 01 P05 | 25 min | 2 tasks | 2 files |
+| Phase 01 P07 | 13 min | 3 tasks | 34 files |
 
 ## Accumulated Context
 
@@ -84,6 +85,9 @@ Recent decisions affecting current work:
 - [Phase 01]: 01-06: formatAge maps unparseable or future fetchedAt to 'hace unos segundos'; seconds band ends where the minutes band starts, never 'hace 0 min'
 - [Phase 01]: 01-05: real tricount not truncated (Pagination links null, 958 entries, earliest 2024-09-22, projection 239224 bytes of 4.5 MB cap); no pagination support needed
 - [Phase 01]: 01-05: live tricount holds only NORMAL/ACTIVE EUR rows; INCOME/BALANCE/SETTLED/INACTIVE handling in the normalizer stays research- and fixture-based
+- [Phase 01]: D-18 counting policy: option-active (ACTIVE counts, INACTIVE hidden, SETTLED shown but not counted, header count = rows); user said 'midnight ok'; app total not explicitly confirmed
+- [Phase 01]: Runtime moved to Node 26 with Temporal for all dates (user-directed); temporal-polyfill 1.0.9 loaded lazily in the browser only when Temporal is missing; clocks injectable because fake timers do not move Temporal.Now
+- [Phase 01]: Upstream wall-clock dates are read as Temporal.PlainDateTime so no time zone can shift a day or month bucket
 
 ### Pending Todos
 
@@ -106,6 +110,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-30T10:38:42.556Z
-Stopped at: Completed 01-05-PLAN.md
+Last session: 2026-12-30T11:13:47.561Z
+Stopped at: Completed 01-07-PLAN.md
 Resume file: None
