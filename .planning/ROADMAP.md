@@ -120,23 +120,48 @@ Plans:
 **Plans:** 17 plans
 
 Plans:
+**Wave 1**
 - [ ] 02.1-01-PLAN.md — Spike tooling: upstream PUT and join helpers, entry index, safety-gated `npm run spike:write` (shape and rate steps)
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 02.1-02-PLAN.md — Run the spike on a throwaway tricount, record 02.1-SPIKE.md, user ruling (bulk / join / single-only / abandon)
+
+**Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 02.1-03-PLAN.md — Proxy POST category-write route with every gate (method, origin, body, schema, allowlist, entry index, lockout)
 - [ ] 02.1-04-PLAN.md — SYNC-01..07 and revised requirements, roadmap, PROJECT, CLAUDE.md, STACK, Phase 2 threat supersede, README runbook
-- [ ] 02.1-05-PLAN.md — Dev API write route (fixture and live) and smoke write cases
-- [ ] 02.1-06-PLAN.md — Client write layer: inverse category mapping, write client, in-memory Tricount test harness
-- [ ] 02.1-07-PLAN.md — "Todos" bulk writes: progress sheet, pause, cancel and retry over the paced runner
-- [ ] 02.1-08-PLAN.md — One-time push of local rules and exceptions with preview; legacy tags cleared after a clean run
-- [ ] 02.1-09-PLAN.md — Resolver switch: stored Tricount category first, history suggestion, keyword, none; pending count
-- [ ] 02.1-10-PLAN.md — Bulk confirm of suggestions writes to Tricount; stored categories editable (lock removed)
-- [ ] 02.1-11-PLAN.md — Custom categories derived from Tricount text; color from the label
-- [ ] 02.1-12-PLAN.md — Recolor removed: name-only category form, color from the label
-- [ ] 02.1-13-PLAN.md — Categorías rename and delete rewrite the expenses in Tricount after showing the count
-- [ ] 02.1-14-PLAN.md — Legacy rule and exception writers removed; backup keys on the shared hash; phase gate and end-of-phase checks
-- [ ] 02.1-15-PLAN.md — "Solo este" optimistic write with per-expense rollback and Spanish alert
 - [ ] 02.1-16-PLAN.md — Paced bulk runner and write set by name (pure, test-first)
 - [ ] 02.1-17-PLAN.md — Production join, only on the go-bulk-join ruling (user-run script; retired otherwise)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 02.1-05-PLAN.md — Dev API write route (fixture and live) and smoke write cases
+- [ ] 02.1-06-PLAN.md — Client write layer: inverse category mapping, write client, in-memory Tricount test harness
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 02.1-15-PLAN.md — "Solo este" optimistic write with per-expense rollback and Spanish alert
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 02.1-07-PLAN.md — "Todos" bulk writes: progress sheet, pause, cancel and retry over the paced runner
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 02.1-08-PLAN.md — One-time push of local rules and exceptions with preview; legacy tags cleared after a clean run
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [ ] 02.1-09-PLAN.md — Resolver switch: stored Tricount category first, history suggestion, keyword, none; pending count
+
+**Wave 9** *(blocked on Wave 8 completion)*
+- [ ] 02.1-10-PLAN.md — Bulk confirm of suggestions writes to Tricount; stored categories editable (lock removed)
+
+**Wave 10** *(blocked on Wave 9 completion)*
+- [ ] 02.1-11-PLAN.md — Custom categories derived from Tricount text; color from the label
+
+**Wave 11** *(blocked on Wave 10 completion)*
+- [ ] 02.1-12-PLAN.md — Recolor removed: name-only category form, color from the label
+
+**Wave 12** *(blocked on Wave 11 completion)*
+- [ ] 02.1-13-PLAN.md — Categorías rename and delete rewrite the expenses in Tricount after showing the count
+
+**Wave 13** *(blocked on Wave 12 completion)*
+- [ ] 02.1-14-PLAN.md — Legacy rule and exception writers removed; backup keys on the shared hash; phase gate and end-of-phase checks
 
 ### Phase 3: Spending Insights
 **Goal:** As a member of our shared tricount, I want to see our spending by category, by month and by who paid, with filters, averages and trends, so that I understand where our money goes and how it changes over time.
