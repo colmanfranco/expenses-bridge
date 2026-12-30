@@ -111,7 +111,7 @@ describe('paste box to proxy to UI', () => {
     expect(screen.getByText('11 movimientos')).toBeInTheDocument();
     expect(screen.getByText(/^Total gastado 930,50\s€$/)).toBeInTheDocument();
     expect(screen.getByText('1 ingreso excluido')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Importe' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Importe' })).toBeInTheDocument();
     expect(upstreamCalls).toBe(2);
   });
 

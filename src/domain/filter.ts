@@ -1,0 +1,49 @@
+import type { CategorizedRow } from './categorize.ts';
+import { nameKey } from './names.ts';
+
+export type Period = 'all' | 'this-month' | 'last-3-months' | 'this-year' | `month:${string}`;
+
+export type Filters = {
+  query: string;
+  categoryId: string | null;
+  payerName: string | null;
+  period: Period;
+};
+
+export const EMPTY_FILTERS: Filters = Object.freeze({
+  query: '',
+  categoryId: null,
+  payerName: null,
+  period: 'all',
+});
+
+// Search and filters over the categorized rows (EXP-02). Always a new array in input order. The
+// query is compared as plain text after the same normalization as name rules (case and accents
+// ignored); it never becomes a regular expression, so special characters are literal (T-02-10).
+export function filterRows<T extends CategorizedRow>(
+  rows: readonly T[],
+  f: Filters,
+  _today: string,
+): T[] {
+  const q = nameKey(f.query);
+  return rows.filter((row) => q === '' || row.nameKey.includes(q));
+}
+
+// The panel filters that differ from their default; the search query is not counted.
+export function activeFilterCount(f: Filters): number {
+  return (
+    (f.categoryId !== null ? 1 : 0) + (f.payerName !== null ? 1 : 0) + (f.period !== 'all' ? 1 : 0)
+  );
+}
+
+export function isFiltering(f: Filters): boolean {
+  return nameKey(f.query) !== '' || activeFilterCount(f) > 0;
+}
+
+// Integer cents: the sum is formatted once by the caller, so 0,10 + 0,20 has no float artifact.
+export function summarize(rows: readonly CategorizedRow[]): { count: number; totalMinor: number } {
+  return {
+    count: rows.length,
+    totalMinor: rows.reduce((sum, row) => sum + (row.counts ? row.amountMinor : 0), 0),
+  };
+}

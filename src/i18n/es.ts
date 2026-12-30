@@ -36,6 +36,7 @@ export const es = {
   loading: 'Cargando…',
   entries: (n: number) => (n === 1 ? '1 movimiento' : `${n} movimientos`),
   noMovements: 'No hay movimientos en este tricount.',
+  sortBy: 'Ordenar por',
   sortDate: 'Fecha',
   sortAmount: 'Importe',
   badgeIncome: 'Ingreso',
@@ -97,5 +98,13 @@ export const es = {
   noPending: 'No quedan sugerencias pendientes.',
   namesCount: (n: number) => (n === 1 ? '1 nombre' : `${n} nombres`),
   timesTotal: (count: number, total: string) => `${count} × · ${total}`,
+  search: 'Buscar por nombre',
+  clearSearch: 'Borrar búsqueda',
+  rowsSummary: (n: number, total: string) =>
+    n === 1 ? `1 movimiento · ${total}` : `${n} movimientos · ${total}`,
+  clearFilters: 'Limpiar filtros',
+  noMatchTitle: 'Nada coincide con tu búsqueda',
+  noMatchBody:
+    'Ningún movimiento cumple la búsqueda y los filtros activos. Prueba con otra palabra o limpia los filtros.',
   refreshCooldown: 'Espera unos segundos antes de volver a actualizar',
 };

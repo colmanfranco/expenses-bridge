@@ -21,3 +21,9 @@ export function isoToMs(iso: string): number {
     return Number.NaN;
   }
 }
+
+// The current plain date of the system time zone as 'YYYY-MM-DD'. Read once by the list screen and
+// injected into the pure filter code, which never reads the clock itself.
+export function todayIso(): string {
+  return Temporal.Now.plainDateISO().toString();
+}

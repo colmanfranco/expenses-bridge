@@ -85,17 +85,19 @@ describe('ExpenseList', () => {
     const user = userEvent.setup();
     render(<ExpenseList ledger={ledger} token={TOKEN} />);
     // queryBy + not.toBeNull keeps the failure message on one line, which RED-evidence parsing needs.
-    const date = screen.queryByRole('button', { name: 'Fecha' }) as HTMLElement;
+    const group = screen.queryByRole('group', { name: 'Ordenar por' }) as HTMLElement;
+    expect(group).not.toBeNull();
+    const date = within(group).queryByRole('radio', { name: 'Fecha' }) as HTMLElement;
     expect(date).not.toBeNull();
-    const amount = screen.queryByRole('button', { name: 'Importe' }) as HTMLElement;
+    const amount = within(group).queryByRole('radio', { name: 'Importe' }) as HTMLElement;
     expect(amount).not.toBeNull();
-    expect(date).toHaveAttribute('aria-pressed', 'true');
-    expect(amount).toHaveAttribute('aria-pressed', 'false');
+    expect(date).toBeChecked();
+    expect(amount).not.toBeChecked();
 
-    await user.click(amount);
+    await user.click(within(group).getByRole('radio', { name: 'Importe' }));
     expect(screen.queryAllByRole('heading', { level: 2 })).toHaveLength(0);
-    expect(amount).toHaveAttribute('aria-pressed', 'true');
-    expect(date).toHaveAttribute('aria-pressed', 'false');
+    expect(amount).toBeChecked();
+    expect(date).not.toBeChecked();
     const rows = screen.getAllByRole('listitem');
     expect(rows).toHaveLength(ledger.rows.length);
     expect(within(rows[0] as HTMLElement).getByText('Alquiler')).toBeInTheDocument();
@@ -105,7 +107,7 @@ describe('ExpenseList', () => {
 
     await user.click(date);
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(2);
-    expect(date).toHaveAttribute('aria-pressed', 'true');
+    expect(date).toBeChecked();
   });
 
   it('shows the name in bold with the date and payer underneath', () => {
