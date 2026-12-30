@@ -96,7 +96,7 @@ describe('paste box to proxy to UI', () => {
     );
   }
 
-  it('(a) loads the allowlisted tricount and shows its title and entry count', async () => {
+  it('(a) loads the allowlisted tricount and shows its title and total', async () => {
     const user = userEvent.setup();
     renderApp();
 
@@ -107,8 +107,8 @@ describe('paste box to proxy to UI', () => {
     await user.click(screen.getByRole('button', { name: 'Cargar' }));
 
     expect(await screen.findByRole('heading', { name: 'Casa (sintético)' })).toBeInTheDocument();
-    // 12 entries upstream, one INACTIVE hidden: 11 rows are listed and counted in the header.
-    expect(screen.getByText('11 movimientos')).toBeInTheDocument();
+    // The header shows no entry count (quick 261230-pqx).
+    expect(screen.queryByText('11 movimientos')).toBeNull();
     expect(screen.getByText(/^Total gastado 930,50\s€$/)).toBeInTheDocument();
     expect(screen.getByText('1 ingreso excluido')).toBeInTheDocument();
     // The list opens on Por mes; the sort control belongs to the full list.
@@ -268,7 +268,7 @@ describe('paste box to proxy to UI', () => {
       expect(await screen.findByRole('heading', { name: 'Casa (sintético)' })).toBeInTheDocument();
     });
 
-    it('shows the expenses when storage is full and Cambiar still leaves the tricount', async () => {
+    it('shows the expenses when storage is full and Volver still leaves the tricount', async () => {
       const user = userEvent.setup();
       vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
         throw new DOMException('full', 'QuotaExceededError');
@@ -281,7 +281,7 @@ describe('paste box to proxy to UI', () => {
       expect(await screen.findByRole('heading', { name: 'Casa (sintético)' })).toBeInTheDocument();
       expect(alertText()).not.toContain('error inesperado');
 
-      await user.click(screen.getByRole('button', { name: 'Cambiar' }));
+      await user.click(screen.getByRole('button', { name: 'Volver' }));
       expect(await screen.findByLabelText('Pega el enlace de tu Tricount')).toBeInTheDocument();
     });
   });
@@ -302,7 +302,7 @@ describe('paste box to proxy to UI', () => {
     browserFetchOverride = () => pending.promise;
     renderApp();
 
-    await user.click(await screen.findByRole('button', { name: 'Cambiar' }));
+    await user.click(await screen.findByRole('button', { name: 'Volver' }));
     expect(await screen.findByLabelText('Pega el enlace de tu Tricount')).toBeInTheDocument();
     // Crash recovery (D-24) deletes the stored snapshot the same way while the refresh is in flight.
     localStorage.removeItem(`eb:snap:${TOKEN}`);
