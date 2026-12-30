@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isoToMs, toIsoInstant } from '../../shared/clock.ts';
-import { formatAge } from '../../src/domain/format.ts';
+import { dayLabel, formatAge, formatEur, monthLabel } from '../../src/domain/format.ts';
 
 const NOW = isoToMs('2026-12-29T12:00:00.000Z');
 const SECOND = 1_000;
@@ -35,6 +35,45 @@ describe('formatAge', () => {
   it('never reads "hace 0 min"', () => {
     for (let ms = 0; ms <= 2 * HOUR; ms += 997) {
       expect(formatAge(ago(ms), NOW)).not.toContain('hace 0');
+    }
+  });
+});
+
+describe('formatEur', () => {
+  it.each([
+    [123_450, '1.234,50\u00a0€'],
+    [1_234_550, '12.345,50\u00a0€'],
+    [5, '0,05\u00a0€'],
+    [0, '0,00\u00a0€'],
+    [-5, '-0,05\u00a0€'],
+    [-123_450, '-1.234,50\u00a0€'],
+  ])('%i gives %j', (minor, expected) => {
+    expect(formatEur(minor)).toBe(expected);
+  });
+});
+
+describe('monthLabel and dayLabel', () => {
+  it('names the month and year without "de"', () => {
+    expect(monthLabel('2026-12')).toBe('diciembre 2026');
+    expect(monthLabel('2025-05')).toBe('mayo 2025');
+  });
+
+  it('writes a short day label', () => {
+    expect(dayLabel('2026-12-29')).toBe('29 dic');
+    expect(dayLabel('2025-05-07')).toBe('7 may');
+  });
+
+  it('does not move with the process time zone', () => {
+    const original = process.env.TZ;
+    try {
+      for (const zone of ['Pacific/Kiritimati', 'Pacific/Pago_Pago']) {
+        process.env.TZ = zone;
+        expect(monthLabel('2026-12')).toBe('diciembre 2026');
+        expect(dayLabel('2026-12-01')).toBe('1 dic');
+      }
+    } finally {
+      if (original === undefined) delete process.env.TZ;
+      else process.env.TZ = original;
     }
   });
 });

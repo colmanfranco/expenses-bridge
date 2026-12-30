@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { nowMs } from '../shared/clock.ts';
 import { useSnapshot } from './data/useSnapshot.ts';
 import { formatAge } from './domain/format.ts';
+import { normalize } from './domain/normalize.ts';
+import { ExpenseList } from './features/expenses/ExpenseList.tsx';
 import { Header } from './features/expenses/Header.tsx';
 import { StaleBanner } from './features/expenses/StaleBanner.tsx';
 import { PasteBox } from './features/setup/PasteBox.tsx';
@@ -14,6 +16,7 @@ export function App() {
   const token = pendingToken ?? activeToken;
   const query = useSnapshot(token);
   const setActiveToken = useAppStore((state) => state.setActiveToken);
+  const ledger = useMemo(() => (query.data ? normalize(query.data) : null), [query.data]);
 
   // Submitting the same token again after a failure must retry, since the query key is unchanged.
   const submit = (next: string) => {
@@ -21,7 +24,7 @@ export function App() {
     else setPendingToken(next);
   };
 
-  if (!query.data) {
+  if (!query.data || !ledger) {
     const remembered = token !== null && pendingToken === null;
     // D-07: a remembered tricount with nothing saved gets the message in place of the data.
     if (remembered && query.error) {
@@ -74,6 +77,7 @@ export function App() {
         />
       )}
       <p>{es.entries(query.data.entries.length)}</p>
+      <ExpenseList ledger={ledger} />
     </main>
   );
 }

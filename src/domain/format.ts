@@ -16,3 +16,34 @@ export function formatAge(fromIso: string, nowMs: number): string {
   if (elapsed < DAY_MS) return relative.format(-Math.floor(elapsed / HOUR_MS), 'hour');
   return relative.format(-Math.floor(elapsed / DAY_MS), 'day');
 }
+
+// es-ES leaves four-digit numbers ungrouped unless asked (Pitfall 3); a non-breaking space
+// precedes the euro sign.
+const eur = new Intl.NumberFormat('es-ES', {
+  style: 'currency',
+  currency: 'EUR',
+  useGrouping: 'always',
+});
+
+// Minor units to text through an exact decimal string, so no float division is involved.
+export function formatEur(minor: number): string {
+  const abs = Math.abs(minor);
+  const sign = minor < 0 ? '-' : '';
+  const decimal = `${sign}${Math.trunc(abs / 100)}.${String(abs % 100).padStart(2, '0')}`;
+  return eur.format(decimal as `${number}`);
+}
+
+// Month name alone plus the year ('diciembre 2026'): the long month-and-year pattern of es-ES
+// reads 'diciembre de 2026' (Pitfall 4). A PlainDate (ISO calendar) formats without any time zone.
+export function monthLabel(yearMonth: string): string {
+  const { year, month } = Temporal.PlainYearMonth.from(yearMonth);
+  const name = Temporal.PlainDate.from({ year, month, day: 1 }).toLocaleString('es-ES', {
+    month: 'long',
+  });
+  return `${name} ${year}`;
+}
+
+// 'YYYY-MM-DD' as '29 dic'.
+export function dayLabel(day: string): string {
+  return Temporal.PlainDate.from(day).toLocaleString('es-ES', { day: 'numeric', month: 'short' });
+}

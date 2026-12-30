@@ -32,6 +32,7 @@ export const es = {
   load: 'Cargar',
   loading: 'Cargando…',
   entries: (n: number) => (n === 1 ? '1 movimiento' : `${n} movimientos`),
+  noMovements: 'No hay movimientos en este tricount.',
   loadingExpenses: 'Cargando gastos…',
   // D-07: `reason` comes from errorMessage and already ends with a period.
   staleBanner: (reason: string, age: string) =>
