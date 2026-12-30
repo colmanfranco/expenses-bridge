@@ -5,6 +5,7 @@ import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
 import { type Ledger, normalize } from '../../domain/normalize.ts';
 import { useTagsStore } from '../../state/tagsStore.ts';
+import { CategorySheet } from './CategorySheet.tsx';
 import { ExpenseList } from './ExpenseList.tsx';
 
 const TOKEN = 'tSYNTH12345';
@@ -270,6 +271,117 @@ describe('CategorySheet', () => {
       const stored = JSON.parse(localStorage.getItem('eb:tags') as string);
       expect(stored.state.byToken[TOKEN].exceptions['x-2']).toBe('std:ocio');
       expect(stored.state.byToken[TOKEN].nameRules.lorem).toBe('std:restaurantes');
+    });
+
+    const open = async (user: ReturnType<typeof userEvent.setup>, index: number) =>
+      user.click(rowButton(index));
+    const pick = async (user: ReturnType<typeof userEvent.setup>, label: string) =>
+      user.click(within(screen.getByRole('dialog')).getByRole('button', { name: label }));
+    const stored = () => JSON.parse(localStorage.getItem('eb:tags') as string).state.byToken[TOKEN];
+
+    it('Todos puts the opener back on the rule and leaves other exceptions alone', async () => {
+      const user = userEvent.setup();
+      const ledger = inline([
+        entry('x-1', 'Lorem', '2026-12-03'),
+        entry('x-2', 'Lorem', '2026-12-02'),
+        entry('x-3', 'Lorem', '2026-12-01'),
+      ]);
+      render(<ExpenseList ledger={ledger} token={TOKEN} />);
+      await open(user, 1);
+      await user.click(screen.getByRole('radio', { name: 'Solo este' }));
+      await pick(user, 'Ocio');
+      await open(user, 2);
+      await user.click(screen.getByRole('radio', { name: 'Solo este' }));
+      await pick(user, 'Salud');
+      expect(stored().exceptions).toEqual({ 'x-2': 'std:ocio', 'x-3': 'std:salud' });
+
+      await open(user, 1);
+      expect(screen.getByRole('radio', { name: /^Todos/ })).toBeChecked();
+      await pick(user, 'Supermercado');
+      expect(rowButton(0)).toHaveAccessibleName(/^Supermercado, confirmada/);
+      expect(rowButton(1)).toHaveAccessibleName(/^Supermercado, confirmada/);
+      expect(rowButton(2)).toHaveAccessibleName(/^Salud, solo este movimiento/);
+      expect(stored().exceptions).toEqual({ 'x-3': 'std:salud' });
+    });
+
+    it('Solo este stores an exception even when it equals the rule', async () => {
+      const user = userEvent.setup();
+      render(<ExpenseList ledger={pair()} token={TOKEN} />);
+      await open(user, 0);
+      await pick(user, 'Supermercado');
+      await open(user, 0);
+      await user.click(screen.getByRole('radio', { name: 'Solo este' }));
+      await pick(user, 'Supermercado');
+      expect(stored().exceptions['x-1']).toBe('std:supermercado');
+      expect(rowButton(0)).toHaveAccessibleName(/^Supermercado, solo este movimiento/);
+    });
+
+    it('Solo este with Sin categoría stores none and keeps the rule for the others', async () => {
+      const user = userEvent.setup();
+      render(<ExpenseList ledger={pair()} token={TOKEN} />);
+      await open(user, 0);
+      await pick(user, 'Supermercado');
+      await open(user, 0);
+      await user.click(screen.getByRole('radio', { name: 'Solo este' }));
+      await pick(user, 'Sin categoría');
+      expect(stored().exceptions['x-1']).toBe('none');
+      expect(rowButton(0)).toHaveAccessibleName(/^Sin categoría, solo este movimiento/);
+      expect(rowButton(1)).toHaveAccessibleName(/^Supermercado, confirmada/);
+    });
+
+    it('counts only unlocked rows and never changes a Tricount-locked row', async () => {
+      const user = userEvent.setup();
+      const ledger = inline([
+        entry('x-1', 'Lorem', '2026-12-03'),
+        entry('x-2', 'Lorem', '2026-12-02'),
+        { ...entry('x-3', 'Lorem', '2026-12-01'), category: 'TRANSPORT' },
+      ]);
+      render(<ExpenseList ledger={ledger} token={TOKEN} />);
+      await open(user, 0);
+      expect(screen.getByRole('radio', { name: 'Todos "Lorem" (2)' })).toBeChecked();
+      await pick(user, 'Ocio');
+      expect(rowButton(1)).toHaveAccessibleName(/^Ocio, confirmada/);
+      const locked = screen.getAllByRole('listitem')[2] as HTMLElement;
+      expect(within(locked).getByText('Transporte')).toBeInTheDocument();
+      expect(within(locked).queryByText('Ocio')).toBeNull();
+    });
+
+    it('shows a markup-like name as text in the Todos segment', async () => {
+      const user = userEvent.setup();
+      const markup = '<img src=x onerror=alert(1)>';
+      const { container } = render(
+        <ExpenseList ledger={inline([entry('m1', markup, '2026-12-02')])} token={TOKEN} />,
+      );
+      await open(user, 0);
+      const radio = screen.getByRole('radio', { name: `Todos "${markup}" (1)` });
+      expect(radio.parentElement).toHaveTextContent(`Todos "${markup}" (1)`);
+      expect(container.querySelector('img')).toBeNull();
+      expect(document.querySelector('img')).toBeNull();
+    });
+
+    it('clamps a 60-character name in the title and truncates the Todos segment', async () => {
+      const user = userEvent.setup();
+      const long = 'Lorem ipsum dolor sit amet consectetur adipiscing elit sed do'.slice(0, 60);
+      render(<ExpenseList ledger={inline([entry('l1', long, '2026-12-02')])} token={TOKEN} />);
+      await open(user, 0);
+      expect(screen.getByRole('heading', { name: `Categoría de «${long}»` })).toHaveClass(
+        'line-clamp-2',
+      );
+      const radio = screen.getByRole('radio', { name: `Todos "${long}" (1)` });
+      expect(radio.parentElement?.querySelector('span')).toHaveClass('truncate');
+    });
+
+    it('offers no scope toggle in a sheet opened without scopeCount', () => {
+      render(
+        <CategorySheet
+          name="Lorem"
+          currentId={null}
+          custom={[]}
+          onPick={() => {}}
+          onClose={() => {}}
+        />,
+      );
+      expect(screen.queryByRole('radio')).toBeNull();
     });
   });
 });
