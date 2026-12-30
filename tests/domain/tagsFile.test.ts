@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { tagsDataSchema } from '../../src/domain/tags.ts';
-import { exportFileName, serializeTags, tagsFileSchema } from '../../src/domain/tagsFile.ts';
+import {
+  exportFileName,
+  importCounts,
+  parseTagsFile,
+  serializeTags,
+  TAGS_FILE_MAX_BYTES,
+  tagsFileSchema,
+} from '../../src/domain/tagsFile.ts';
 import storedFixture from '../fixtures/tags.v1.json';
 import fileFixture from '../fixtures/tags-file.v1.json';
 
@@ -23,5 +30,112 @@ describe('serializeTags and exportFileName (STOR-02)', () => {
 
   it('names the file after the day', () => {
     expect(exportFileName('2026-12-30')).toBe('expenses-bridge-tags-2026-12-30.json');
+  });
+});
+
+const fixtureText = JSON.stringify(fileFixture);
+const envelope = (version: number, data: unknown) =>
+  JSON.stringify({ app: 'expenses-bridge', kind: 'tags', version, exportedAt: EXPORTED_AT, data });
+const emptyData = { customCategories: [], nameRules: {}, exceptions: {}, excluded: [] };
+
+describe('parseTagsFile (STOR-02, STOR-01)', () => {
+  it('reads the committed v1 file into the fixture data', () => {
+    expect(parseTagsFile(fixtureText)).toEqual({ ok: true, data: fileFixture.data });
+  });
+
+  it('refuses text over the byte cap, counting UTF-8 bytes', () => {
+    expect(parseTagsFile('x'.repeat(TAGS_FILE_MAX_BYTES + 1))).toEqual({
+      ok: false,
+      reason: 'too-large',
+    });
+    // 400000 euro signs are 400000 characters but 1200000 bytes.
+    expect(parseTagsFile('€'.repeat(400_000))).toEqual({ ok: false, reason: 'too-large' });
+  });
+
+  it('tells text that is not JSON from JSON of the wrong shape', () => {
+    expect(parseTagsFile('no es json')).toEqual({ ok: false, reason: 'unreadable' });
+    expect(parseTagsFile('[]')).toEqual({ ok: false, reason: 'shape' });
+    expect(parseTagsFile('null')).toEqual({ ok: false, reason: 'shape' });
+    expect(parseTagsFile(JSON.stringify({ app: 'other', kind: 'tags', version: 1 }))).toEqual({
+      ok: false,
+      reason: 'shape',
+    });
+  });
+
+  it('names a file from a newer app version, whatever else it holds', () => {
+    expect(parseTagsFile(envelope(2, emptyData))).toEqual({ ok: false, reason: 'newer-version' });
+    expect(parseTagsFile(envelope(2, 'future shape'))).toEqual({
+      ok: false,
+      reason: 'newer-version',
+    });
+  });
+
+  it('refuses a label of 41 code points but accepts 40', () => {
+    const category = (label: string) => ({
+      id: 'cus:00000000-0000-4000-8000-000000000002',
+      label,
+      color: 'teal',
+    });
+    const withLabel = (label: string) =>
+      envelope(1, { ...emptyData, customCategories: [category(label)] });
+    expect(parseTagsFile(withLabel('😀'.repeat(41)))).toEqual({ ok: false, reason: 'shape' });
+    expect(parseTagsFile(withLabel('😀'.repeat(40))).ok).toBe(true);
+  });
+
+  it('refuses a rule or an exception that points to an unknown custom category', () => {
+    const missing = 'cus:00000000-0000-4000-8000-0000000000ff';
+    expect(parseTagsFile(envelope(1, { ...emptyData, nameRules: { lorem: missing } }))).toEqual({
+      ok: false,
+      reason: 'dangling',
+    });
+    expect(parseTagsFile(envelope(1, { ...emptyData, exceptions: { 'e-1': missing } }))).toEqual({
+      ok: false,
+      reason: 'dangling',
+    });
+    expect(
+      parseTagsFile(envelope(1, { ...emptyData, nameRules: { lorem: 'none', ipsum: 'std:hogar' } }))
+        .ok,
+    ).toBe(true);
+  });
+
+  it('refuses a rule that points to an unknown predefined id', () => {
+    expect(parseTagsFile(envelope(1, { ...emptyData, nameRules: { lorem: 'std:nope' } }))).toEqual({
+      ok: false,
+      reason: 'dangling',
+    });
+  });
+
+  it('drops a __proto__ key and keeps constructor as an own key', () => {
+    const text =
+      '{"app":"expenses-bridge","kind":"tags","version":1,"exportedAt":"x","data":' +
+      '{"customCategories":[],"nameRules":{"__proto__":"std:hogar","constructor":"std:ocio"},' +
+      '"exceptions":{},"excluded":[]}}';
+    const result = parseTagsFile(text);
+    if (!result.ok) throw new Error(`expected ok, got ${result.reason}`);
+    expect(Object.hasOwn(result.data.nameRules, 'constructor')).toBe(true);
+    expect(Object.hasOwn(result.data.nameRules, '__proto__')).toBe(false);
+    expect(result.data.nameRules.constructor).toBe('std:ocio');
+  });
+
+  it('never throws, whatever the text', () => {
+    for (const text of ['', '{', '"x"', '1', '{"version":1}', '\u0000']) {
+      expect(() => parseTagsFile(text)).not.toThrow();
+    }
+  });
+
+  it('parses the same text to deep-equal data, and exports re-import cleanly', () => {
+    expect(parseTagsFile(fixtureText)).toEqual(parseTagsFile(fixtureText));
+    expect(parseTagsFile(serializeTags(tags, EXPORTED_AT))).toEqual({ ok: true, data: tags });
+  });
+});
+
+describe('importCounts', () => {
+  it('counts rules, exceptions and custom categories', () => {
+    expect(importCounts(tags)).toEqual({ rules: 3, exceptions: 1, categories: 1 });
+    expect(importCounts(tagsDataSchema.parse(emptyData))).toEqual({
+      rules: 0,
+      exceptions: 0,
+      categories: 0,
+    });
   });
 });
