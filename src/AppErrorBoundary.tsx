@@ -21,9 +21,14 @@ export class AppErrorBoundary extends Component<
 
   // Remounting App empties its paste state, and with no remembered token it shows the paste box (D-01).
   backToStart = () => {
-    const token = useAppStore.getState().activeToken;
-    if (token) browserStorage.removeItem(snapshotKey(token));
-    useAppStore.getState().setActiveToken(null);
+    // A pasted link is not remembered until its fetch succeeds, so the crashing tricount may be only the
+    // viewed one; drop the snapshot of each.
+    const { activeToken, viewedToken, setActiveToken, setViewedToken } = useAppStore.getState();
+    for (const token of new Set([activeToken, viewedToken])) {
+      if (token) browserStorage.removeItem(snapshotKey(token));
+    }
+    setActiveToken(null);
+    setViewedToken(null);
     this.props.onReset?.();
     this.setState({ failed: false });
   };

@@ -16,17 +16,22 @@ export function App() {
   const token = pendingToken ?? activeToken;
   const query = useSnapshot(token);
   const setActiveToken = useAppStore((state) => state.setActiveToken);
+  const setViewedToken = useAppStore((state) => state.setViewedToken);
   const ledger = useMemo(() => (query.data ? normalize(query.data) : null), [query.data]);
 
   // Submitting the same token again after a failure must retry, since the query key is unchanged.
   const submit = (next: string) => {
     if (next === token) void query.refetch();
-    else setPendingToken(next);
+    else {
+      setViewedToken(next);
+      setPendingToken(next);
+    }
   };
 
   const change = () => {
     // D-03: only the remembered token is cleared; every stored snapshot stays.
     setActiveToken(null);
+    setViewedToken(null);
     setPendingToken(null);
   };
 

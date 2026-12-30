@@ -6,6 +6,10 @@ import { browserStorage } from '../storage/browserStorage.ts';
 type AppState = {
   activeToken: string | null;
   setActiveToken: (token: string | null) => void;
+  // The tricount on screen, which a pasted link makes before it is remembered. Not persisted: only crash
+  // recovery reads it, to delete the snapshot that was being rendered.
+  viewedToken: string | null;
+  setViewedToken: (token: string | null) => void;
 };
 
 // Only the remembered share token lives here. The snapshot has its own disposable key (eb:snap:<token>)
@@ -15,6 +19,8 @@ export const useAppStore = create<AppState>()(
     (set) => ({
       activeToken: null,
       setActiveToken: (token) => set({ activeToken: token }),
+      viewedToken: null,
+      setViewedToken: (token) => set({ viewedToken: token }),
     }),
     {
       name: 'eb:app',

@@ -12,6 +12,14 @@ function FlakyApp() {
   return app.Real ? <app.Real /> : null;
 }
 
+// Stands in for the expense list: throws while `crash` holds, so a crash can happen after the first commit
+// (with data already in the query cache), which FlakyApp cannot reproduce.
+const list: { crash: boolean } = { crash: true };
+function FlakyList() {
+  if (list.crash) throw new Error('list failed tSYNTH12345');
+  return <p>lista visible</p>;
+}
+
 // main.tsx renders on its own (outside RTL's render), so each case imports it fresh into a new #root.
 // With no Temporal global, a successful import also proves no statically imported module touches
 // Temporal at load time (the support check in main.tsx runs after every static import).
@@ -29,6 +37,7 @@ describe('boot', () => {
 
   afterEach(() => {
     vi.doUnmock('./App.tsx');
+    vi.doUnmock('./features/expenses/ExpenseList.tsx');
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -80,6 +89,32 @@ describe('boot', () => {
     expect(localStorage.getItem('eb:app')).not.toContain('tSYNTH12345');
     // D-24 (the exception to keeping snapshots, D-03): crash recovery also deletes the crashed
     // tricount's snapshot, so pasting the same link fetches fresh data; other tricounts' snapshots stay.
+    expect(localStorage.getItem('eb:snap:tSYNTH12345')).toBeNull();
+    expect(localStorage.getItem('eb:snap:tSYNTH67890')).toBe(seededSnapshot);
+  });
+
+  it('crash recovery deletes the snapshot of a pasted tricount that was never remembered', async () => {
+    const seededSnapshot = JSON.stringify({
+      v: 1,
+      data: { savedAtMs: 1798538400000, snapshot: syntheticSnapshot },
+    });
+    // Like after "Cambiar": no remembered token, but the stored snapshot (D-03) is still there.
+    localStorage.setItem('eb:snap:tSYNTH12345', seededSnapshot);
+    localStorage.setItem('eb:snap:tSYNTH67890', seededSnapshot);
+
+    list.crash = true;
+    vi.doMock('./features/expenses/ExpenseList.tsx', () => ({ ExpenseList: FlakyList }));
+
+    await import('./main.tsx');
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText(es.pasteLabel), 'tSYNTH12345');
+    await user.click(screen.getByRole('button', { name: es.load }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(es.crashed);
+    list.crash = false;
+    await user.click(screen.getByRole('button', { name: es.backToStart }));
+
+    expect(await screen.findByLabelText(es.pasteLabel)).toBeInTheDocument();
     expect(localStorage.getItem('eb:snap:tSYNTH12345')).toBeNull();
     expect(localStorage.getItem('eb:snap:tSYNTH67890')).toBe(seededSnapshot);
   });
