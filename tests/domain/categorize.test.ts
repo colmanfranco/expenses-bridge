@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../shared/snapshot.ts';
 import { PREDEFINED_CATEGORIES } from '../../src/domain/categories.ts';
-import { categorizeRows } from '../../src/domain/categorize.ts';
+import { categorizeRows, scopeCount } from '../../src/domain/categorize.ts';
 import { nameKey } from '../../src/domain/names.ts';
 import { type LedgerRow, normalize } from '../../src/domain/normalize.ts';
-import { assignName, EMPTY_TAGS, type TagsData } from '../../src/domain/tags.ts';
+import { assignName, EMPTY_TAGS, setException, type TagsData } from '../../src/domain/tags.ts';
 import syntheticSnapshot from '../fixtures/synthetic-snapshot.json';
 
 const snapshot = snapshotSchema.parse(syntheticSnapshot);
@@ -118,5 +118,78 @@ describe('categorizeRows by name rule: normalize -> nameKey -> tags -> resolver 
     expect(resolved.map((r) => r.id)).toEqual(rows.map((r) => r.id));
     expect(rows).toEqual(rowsCopy);
     expect(tags).toEqual(tagsCopy);
+  });
+});
+
+describe('per-expense exception (D-02, D-06)', () => {
+  const rows = rowsOf([
+    entry({ id: 'a', description: 'Lorem' }),
+    entry({ id: 'b', description: 'Lorem' }),
+    entry({ id: 'c', description: 'Ipsum' }),
+  ]);
+  const ruled = assignName(EMPTY_TAGS, nameKey('Lorem'), 'std:ocio');
+  const resolve = (tags: TagsData, id: string) =>
+    categorizeRows(rows, tags).find((r) => r.id === id);
+
+  it('beats the name rule', () => {
+    expect(resolve(setException(ruled, 'a', 'std:salud'), 'a')).toMatchObject({
+      categoryId: 'std:salud',
+      source: 'exception',
+    });
+    expect(resolve(setException(ruled, 'a', 'std:salud'), 'b')).toMatchObject({
+      categoryId: 'std:ocio',
+      source: 'rule',
+    });
+  });
+
+  it("resolves an exception to 'none' as an explicit Sin categoría", () => {
+    expect(resolve(setException(ruled, 'a', 'none'), 'a')).toMatchObject({
+      categoryId: 'none',
+      source: 'exception',
+    });
+  });
+
+  it('falls back to the name level when the exception id is dangling', () => {
+    expect(resolve(setException(ruled, 'a', 'cus:gone'), 'a')).toMatchObject({
+      categoryId: 'std:ocio',
+      source: 'rule',
+    });
+  });
+
+  it('keeps the pinned category after the rule changes, even if it equalled the old rule', () => {
+    const pinned = setException(ruled, 'a', 'std:ocio');
+    const changed = assignName(pinned, nameKey('Lorem'), 'std:salud');
+    expect(resolve(changed, 'a')).toMatchObject({ categoryId: 'std:ocio', source: 'exception' });
+    expect(resolve(changed, 'b')).toMatchObject({ categoryId: 'std:salud', source: 'rule' });
+  });
+
+  it("hands a row back to the rule when 'Todos' is chosen on it", () => {
+    const pinned = setException(setException(ruled, 'a', 'std:salud'), 'b', 'std:hogar');
+    const all = assignName(pinned, nameKey('Lorem'), 'std:deporte', 'a');
+    expect(resolve(all, 'a')).toMatchObject({ categoryId: 'std:deporte', source: 'rule' });
+    expect(resolve(all, 'b')).toMatchObject({ categoryId: 'std:hogar', source: 'exception' });
+  });
+
+  it("does not resolve an entry id 'constructor' through an inherited property", () => {
+    const odd = rowsOf([entry({ id: 'constructor', description: 'Lorem' })]);
+    expect(categorizeRows(odd, EMPTY_TAGS)[0]).toMatchObject({
+      categoryId: 'none',
+      source: 'none',
+    });
+  });
+});
+
+describe('scopeCount', () => {
+  it('counts the expense rows of a name and ignores income rows and other names', () => {
+    const rows = rowsOf([
+      entry({ id: 'a', description: 'Lorem' }),
+      entry({ id: 'b', description: 'lorem' }),
+      entry({ id: 'c', description: 'Lorem', typeTransaction: 'INCOME' }),
+      entry({ id: 'd', description: 'Ipsum' }),
+    ]);
+    const resolved = categorizeRows(rows, EMPTY_TAGS);
+    expect(scopeCount(resolved, nameKey('Lorem'))).toBe(2);
+    expect(scopeCount(resolved, nameKey('Ipsum'))).toBe(1);
+    expect(scopeCount(resolved, nameKey('Nada'))).toBe(0);
   });
 });
