@@ -69,11 +69,11 @@ Plans:
   4. User can create and rename a custom category with a color and use it like a predefined one; deleting it shows how many expenses use it and moves them to a chosen category (default "Sin categoría"), while predefined categories offer no delete.
   5. Tags survive a page reload and a refresh from Tricount, and user can export them to a JSON file and import that file on the partner's device to get the same categories and assignments.
 **Notes**: Tune the keyword suggestion table against the real distinct-name list from the Phase 1 fixture.
-**Plans**: 14 plans
+**Plans**: 1/14 plans executed
 
 Plans:
 **Wave 1**
-- [ ] 02-01-PLAN.md — Tracer contract: Tricount category and custom text travel through the proxy snapshot into every ledger row
+- [x] 02-01-PLAN.md — Tracer contract: Tricount category and custom text travel through the proxy snapshot into every ledger row
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 02-02-PLAN.md — Categorization resolver: name key, category catalog, tags reducers, Tricount > exception > rule > none precedence (SHOPPING/INSURANCE/OTHER unmapped)
@@ -133,5 +133,5 @@ Phases execute in numeric order: 1 → 2 → 3
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Live Tricount Expenses | 9/9 | Complete    | 2026-12-30 |
-| 2. Categorize Expenses | 0/TBD | Not started | - |
+| 2. Categorize Expenses | 1/14 | In Progress | - |
 | 3. Spending Insights | 0/TBD | Not started | - |
