@@ -6,7 +6,7 @@ categorize them, and shows where the money goes.
 
 The UI is in Spanish. It's built for a two-person tricount (household expenses).
 
-> **Status:** in planning. No application code yet. See [Roadmap](#roadmap).
+> **Status:** Phase 1 (live Tricount expenses) is in progress. See [Roadmap](#roadmap).
 
 ## What it does
 
@@ -53,7 +53,7 @@ on Vercel. Details are in [`.planning/research/STACK.md`](.planning/research/STA
 
 | Phase | Delivers | Status |
 |-------|----------|--------|
-| 1. Live Tricount Expenses | Registration script, read-only proxy, live expense list that matches Tricount to the cent | Planning |
+| 1. Live Tricount Expenses | Registration script, read-only proxy, live expense list that matches Tricount to the cent | In progress |
 | 2. Categorize Expenses | Predefined and custom categories, tagging by name with exceptions, suggestions, tag export/import | Not started |
 | 3. Spending Insights | Charts by category, month and payer, with filters, averages and trends | Not started |
 
@@ -62,8 +62,75 @@ The project is planned and built with [GSD Core](https://github.com/open-gsd/gsd
 
 ## Setup
 
-Setup instructions (registration script, environment variables, local development)
-will be added as Phase 1 is built.
+Requires Node 24. The committed `.npmrc` pins the public npm registry.
+
+```bash
+npm install
+npm run hooks:install   # once per clone: every commit runs the staged-files gate (blocks .private/, .env*, credential and capture files)
+```
+
+## Registration (one time)
+
+The app talks to Tricount with its own registered installation, created once by a
+local script. Credentials never go through the repo or any chat.
+
+1. Production: `npm run register` writes `.private/tricount-creds.env`
+   (`TRICOUNT_APP_ID`, `TRICOUNT_DEVICE_TOKEN`).
+2. Development, a separate installation so dev and prod never share a device token:
+   `npm run register -- --out .private/tricount-creds.dev.env`, then add one line to
+   that file with your sharing link's token: `TRICOUNT_ALLOWED_TOKENS=<token>`.
+
+Registration is one-way: the installation UUID registers only once, and the script
+refuses to overwrite an existing file. Open the files in your editor, not in a
+terminal or chat, and keep the device token in a password manager. If the device
+token is lost, register a new installation and update Vercel.
+
+`.private/` is git-ignored. Never commit it.
+
+## Environment variables
+
+Set in Vercel (Project, Settings, Environment Variables) for Production and Preview.
+Existing deployments keep their old values, so **any change needs a redeploy**.
+Never give these a `VITE_` prefix: Vite would put them in the public browser bundle.
+
+| Variable | Type | Notes |
+|----------|------|-------|
+| `TRICOUNT_APP_ID` | Secret | From `.private/tricount-creds.env` |
+| `TRICOUNT_DEVICE_TOKEN` | Secret | From `.private/tricount-creds.env` |
+| `TRICOUNT_ALLOWED_TOKENS` | Secret | Comma-separated tricount tokens the proxy serves. Share tokens act as bearer secrets, so this is a Secret |
+| `TRICOUNT_USER_AGENT` | Config, optional | Leave unset to use the code default. Set only to fix a 422 (see below) |
+
+## Local development
+
+```bash
+npm run dev                  # serves .private/snapshot.json, or the synthetic fixture if it does not exist
+TRICOUNT_LIVE=1 npm run dev  # runs the real proxy handler with the dev installation (.private/tricount-creds.dev.env)
+```
+
+## Fixing a 422 (stale User-Agent)
+
+Tricount rejects clients that look outdated. The app then shows a message that
+Tricount rejected the app version and keeps the last data it had. No code change is
+needed:
+
+1. In Vercel, set `TRICOUNT_USER_AGENT` (type Config) to
+   `com.bunq.tricount.android:RELEASE:<app version>:<build>:ANDROID:<android version>:C`,
+   using the current Tricount Android app version.
+2. Redeploy Production. Environment edits reach the function only through a new
+   deployment.
+3. Run `npm run smoke`; it should pass with 200.
+
+## Adding a tricount
+
+Append its token to `TRICOUNT_ALLOWED_TOKENS` (comma-separated) and redeploy.
+
+## Checks
+
+- `npm run smoke`: runs the lock-down matrix against the deployed app (405, 400, 400,
+  403, and 200 twice). It reads the token from the dev credentials file and never
+  prints it.
+- `npm run check:bundle`: builds, then scans `dist/` for upstream markers and for any
+  credential or allowlisted token value. It needs both credential files.
 
 ## Credits and disclaimer
 
