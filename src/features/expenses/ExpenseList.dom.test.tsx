@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
@@ -317,5 +317,39 @@ describe('keyword suggestion pill (CAT-05, D-13)', () => {
     expect(after).not.toHaveClass('border-dashed');
     expect(after).toHaveClass('bg-(--cat)');
     expect(within(after).queryByText('?')).toBeNull();
+  });
+});
+
+describe('a category filter whose category was deleted (WR-02)', () => {
+  const CUSTOM_ID = 'cus:00000000-0000-4000-8000-000000000001';
+
+  it('falls back to all categories, in the select, the count and the list', async () => {
+    const user = userEvent.setup();
+    await seedTags({
+      customCategories: [{ id: CUSTOM_ID, label: 'Mascotas', color: 'blue' }],
+      nameRules: { lorem: CUSTOM_ID },
+    });
+    render(
+      <ExpenseList
+        ledger={inline([
+          entry('x-1', 'Lorem', '2026-12-02 10:00:00.000000'),
+          entry('x-2', 'Ipsum', '2026-12-01 10:00:00.000000'),
+        ])}
+        token={TOKEN}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Filtros' }));
+    await user.selectOptions(screen.getByLabelText('Categoría'), 'Mascotas');
+    expect(screen.getByRole('button', { name: 'Filtros (1)' })).toBeInTheDocument();
+    expect(screen.queryAllByText('Ipsum')).toHaveLength(0);
+
+    // The Categorías screen deletes the category while the filter is still set.
+    act(() => useTagsStore.getState().deleteCategory(TOKEN, CUSTOM_ID, 'none'));
+
+    expect(screen.getByRole('button', { name: 'Filtros' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Categoría')).toHaveValue('');
+    expect(screen.queryByText('Nada coincide con tu búsqueda')).toBeNull();
+    expect(screen.getAllByText('Ipsum').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Lorem').length).toBeGreaterThan(0);
   });
 });

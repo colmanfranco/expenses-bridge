@@ -54,7 +54,7 @@ export function ExpenseList({
   const [view, setView] = useState<View>('rows');
   const [todayValue] = useState(() => today ?? todayIso());
   // Search and filters are plain state of the list: never persisted, reset on reload (D-07).
-  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [chosenFilters, setFilters] = useState(EMPTY_FILTERS);
   const tags = useTags(token);
   const assignName = useTagsStore((s) => s.assignName);
   const setException = useTagsStore((s) => s.setException);
@@ -68,8 +68,17 @@ export function ExpenseList({
   // Derived over every row: the strip ignores any filter and nothing here is stored (D-12).
   const pending = useMemo(() => pendingSuggestions(rows), [rows]);
   const months = useMemo(() => periodMonths(rows), [rows]);
-  const visible = useMemo(() => filterRows(rows, filters, todayValue), [rows, filters, todayValue]);
   const known = useMemo(() => resolveContext(tags.customCategories).known, [tags.customCategories]);
+  // A category deleted on the Categorías screen can still be the chosen filter. The select has no
+  // option for it and shows "Todas", so it counts as unset: derived here, never synced into state.
+  const filters = useMemo(
+    () =>
+      chosenFilters.categoryId !== null && !known.has(chosenFilters.categoryId)
+        ? { ...chosenFilters, categoryId: null }
+        : chosenFilters,
+    [chosenFilters, known],
+  );
+  const visible = useMemo(() => filterRows(rows, filters, todayValue), [rows, filters, todayValue]);
   const groups = useMemo(
     () => groupByName(visible, (key) => resolveNameLevel(key, tags, known)),
     [visible, tags, known],
