@@ -119,6 +119,45 @@ describe('register', () => {
     expect(lines.join('\n')).toContain('HTTP 500');
   });
 
+  it('tells the user to delete the PENDING file when the request throws, and when it is run again', async () => {
+    const outPath = join(dir, 'creds.env');
+    const failing = (async () => {
+      throw new Error('network down');
+    }) as typeof fetch;
+    const first: string[] = [];
+
+    await expect(
+      register({ outPath, userAgent: 'ua/1', fetch: failing, log: (line) => first.push(line) }),
+    ).rejects.toThrow('network down');
+
+    expect(first.join('\n')).toContain('network down');
+    expect(first.join('\n')).toContain(`delete ${outPath}`);
+
+    const { calls, stub } = recordingStub(() => json(REGISTER_OK));
+    const second: string[] = [];
+    await expect(
+      register({ outPath, userAgent: 'ua/1', fetch: stub, log: (line) => second.push(line) }),
+    ).rejects.toThrow();
+
+    expect(calls).toHaveLength(0);
+    expect(second.join('\n')).toContain('incomplete registration');
+    expect(second.join('\n')).not.toContain('keep that file');
+  });
+
+  it('keeps the keep-it advice for a file that holds credentials', async () => {
+    const outPath = join(dir, 'creds.env');
+    const { stub } = recordingStub(() => json(REGISTER_OK));
+    await register({ outPath, userAgent: 'ua/1', fetch: stub, log: () => {} });
+    const lines: string[] = [];
+
+    await expect(
+      register({ outPath, userAgent: 'ua/1', fetch: stub, log: (line) => lines.push(line) }),
+    ).rejects.toThrow();
+
+    expect(lines.join('\n')).toContain('keep that file');
+    expect(lines.join('\n')).not.toContain('incomplete registration');
+  });
+
   it('keeps the default User-Agent in sync with the server config', () => {
     expect(DEFAULT_USER_AGENT).toBe(SERVER_USER_AGENT);
   });
