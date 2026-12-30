@@ -9,7 +9,6 @@ export const REFRESH_COOLDOWN_MS = 30_000;
 
 type Props = {
   title: string;
-  memberNames: string[];
   fetchedAt: string;
   isFetching: boolean;
   onRefresh(): void;
@@ -22,10 +21,9 @@ type Props = {
   clock?: () => number;
 };
 
-// D-02 title and members, D-06 refresh and "Actualizado hace X", D-09 phone-first.
+// D-02 title, D-06 refresh and "Actualizado hace X", D-09 phone-first.
 export function Header({
   title,
-  memberNames,
   fetchedAt,
   isFetching,
   onRefresh,
@@ -59,10 +57,7 @@ export function Header({
 
   return (
     <header className="space-y-1">
-      <div className="flex items-center">
-        <h1 className="text-2xl font-bold">{title}</h1>
-        <p className="text-sm text-gray-600">{memberNames.join(' y ')}</p>
-      </div>
+      <h1 className="text-2xl font-bold">{title}</h1>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
         <button
           type="button"

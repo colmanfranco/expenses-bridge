@@ -32,7 +32,6 @@ function advance(ms: number) {
 // what its case tests.
 const baseProps = {
   title: 'Casa (sintético)',
-  memberNames: ['Persona A', 'Persona B'],
   fetchedAt: toIsoInstant(START - 5 * 60_000),
   isFetching: false,
   onRefresh: () => {},
@@ -74,10 +73,10 @@ describe('Header', () => {
     return { ...view, setFetching: (value: boolean) => view.rerender(element(value)) };
   }
 
-  it('shows the title and both member names', () => {
+  it('shows the title without the member names', () => {
     renderHeader();
     expect(screen.getByRole('heading', { name: 'Casa (sintético)' })).toBeInTheDocument();
-    expect(screen.getByText('Persona A y Persona B')).toBeInTheDocument();
+    expect(screen.queryByText('Persona A y Persona B')).not.toBeInTheDocument();
   });
 
   it('shows how long ago the data was fetched', () => {

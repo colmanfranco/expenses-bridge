@@ -76,7 +76,6 @@ export function App() {
     <main className="mx-auto max-w-2xl space-y-3 p-4">
       <Header
         title={query.data.registry.title}
-        memberNames={query.data.members.map((member) => member.name)}
         fetchedAt={query.data.fetchedAt}
         isFetching={query.isFetching}
         onRefresh={() => void query.refetch()}
