@@ -29,7 +29,7 @@ createRoot(root).render(
   <StrictMode>
     {temporalReady ? (
       <QueryClientProvider client={queryClient}>
-        <AppErrorBoundary>
+        <AppErrorBoundary onReset={() => queryClient.clear()}>
           <App />
         </AppErrorBoundary>
       </QueryClientProvider>

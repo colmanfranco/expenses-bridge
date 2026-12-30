@@ -2,9 +2,17 @@ import { Component, type ReactNode } from 'react';
 import { ErrorScreen } from './features/setup/ErrorScreen.tsx';
 import { es } from './i18n/es.ts';
 import { useAppStore } from './state/appStore.ts';
+import { browserStorage } from './storage/browserStorage.ts';
+import { snapshotKey } from './storage/snapshotCache.ts';
 
-// D-03: only the remembered token is cleared; every stored snapshot stays.
-export class AppErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+// D-24: crash recovery clears the remembered token, deletes that token's stored snapshot and (through
+// onReset) the in-memory query cache, so pasting the same link again loads fresh data instead of
+// re-rendering the data that crashed. Other tricounts' snapshots stay. "Cambiar" is a different path
+// and still keeps every snapshot (D-03).
+export class AppErrorBoundary extends Component<
+  { children: ReactNode; onReset?: () => void },
+  { failed: boolean }
+> {
   state = { failed: false };
 
   static getDerivedStateFromError() {
@@ -13,7 +21,10 @@ export class AppErrorBoundary extends Component<{ children: ReactNode }, { faile
 
   // Remounting App empties its paste state, and with no remembered token it shows the paste box (D-01).
   backToStart = () => {
+    const token = useAppStore.getState().activeToken;
+    if (token) browserStorage.removeItem(snapshotKey(token));
     useAppStore.getState().setActiveToken(null);
+    this.props.onReset?.();
     this.setState({ failed: false });
   };
 

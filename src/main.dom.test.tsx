@@ -59,6 +59,7 @@ describe('boot', () => {
       JSON.stringify({ state: { activeToken: 'tSYNTH12345' }, version: 1 }),
     );
     localStorage.setItem('eb:snap:tSYNTH12345', seededSnapshot);
+    localStorage.setItem('eb:snap:tSYNTH67890', seededSnapshot);
 
     app.crash = true;
     vi.doMock('./App.tsx', async () => {
@@ -77,7 +78,9 @@ describe('boot', () => {
 
     expect(await screen.findByLabelText(es.pasteLabel)).toBeInTheDocument();
     expect(localStorage.getItem('eb:app')).not.toContain('tSYNTH12345');
-    // D-03: only the remembered token is cleared; the stored snapshot stays byte for byte.
-    expect(localStorage.getItem('eb:snap:tSYNTH12345')).toBe(seededSnapshot);
+    // D-24 (the exception to keeping snapshots, D-03): crash recovery also deletes the crashed
+    // tricount's snapshot, so pasting the same link fetches fresh data; other tricounts' snapshots stay.
+    expect(localStorage.getItem('eb:snap:tSYNTH12345')).toBeNull();
+    expect(localStorage.getItem('eb:snap:tSYNTH67890')).toBe(seededSnapshot);
   });
 });
