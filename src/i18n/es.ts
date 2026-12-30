@@ -1,3 +1,4 @@
+import type { PaletteId } from '../domain/categories.ts';
 import type { Source } from '../domain/categorize.ts';
 
 const MALFORMED_LINK =
@@ -124,4 +125,24 @@ export const es = {
     n === 1 ? `1 nombre · ${total}` : `${n} nombres · ${total}`,
   noTaggable: 'No hay gastos que etiquetar en este tricount.',
   refreshCooldown: 'Espera unos segundos antes de volver a actualizar',
+  newCategory: 'Nueva categoría',
+  categoryNameLabel: 'Nombre de la categoría',
+  colorLegend: 'Color',
+  colorName: {
+    red: 'Rojo',
+    orange: 'Naranja',
+    amber: 'Ámbar',
+    lime: 'Lima',
+    green: 'Verde',
+    teal: 'Verde azulado',
+    cyan: 'Cian',
+    blue: 'Azul',
+    indigo: 'Índigo',
+    purple: 'Morado',
+    pink: 'Rosa',
+    stone: 'Marrón',
+  } satisfies Record<PaletteId, string>,
+  createAndAssign: 'Crear y asignar categoría',
+  dontCreate: 'No crear categoría',
+  labelEmpty: 'Escribe un nombre para la categoría.',
 };

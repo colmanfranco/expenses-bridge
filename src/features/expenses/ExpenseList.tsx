@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { todayIso } from '../../../shared/clock.ts';
-import { categoryById } from '../../domain/categories.ts';
+import { type Category, categoryById, type PaletteId } from '../../domain/categories.ts';
 import {
   type CategorizedRow,
   categorizeRows,
@@ -29,6 +29,12 @@ import { NameGroupList } from './NameGroupList.tsx';
 import { ReviewSheet } from './ReviewSheet.tsx';
 import { SuggestionStrip } from './SuggestionStrip.tsx';
 
+// The id is random so categories made at the same time on two devices never collide; it matches
+// the id format of the stored schema (tagsDataSchema).
+function newCategory(label: string, color: PaletteId): Category {
+  return { id: `cus:${crypto.randomUUID()}`, label, color };
+}
+
 type SortBy = 'date' | 'amount';
 type View = 'rows' | 'names';
 
@@ -53,6 +59,7 @@ export function ExpenseList({
   const assignName = useTagsStore((s) => s.assignName);
   const setException = useTagsStore((s) => s.setException);
   const confirmSuggestions = useTagsStore((s) => s.confirmSuggestions);
+  const createCategory = useTagsStore((s) => s.createCategory);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const [target, setTarget] = useState<CategorizedRow | null>(null);
@@ -188,6 +195,15 @@ export function ExpenseList({
             setAnnouncement(es.tagAnnouncement(groupTarget.label, label));
             setGroupTarget(null);
           }}
+          onCreate={(label, color) => {
+            // A new category from the group view writes the name rule, like a pick (D-06).
+            createCategory(token, newCategory(label, color), {
+              scope: 'all',
+              nameKey: groupTarget.nameKey,
+            });
+            setAnnouncement(es.tagAnnouncement(groupTarget.label, label));
+            setGroupTarget(null);
+          }}
           onClose={() => setGroupTarget(null)}
         />
       )}
@@ -206,6 +222,17 @@ export function ExpenseList({
             if (scope === 'one') setException(token, target.id, id);
             else assignName(token, target.nameKey, id, target.id);
             const label = categoryById(id, tags.customCategories)?.label ?? es.uncategorized;
+            setAnnouncement(es.tagAnnouncement(target.name, label));
+            setTarget(null);
+          }}
+          onCreate={(label, color, scope) => {
+            createCategory(
+              token,
+              newCategory(label, color),
+              scope === 'one'
+                ? { scope: 'one', rowId: target.id }
+                : { scope: 'all', nameKey: target.nameKey, fromRowId: target.id },
+            );
             setAnnouncement(es.tagAnnouncement(target.name, label));
             setTarget(null);
           }}

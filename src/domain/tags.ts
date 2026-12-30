@@ -47,6 +47,12 @@ export function setException(tags: TagsData, rowId: string, categoryId: string):
   return { ...tags, exceptions: { ...tags.exceptions, [rowId]: categoryId } };
 }
 
+// A new custom category goes after the existing ones, so chips keep creation order (CAT-07). The
+// input is never touched.
+export function createCategory(tags: TagsData, category: Category): TagsData {
+  return { ...tags, customCategories: [...tags.customCategories, category] };
+}
+
 // Bulk confirm (D-12, CAT-06): every choice becomes a name rule in one spread-built map (fromEntries
 // and spread both define own properties), so a name such as 'constructor' stays an own key and the input is never touched. Exceptions, categories and
 // `excluded` are kept; the same choices twice give deep-equal tags.

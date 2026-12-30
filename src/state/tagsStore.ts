@@ -1,9 +1,11 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { isValidToken } from '../../shared/token.ts';
+import type { Category } from '../domain/categories.ts';
 import {
   assignName,
   confirmSuggestions,
+  createCategory,
   EMPTY_TAGS,
   setException,
   type TagsData,
@@ -16,6 +18,11 @@ import type { StoragePort } from '../storage/snapshotCache.ts';
 // with the blob so the next persist never replaces the only copy of a broken entry (STOR-01).
 type Quarantine = Record<string, { label: string; raw: unknown }>;
 
+// What a new category is first used for: every entry of a name (a rule, optionally clearing the
+// exception of the row it was chosen on) or one entry (an exception).
+export type Assignment =
+  { scope: 'all'; nameKey: string; fromRowId?: string } | { scope: 'one'; rowId: string };
+
 type TagsState = {
   byToken: Record<string, TagsData>;
   quarantine: Quarantine;
@@ -25,6 +32,7 @@ type TagsState = {
     token: string,
     choices: readonly { nameKey: string; categoryId: string }[],
   ) => void;
+  createCategory: (token: string, category: Category, assignment: Assignment | null) => void;
 };
 
 // The token is the share token, which is untrusted text once it is a map key: it is read through
@@ -138,6 +146,18 @@ export const useTagsStore = create<TagsState>()(
             [token]: confirmSuggestions(tagsFor(s.byToken, token), choices),
           },
         })),
+      // One `set`, so the category and its first use are persisted together (CAT-07).
+      createCategory: (token, category, assignment) =>
+        set((s) => {
+          const created = createCategory(tagsFor(s.byToken, token), category);
+          const next =
+            assignment === null
+              ? created
+              : assignment.scope === 'one'
+                ? setException(created, assignment.rowId, category.id)
+                : assignName(created, assignment.nameKey, category.id, assignment.fromRowId);
+          return { byToken: { ...s.byToken, [token]: next } };
+        }),
     }),
     {
       name: 'eb:tags',
