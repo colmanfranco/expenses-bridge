@@ -17,21 +17,14 @@ const queryClient = new QueryClient({
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');
 
-// Temporal is native in current browsers; older ones (for example iPhones before Safari 27.3) get
-// the polyfill, fetched as its own chunk only when needed so it never weighs on the main bundle.
-// Every static import above is evaluated before this await, so none of them may touch Temporal at
-// module top level; src/main.dom.test.tsx imports this module with no Temporal global to enforce that.
-let temporalReady = true;
-if (typeof globalThis.Temporal === 'undefined') {
-  try {
-    await import('temporal-polyfill/global');
-  } catch {
-    temporalReady = false;
-  }
-}
+// D-23: the browser must provide native Temporal (Chrome 144+, Firefox 139+, Safari/iOS 27.3+); there
+// is no polyfill. Every static import above is evaluated before this check, so none of them may touch
+// Temporal at module top level or the screen below could never show; src/main.dom.test.tsx imports
+// this module with no Temporal global to enforce that.
+const temporalReady = typeof globalThis.Temporal !== 'undefined';
 
-// D-22: with no Temporal the paste box cannot render, so this screen offers Recargar only, and only
-// the user's press reloads (D-08).
+// Without Temporal the paste box cannot render, so this screen has no button: updating the browser
+// is the only fix.
 createRoot(root).render(
   <StrictMode>
     {temporalReady ? (
@@ -41,11 +34,7 @@ createRoot(root).render(
         </AppErrorBoundary>
       </QueryClientProvider>
     ) : (
-      <ErrorScreen
-        message={es.startupFailed}
-        actionLabel={es.reload}
-        onAction={() => window.location.reload()}
-      />
+      <ErrorScreen message={es.unsupportedBrowser} />
     )}
   </StrictMode>,
 );

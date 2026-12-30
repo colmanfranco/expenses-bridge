@@ -58,8 +58,8 @@ export const es = {
   refresh: '↻ Actualizar',
   updated: (age: string) => `Actualizado ${age}`,
   change: 'Cambiar',
-  startupFailed: 'No se pudo cargar la app. Comprueba tu conexión y pulsa «Recargar».',
-  reload: 'Recargar',
+  unsupportedBrowser:
+    'Tu navegador no es compatible. Actualízalo a la última versión para usar la app.',
   crashed:
     'Algo ha fallado al mostrar la app. Pulsa «Volver al inicio» para pegar de nuevo el enlace de tu Tricount.',
   backToStart: 'Volver al inicio',

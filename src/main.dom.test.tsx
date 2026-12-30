@@ -14,7 +14,7 @@ function FlakyApp() {
 
 // main.tsx renders on its own (outside RTL's render), so each case imports it fresh into a new #root.
 // With no Temporal global, a successful import also proves no statically imported module touches
-// Temporal at load time (the polyfill await runs after them).
+// Temporal at load time (the support check in main.tsx runs after every static import).
 describe('boot', () => {
   beforeEach(() => {
     document.body.innerHTML = '<div id="root"></div>';
@@ -28,22 +28,18 @@ describe('boot', () => {
   });
 
   afterEach(() => {
-    vi.doUnmock('temporal-polyfill/global');
     vi.doUnmock('./App.tsx');
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
-  it('shows a Spanish reload screen, not a blank page, when the polyfill chunk fails to download', async () => {
+  it('shows a Spanish unsupported-browser screen, not a blank page, when Temporal is missing', async () => {
     vi.stubGlobal('Temporal', undefined);
-    vi.doMock('temporal-polyfill/global', () => {
-      throw new Error('chunk load failed');
-    });
 
     await import('./main.tsx');
 
-    expect((await screen.findByRole('alert')).textContent).toBe(es.startupFailed);
-    expect(screen.getByRole('button', { name: es.reload })).toBeInTheDocument();
+    expect((await screen.findByRole('alert')).textContent).toBe(es.unsupportedBrowser);
+    expect(screen.queryByRole('button')).toBeNull();
     expect(screen.queryByLabelText(es.pasteLabel)).toBeNull();
   });
 
