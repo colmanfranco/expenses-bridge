@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 current_phase: 02
 current_phase_name: Categorize Expenses
 status: executing
-stopped_at: Completed 02-07-PLAN.md
-last_updated: "2026-12-30T15:59:39.664Z"
+stopped_at: Completed 02-08-PLAN.md
+last_updated: "2026-12-30T16:03:27.083Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 02 execution started
-state_head: 86d10cbd4634f570c444361ba7c681995c200cc3
+state_head: f4ed0f1108035e836e240b63da1d8c5f9c6ba9c2
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 23
-  completed_plans: 16
-  percent: 50
+  completed_plans: 17
+  percent: 52
 ---
 
 # Project State
@@ -28,11 +28,11 @@ See: .planning/PROJECT.md (updated 2026-12-30)
 ## Current Position
 
 Phase: 02 (Categorize Expenses) — EXECUTING
-Plan: 8 of 14
+Plan: 9 of 14
 Status: In progress
 Last activity: 2026-12-30 — Phase 02 execution started
 
-Progress: [█████░░░░░] 50%
+Progress: [█████░░░░░] 52%
 
 ## Performance Metrics
 
@@ -72,6 +72,7 @@ Progress: [█████░░░░░] 50%
 | Phase 02 P05 | 12 min | 2 tasks | 4 files |
 | Phase 02 P06 | 6 min | 2 tasks | 5 files |
 | Phase 02 P07 | 25min | 2 tasks | 8 files |
+| Phase 02 P08 | 20 min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -109,6 +110,7 @@ Recent decisions affecting current work:
 - [Phase 02]: 02-05: invalid stored tags entries are backed up to eb:tags-backup:<key>:<epochMs> then dropped; backup stamp is 0 without native Temporal; v1 migrate is identity, pinned by tests/fixtures/tags.v1.json
 - [Phase 02]: 02-06: Solo este always writes an exception even when equal to the name rule; Todos clears the opened row's own exception via assignName fromRowId
 - [Phase 02]: 02-07: suggestion keywords use token-prefix patterns (mercad*, cerve*, regal*) so spelling variants share one suggestion; pending = at least one row showing a suggestion
+- [Phase 02]: 02-08: confirmSuggestions writes bulk name rules via fromEntries plus spread (own keys, no new stored field); review drafts live in a Map until Confirmar seleccionadas; Sin categoria draft confirms an explicit none
 
 ### Pending Todos
 
@@ -138,6 +140,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-30T15:59:39.581Z
-Stopped at: Completed 02-07-PLAN.md
+Last session: 2026-12-30T16:03:27.004Z
+Stopped at: Completed 02-08-PLAN.md
 Resume file: None
