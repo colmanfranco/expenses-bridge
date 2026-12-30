@@ -1,237 +1,210 @@
 ---
 phase: 02-categorize-expenses
-reviewed: 2026-12-30T00:00:00Z
+reviewed: 2026-12-30T12:00:00Z
 depth: standard
-files_reviewed: 32
+files_reviewed: 29
 files_reviewed_list:
-  - server/project.ts
-  - shared/clock.ts
-  - shared/snapshot.ts
+  - src/App.dom.test.tsx
   - src/App.tsx
-  - src/domain/categories.ts
   - src/domain/categorize.ts
-  - src/domain/filter.ts
+  - src/domain/format.ts
   - src/domain/list.ts
   - src/domain/names.ts
-  - src/domain/normalize.ts
-  - src/domain/suggest.ts
   - src/domain/tags.ts
-  - src/domain/tagsFile.ts
-  - src/features/categories/CategoriesScreen.tsx
-  - src/features/categories/CategoryForm.tsx
-  - src/features/expenses/CategoryPill.tsx
-  - src/features/expenses/CategorySheet.tsx
+  - src/features/categories/CategoryForm.dom.test.tsx
+  - src/features/expenses/CategorySheet.dom.test.tsx
+  - src/features/expenses/ExpenseList.dom.test.tsx
   - src/features/expenses/ExpenseList.tsx
-  - src/features/expenses/ExpenseRow.tsx
+  - src/features/expenses/FilterBar.dom.test.tsx
   - src/features/expenses/FilterBar.tsx
+  - src/features/expenses/FilteredExpenses.tsx
+  - src/features/expenses/Header.dom.test.tsx
   - src/features/expenses/Header.tsx
-  - src/features/expenses/NameGroupList.tsx
-  - src/features/expenses/ReviewSheet.tsx
-  - src/features/expenses/SuggestionStrip.tsx
-  - src/features/tags/ExportImport.tsx
+  - src/features/expenses/MonthGrid.dom.test.tsx
+  - src/features/expenses/MonthGrid.tsx
+  - src/features/expenses/ReviewSheet.dom.test.tsx
   - src/i18n/es.ts
-  - src/index.css
+  - src/state/tagsStore.dom.test.tsx
   - src/state/tagsStore.ts
-  - src/test-setup.ts
-  - src/ui/SegmentedControl.tsx
-  - src/ui/Sheet.tsx
   - src/ui/icons.tsx
+  - src/ui/Sheet.dom.test.tsx
+  - src/ui/Sheet.tsx
+  - tests/domain/format.test.ts
+  - tests/domain/ledger.test.ts
+  - tests/domain/names.test.ts
+  - tests/domain/tags.test.ts
 findings:
   critical: 0
-  warning: 6
-  info: 5
-  total: 11
-  necessity: 1
+  warning: 4
+  info: 3
+  total: 7
+  necessity: 0
 status: issues_found
 ---
 
 # Phase 2: Code Review Report
 
-**Reviewed:** 2026-12-30
+**Reviewed:** 2026-12-30T12:00:00Z
 **Depth:** standard
-**Files Reviewed:** 32
+**Files Reviewed:** 29
 **Status:** issues_found
 
 ## Summary
 
-Phase 2 is in good shape on the points the brief singled out. The resolution order
-(Tricount > exception > rule > suggestion > none) is implemented correctly and consistently in
-`resolveCategory` / `resolveNameLevel`. Untrusted keys are handled with `Object.hasOwn`, spread-built maps and
-Map/Set. I found no `dangerouslySetInnerHTML`, and every label and name reaches the DOM as a text node or an
-`aria-label` attribute. Colors go through a literal `bg-(--cat)` class plus `data-cat`, so no class name is built
-from data. The import path checks size, JSON, schema and dangling ids before anything is written, and it asks
-for a confirmation. No critical defects.
+This is a second pass. It covers the pass-1 fixes (WR-01 to WR-06, IN-01) and the code the later quick tasks
+added: the Por mes / Todos view (`MonthGrid`, `FilteredExpenses`, the year and month helpers in `list.ts`), the
+rebuilt `Header` (static update time, press-time cooldown), and `formatEur`, `monthName` and `updatedAt`.
+`vitest run` passes: 34 files, 547 tests.
 
-React rule: there is exactly one `useEffect` in phase-2 scope (`Header.tsx`), a pre-existing timer cleanup that
-syncs with a browser timer, so it passes the decision tree (see IN-01 for the missing justification comment).
-`useNow` is also a legitimate timer effect. Two ref-callback cleanups are used as effect substitutes:
-`Sheet.tsx` (`showModal` / `close`) is judged legitimate because it syncs the DOM `<dialog>`, which is an
-external system. `ExportImport.tsx` (`attach`) is not (WR-05).
+The pass-1 fixes hold. Sheet backdrop clicks are tested against the dialog rect. The `__proto__` handling
+round-trips. I found no injection, XSS, secret or prototype-pollution problems. Untrusted keys still go through
+`Object.hasOwn`, spread-built maps and Zod records, and labels reach the DOM as text nodes only.
 
-The real problems are a Sheet backdrop-click bug that can discard user input, a stale category filter after a
-delete, and writer/validator differentials around the tags file.
+React rule check: the only `useEffect` in pass-1 scope was removed with the live clock (2525fb4). The scoped
+files now contain no `useEffect` or `useLayoutEffect`. The `Sheet` ref callback syncs a native `<dialog>`,
+which is an external system, so it passes.
+
+The four warnings are a cooldown hint that never goes away, a "Todos (N)" count that overstates what a rule
+changes, a store write path that validates a trimmed label but persists the raw one, and period and payer
+filters that go stale the way pass-1 WR-02 did. Pass 1 left four items deferred (IN-02 to IN-05); IN-03 ("Este
+mes" frozen at mount), IN-04 (`aria-controls` on an unmounted panel) and IN-05 are still present in the scoped
+files and are not repeated below.
 
 ## Warnings
 
-### WR-01: Tapping the Sheet's own padding is treated as a backdrop tap and closes the sheet
+### WR-07: The refresh-cooldown hint stays on screen after the cooldown has ended
 
-**File:** `src/ui/Sheet.tsx:48-50` (padding at lines 9-11)
-**Issue:** `handleClick` closes the dialog when `event.target === event.currentTarget`. Every variant sets
-`p-4` on the `<dialog>` element itself, and the footer wrapper adds more padding. A click in the 16 px gutter
-around the content has the `<dialog>` as its target, because the gutter is part of the dialog's box. Such a
-click closes the sheet, although the user did not tap the backdrop. On a phone, edge taps and imprecise touches
-are common. The cost is real. The creation form in `CategorySheet` and `CategoriesScreen` (typed label and chosen
-color), the review sheet (ticks and drafts), and the import confirmation all lose their state silently. A
-text-selection drag that starts inside an input and ends in the gutter also produces a click on the dialog.
-**Fix:** Compare the click position to the dialog's box instead of the target, which is the standard pattern:
+**File:** `src/features/expenses/Header.tsx:42-56,94-98`
+**Issue:** The "no timer" refactor (2525fb4) set `tooSoon` to true on a press inside the 30 s window and cleared
+it only on the next accepted press. Nothing clears it when the window elapses. The user presses Actualizar,
+presses again 5 s later, and sees "Espera unos segundos antes de volver a actualizar". The text then stays,
+inside a `role="status"` region, indefinitely: a minute later it still tells the user to wait, although a press
+would now work. It also stays after the user switches tabs or opens other sheets. The test at
+`Header.dom.test.tsx:127-144` only asserts the hint after a refused press and its absence after an accepted
+one, so it never checks the case of waiting without pressing.
+**Fix:** Either clear the hint on any interaction that proves time has passed (derive it, never store it), or
+re-use the press time. A derived version needs no state:
 ```tsx
-const handleClick = (event: MouseEvent<HTMLDialogElement>) => {
-  if (event.target !== event.currentTarget) return;
-  const r = event.currentTarget.getBoundingClientRect();
-  const inside =
-    event.clientX >= r.left && event.clientX <= r.right &&
-    event.clientY >= r.top && event.clientY <= r.bottom;
-  if (!inside) event.currentTarget.close();
-};
+const [refusedAt, setRefusedAt] = useState<number | null>(null);
+// in refresh(): on refusal setRefusedAt(now); on acceptance setRefusedAt(null)
+// in render:
+const tooSoon = refusedAt !== null && readClock() - (lastRefreshAt ?? 0) < REFRESH_COOLDOWN_MS;
 ```
-Alternatively, move the padding to an inner wrapper `<div className="p-4">` so a click that targets the
-`<dialog>` can only be on the backdrop.
+This still evaluates only at render, so the hint can outlive the window until the next render. If it must
+disappear at the 30 s mark, use a single `setTimeout` in the press handler (an event handler, not an effect)
+that resets `tooSoon`, and cancel it on the next press. Add a test that advances 30 s without pressing and
+expects the hint gone.
 
-### WR-02: A category filter that points to a deleted custom category stays active while the select shows "Todas"
+### WR-08: "Todos "<nombre>" (N)" counts rows that the rule will not change
 
-**File:** `src/features/expenses/ExpenseList.tsx:57,71` and `src/features/expenses/FilterBar.tsx:99-110`
-**Issue:** `filters.categoryId` lives in `ExpenseList` state. The Categorías screen can be opened (and a custom
-category deleted) while a filter on that category is active. After the delete, `filters.categoryId` still holds
-the removed `cus:` id. `filterRows` matches nothing, so the list shows "Nada coincide con tu búsqueda". The
-`<select>` has no option for that value, so the browser displays the first option, "Todas las categorías". The
-button still says "Filtros (1)". The UI shows "all categories" while filtering to an empty set, and the
-user cannot see why. The same shape applies to `payerName` if the member list changes on a refresh.
-**Fix:** Normalize the filters against the live catalog before use, for example in `ExpenseList`:
-```tsx
-const effective = useMemo(
-  () =>
-    filters.categoryId !== null && !known.has(filters.categoryId)
-      ? { ...filters, categoryId: null }
-      : filters,
-  [filters, known],
-);
-// use `effective` for filterRows / isFiltering / FilterBar
-```
-
-### WR-03: A rule or exception whose key is `__proto__` is written but silently dropped on the next load (writer/validator differential)
-
-**File:** `src/domain/tags.ts:45,53,133-134` (writer) and `src/state/tagsStore.ts:114-118` (loader)
-**Issue:** `assignName` / `setException` use computed-key spreads, so a key `__proto__` becomes an own property
-and is persisted. `tagsDataSchema` (Zod 4 `z.record`) drops a `__proto__` key on parse. I reproduced this
-with `serializeTags(assignName(EMPTY_TAGS, '__proto__', 'std:ocio'))` followed by `parseTagsFile`: it returns
-`ok: true` with `nameRules: {}`. The same happens in `mergeStoredTags`, where the entry parses successfully, so
-nothing is quarantined or backed up. The data is lost without any signal. A Tricount description of exactly
-`__proto__` is unlikely, but the comments in `tags.ts` and `tagsStore.ts` claim that "what is written is always
-what loads back". This case contradicts that claim, and it goes through the exported file as well, so an export
-silently cannot carry such a rule.
-**Fix:** Either make the writer refuse keys the validator drops (skip the write for `nameKey === '__proto__'` in
-`assignName` / `confirmSuggestions` / `setException`), or store rules as an array of `[key, id]` pairs / `Map` so
-no key is special. A differential test (`for each key in ['__proto__','constructor','toString'] write, serialize,
-parse, expect equal`) would pin it.
-
-### WR-04: The import validator accepts custom-category lists that the app's own form would refuse
-
-**File:** `src/domain/tags.ts:121-132` and `src/domain/tagsFile.ts:72-79`
-**Issue:** `tagsDataSchema` checks only the shape of each category. It does not check what `validateCategoryLabel`
-and the id scheme guarantee for categories the app writes itself. I verified that a file with a whitespace-only
-label (`" "`) and with the same category id twice parses `ok: true`. The same holds for a label whose `labelKey` is
-empty (emoji only), and for labels equal to a predefined name or to "Sin categoría". The consequences are a
-blank chip, duplicate React keys (`key={category.id}` in `CategorySheet`, `CategoriesScreen`, `FilterBar`),
-`deleteCategory` removing both entries, and an ambiguous Tricount custom-text match (`byLabel` keeps the first).
-The file is untrusted input, and a hand-edited or merged file (two devices' lists concatenated) is a plausible
-way to get there.
-**Fix:** After the schema parse in `parseTagsFile`, reject (reason `shape`) when ids are not unique or when
-`validateCategoryLabel(label, others)` is non-null for any category (check each against the list without
-itself). Keep the store schema as it is, so a healthy stored value still loads.
-
-### WR-05: ExportImport stops its status timer through an obscure ref-callback cleanup that guards a state that cannot occur
-
-**File:** `src/features/tags/ExportImport.tsx:68-74,118`
-**Category:** necessity
-**Issue:** `attach` is a ref callback attached to the Export button purely so that its cleanup runs on unmount
-and clears `timer`. This is an effect in disguise. It does not tie the button to any DOM resource, and the intent
-is easy to miss. The problem it prevents (the 4 s timeout calling `setStatus` after the component unmounted) is
-not a problem in this stack: React 19.3.1 (`package.json`) ignores state updates on unmounted components and no
-longer warns about them, and the timer holds nothing else. `Header.tsx` solves the same situation with a plain
-`useEffect`, so the two components are inconsistent. If the cleanup were needed, the project rule says a timer
-cleanup is a `useEffect` with a one-line justification. It is not needed here.
-**Fix:** Delete `attach` and the `ref={attach}`, and keep `showStatus` (the clear-previous-timeout logic is still
-right for back-to-back messages). If a timer cleanup is wanted for test hygiene, use a named `useEffect` that
-returns the `clearTimeout` and carries the comment "browser timer".
-
-### WR-06: `downloadText` revokes the object URL synchronously after `click()`
-
-**File:** `src/features/tags/ExportImport.tsx:20-29`
-**Issue:** `URL.revokeObjectURL(url)` runs in the same task as `link.click()`. Browsers start the download
-asynchronously, and Safari and Firefox are known to fail or save an empty or missing file when the blob URL is
-revoked before the download has begun. The export exists as the escape hatch for Safari evicting storage (see
-the header comment), and the user's devices are phones, so it should work reliably on Safari/iOS. Tests inject
-`download`, so the real path is not covered.
-**Fix:**
+**File:** `src/domain/categorize.ts:107-113` (used at `src/features/expenses/ExpenseList.tsx:137`)
+**Issue:** The comment says N is "the expense rows of that name a rule will change", but the filter is only
+`source !== 'tricount'`. A row that has a per-expense exception (`source === 'exception'`) is counted, and
+"Todos" does not change it: `assignName(token, nameKey, id, target.id)` removes only the tapped row's own
+exception (`tags.ts:53`), and the other exception rows keep their category (D-06). Example: a name with 6
+rows, 3 pinned by an exception. The toggle reads `Todos "Lidl" (6)`, and tapping it recategorizes 3 rows
+(the 2 unpinned rows plus the tapped one, if it was pinned). The sheet advertises a bigger effect than it has.
+`tests/domain/categorize.test.ts:191-203,295-309` covers only Tricount-locked and income rows, so the exception
+case is untested.
+**Fix:** Count the rows the rule will actually reach, plus the tapped row, whose own exception is cleared.
+Pass the tapped row id:
 ```ts
-link.click();
-link.remove();
-setTimeout(() => URL.revokeObjectURL(url), 10_000);
+export function scopeCount(rows: readonly CategorizedRow[], nameKey: string, fromRowId?: string): number {
+  return rows.filter(
+    (row) =>
+      row.kind === 'expense' &&
+      row.nameKey === nameKey &&
+      row.source !== 'tricount' &&
+      (row.source !== 'exception' || row.id === fromRowId),
+  ).length;
+}
 ```
+If counting pinned rows is the intended wording, correct the comment and the D-06 label instead. Either way,
+add a test with an exception row.
+
+### WR-09: The store validates the trimmed label but persists the raw one, so a caller that skips the form can make the whole token's tags fail to load
+
+**File:** `src/state/tagsStore.ts:154-168,180-187`
+**Issue:** `createCategory` and `updateCategory` call `validateCategoryLabel`, which trims the label
+(`categories.ts:78`) and then measures length, but write `category.label` / `patch.label` unchanged. The
+comment above `createCategory` claims "what is written is always what loads back". `tagsDataSchema` counts the
+raw code points (`tags.ts:135-137`). A label of 40 characters plus one leading or trailing space passes
+validation (trimmed length 40) and is stored as 41 code points. On the next load the whole `tagsDataSchema`
+parse of that token fails, and `mergeStoredTags` backs the entry up and drops it. The user loses every rule,
+exception and category of that tricount, and there is no restore screen. Today the form trims before it calls
+the store (`CategoryForm.tsx:63`), so the path is latent, but the store's own guard exists precisely for
+callers that skip the form and it does not cover this case. The cost is the failure the invariant comment
+promises cannot happen.
+**Fix:** Write the trimmed text, which is what was validated:
+```ts
+const created = createCategory(current, { ...category, label: category.label.trim() });
+// updateCategory:
+updateCategory(current, id, { ...patch, label: patch.label.trim() })
+```
+Add a store test that creates a category with a 40-character label plus a trailing space and reloads
+(`mergeStoredTags`) to pin the round trip.
+
+### WR-10: A period or payer filter that no longer has an option stays active while its select shows the default
+
+**File:** `src/features/expenses/FilteredExpenses.tsx:41-53` and `src/features/expenses/FilterBar.tsx:115-148`
+**Issue:** Pass-1 WR-02 fixed this for a deleted category by deriving an effective filter. Two siblings keep
+the same defect. `period` can be `month:YYYY-MM` and `payerName` can be a member name, and both are chosen
+from options built from live data (`periodMonths(rows)`, `memberNames`). After a refresh that removes the last
+expense of that month, or a member that is renamed or removed (an upstream edit, then "Actualizar" with the
+Todos view still mounted), the chosen value has no `<option>`. A controlled `<select>` with an unmatched value
+shows its first option ("Todo el período" / "Todos"), while `filterRows` keeps filtering to it. The result is
+"Nada coincide con tu búsqueda" with a filter panel that appears unfiltered. "Filtros (1)" still counts it, but
+nothing says which one. The pass-1 disposition deferred the payer case; the period case is the same shape and
+is reachable the same way.
+**Fix:** Extend the derivation that already exists in `FilteredExpenses`:
+```tsx
+const filters = useMemo(() => {
+  let next = chosenFilters;
+  if (next.categoryId !== null && !known.has(next.categoryId)) next = { ...next, categoryId: null };
+  if (next.payerName !== null && !memberNames.includes(next.payerName)) next = { ...next, payerName: null };
+  if (next.period.startsWith('month:') && !months.includes(next.period.slice(6))) next = { ...next, period: 'all' };
+  return next;
+}, [chosenFilters, known, memberNames, months]);
+```
+Add a test that rerenders with a dropped month and asserts the list is unfiltered and the summary hidden.
 
 ## Info
 
-### IN-01: The one `useEffect` in scope has no justification comment
+### IN-06: `formatAge` hard-codes Spanish text and `updatedAt` throws where `formatAge` degrades
 
-**File:** `src/features/expenses/Header.tsx:54-59`
-**Issue:** The effect clears the cooldown timeout on unmount. It syncs with a browser timer, so it passes the
-project rule, and it predates phase 2. The rule in `.claude/CLAUDE.md` also asks for a one-line comment above
-every kept effect that names the external system, and none is there (the comment above `refresh()` covers the
-timeout, not the effect). The same observation holds for the cleanup, as in WR-05: a late
-`setCoolingDown(false)` on an unmounted component is harmless in React 19, so the effect could be dropped
-without any visible change.
-**Fix:** Add `// Browser timer: clear the pending cooldown on unmount.` above the effect, or remove the effect
-together with the ref.
+**File:** `src/domain/format.ts:14,63`
+**Issue:** `formatAge` returns the literal `'hace unos segundos'`, while every other user-facing string lives in
+`es.ts`; the file comment in `categories.ts:47` shows the domain avoids `es.ts` on purpose, so the string is
+the only unlocalized text in the domain layer outside that documented case. Separately, `formatAge` treats an
+unparseable `fetchedAt` as unknown (through `isoToMs`, which returns NaN), while `updatedAt` calls
+`Temporal.Instant.from(fromIso)` directly and throws a `RangeError` during `Header` render. `snapshotSchema`
+accepts any string for `fetchedAt` (`shared/snapshot.ts:7`). The crash is recoverable (`AppErrorBoundary`
+removes the stored snapshot), and the proxy always writes a valid instant, so this is a robustness gap and not
+a live bug.
+**Fix:** Have `updatedAt` fall back (for example return `{ day: null, time: '--:--' }`) when `isoToMs(fromIso)`
+is NaN, or validate `fetchedAt` with `z.iso.datetime({ offset: true })` in the schema. Move the age phrase to
+the caller or pass it in.
 
-### IN-02: Import and export status line is a live region that is inserted together with its content
+### IN-07: `FilteredExpenses` builds a full label map to read one set
 
-**File:** `src/features/tags/ExportImport.tsx:136-140`
-**Issue:** `<p role="status">` is mounted only when `status !== null`. Many screen readers do not announce a live
-region that appears already filled. `ExpenseList` keeps its announcement region always mounted, which is the
-reliable pattern. The result ("Etiquetas importadas...") is therefore likely silent for assistive technology.
-**Fix:** Render the `<p role="status" className={status === null ? 'sr-only' : ...}>` permanently and change only
-its text.
+**File:** `src/features/expenses/FilteredExpenses.tsx:43`
+**Issue:** `resolveContext(custom).known` runs `labelKey` (NFD, regex replaces) over every category label to
+build `byLabel`, then discards it. `knownCategoryIds` in `categories.ts:98` is the direct source. It also ties
+this component to the resolver's internals.
+**Fix:** `const known = useMemo(() => knownCategoryIds(custom), [custom]);` and drop the `resolveContext` import.
 
-### IN-03: "Este mes" / "Este año" use a date read once at mount
+### IN-08: A repeated tag announcement is silent
 
-**File:** `src/features/expenses/ExpenseList.tsx:55`
-**Issue:** `todayValue` is captured in `useState` and never refreshed, so a tab left open across a month
-boundary filters by the old month until reload. The cost is small for a two-person app. The comment documents
-the choice, but a refresh (`Actualizar`) does not update it either.
-**Fix:** Optional: derive `todayValue` from the same clock as `useNow`, or accept and note it as known.
-
-### IN-04: `aria-controls` points to an element that does not exist while the filter panel is closed
-
-**File:** `src/features/expenses/FilterBar.tsx:83-84,91-92`
-**Issue:** The button has `aria-controls={panelId}` at all times, but the panel with that id is mounted only when
-`open` is true.
-**Fix:** Set `aria-controls` only while open (`aria-controls={open ? panelId : undefined}`), or keep the panel
-mounted with `hidden`.
-
-### IN-05: The jsdom `close()` shim dispatches `close` even when the dialog is already closed
-
-**File:** `src/test-setup.ts:7-10`
-**Issue:** The real `HTMLDialogElement.close()` is a no-op for a dialog that is not open, and it fires the `close`
-event asynchronously. The shim fires it synchronously every time. `Sheet.handleClose` and the StrictMode
-re-attach comment in `Sheet.tsx` depend on exactly that ordering, so component tests cannot show the real
-behavior (including the interaction with nested dialogs in `CategoriesScreen`, where React bubbles the inner
-dialog's `close` through the fiber tree to the outer `onClose`; the `open` check in `handleClose` is what
-protects it). There are also no tests for the padding click in WR-01.
-**Fix:** Make the shim return early when `!this.open` and queue the event with `queueMicrotask`, and add a
-Sheet test for a click on the dialog box versus the backdrop.
+**File:** `src/features/expenses/ExpenseList.tsx:52,99-101,143-145`
+**Issue:** The live region's text is replaced by `es.tagAnnouncement(name, label)`. When the user tags the same
+row with the same category twice (for example "Solo este" then "Todos", or a correction back and forth), the
+string is identical, React makes no DOM change, and a screen reader announces nothing the second time. It
+affects only assistive technology users.
+**Fix:** Clear the message before setting it (`setAnnouncement('')` in the handler, then set it from a
+`queueMicrotask`/`requestAnimationFrame` callback), or append a zero-width space that alternates on each use.
 
 ---
 
-_Reviewed: 2026-12-30_
+_Reviewed: 2026-12-30T12:00:00Z_
 _Reviewer: Claude (gsd-code-reviewer)_
 _Depth: standard_
