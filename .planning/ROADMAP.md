@@ -65,11 +65,30 @@ Plans:
 **Success Criteria** (what must be TRUE):
   1. Every expense in the list shows its category (one of the 10 predefined, a custom one, or "Sin categoría") with keyword suggestions visibly marked as unconfirmed and income/transfer entries badged, and user can search by name and filter by category (including "Sin categoría"), payer and period.
   2. In the group-by-name view (sorted by total, untagged first) user tags a name like "Merca" once and every expense with that name, including ones added to Tricount later, shows that category after a refresh; pending suggestions can be confirmed in bulk.
-  3. When changing one expense's category the app asks "solo este / todos con este nombre"; choosing "solo este" creates an exception that wins over the name rule, and a name rule always wins over a keyword suggestion.
+  3. When changing one expense's category the app asks "solo este / todos con este nombre"; choosing "solo este" creates an exception that wins over the name rule, a name rule always wins over a keyword suggestion, and an entry categorized in Tricount keeps that category (shown locked, "desde Tricount").
   4. User can create and rename a custom category with a color and use it like a predefined one; deleting it shows how many expenses use it and moves them to a chosen category (default "Sin categoría"), while predefined categories offer no delete.
   5. Tags survive a page reload and a refresh from Tricount, and user can export them to a JSON file and import that file on the partner's device to get the same categories and assignments.
 **Notes**: Tune the keyword suggestion table against the real distinct-name list from the Phase 1 fixture.
-**Plans**: TBD
+**Plans**: 6 plans
+
+Plans:
+**Wave 1**
+- [ ] 02-01-PLAN.md — Tracer: category pill and bottom sheet tag a name with a predefined category, persisted per tricount in versioned, validated 'eb:tags' with backups
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 02-02-PLAN.md — "Solo este | Todos" exceptions, Tricount category and custom text through the proxy shown locked ("desde Tricount"), D-02 precedence
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 02-03-PLAN.md — Keyword suggestions as dashed pills, pending strip and review sheet to confirm in bulk (table tuned locally, brand and generic words only)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 02-04-PLAN.md — Search and category/payer/period filters for both views, group-by-name view with undecided names first and inline expansion
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 02-05-PLAN.md — Custom categories: create from the tagging sheet, Categorías screen to rename, recolor and delete with a move target
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 02-06-PLAN.md — Tags export/import JSON file with validation and replace confirmation, end-of-phase iPhone Safari check
 **UI hint**: yes
 
 ### Phase 3: Spending Insights
