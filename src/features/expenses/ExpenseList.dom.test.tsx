@@ -207,4 +207,74 @@ describe('ExpenseList', () => {
     // Rendering never writes tags.
     expect(localStorage.getItem('eb:tags')).toBeNull();
   });
+
+  describe('pill states (D-03, D-11, D-13, D-16, D-17)', () => {
+    it('marks an exception with a white dot and leaves the rule pill without one', async () => {
+      await seedTags({
+        nameRules: { lorem: 'std:restaurantes' },
+        exceptions: { 'x-2': 'std:ocio' },
+      });
+      render(
+        <ExpenseList
+          ledger={inline([
+            entry('x-1', 'Lorem', '2026-12-02 10:00:00.000000'),
+            entry('x-2', 'lorem', '2026-12-01 10:00:00.000000'),
+          ])}
+          token={TOKEN}
+        />,
+      );
+      const pinned = within(rowNamed('lorem')).getByText('Ocio').parentElement as HTMLElement;
+      expect(pinned).toHaveAttribute('data-cat', 'purple');
+      expect(pinned.querySelector('[aria-hidden="true"]')).toHaveClass('size-2', 'bg-white');
+      const ruled = within(rowNamed('Lorem')).getByText('Restaurantes')
+        .parentElement as HTMLElement;
+      expect(ruled.querySelector('[aria-hidden="true"]')).toBeNull();
+    });
+
+    it('shows the neutral Sin categoría pill for an explicit none rule', async () => {
+      await seedTags({ nameRules: { ipsum: 'none' } });
+      render(
+        <ExpenseList
+          ledger={inline([entry('x-1', 'Ipsum', '2026-12-01 10:00:00.000000')])}
+          token={TOKEN}
+        />,
+      );
+      const pill = within(rowNamed('Ipsum')).getByText('Sin categoría')
+        .parentElement as HTMLElement;
+      expect(pill).toHaveClass('bg-gray-100');
+      expect(pill).not.toHaveAttribute('data-cat');
+    });
+
+    it('locks a Tricount-categorized row and says where the category comes from', () => {
+      render(<ExpenseList ledger={ledger} token={TOKEN} />);
+      const row = rowNamed('Supermercado');
+      const pill = row.querySelector('[data-cat]') as HTMLElement;
+      expect(pill).toHaveAttribute('data-cat', 'green');
+      expect(pill).toHaveClass('bg-(--cat)');
+      expect(pill.textContent).toBe('Supermercado, desde Tricount, no se puede cambiar aquí');
+      expect(within(row).getByText('desde Tricount')).toBeInTheDocument();
+      expect(row.querySelector('[aria-hidden="true"]')).toBeNull();
+      // Rows without a Tricount category show no such line.
+      expect(within(rowNamed('Alquiler')).queryByText('desde Tricount')).toBeNull();
+    });
+
+    it('gives income and settle-up rows no pill and a SETTLED expense a pill that is not dimmed', () => {
+      render(<ExpenseList ledger={ledger} token={TOKEN} />);
+      for (const name of ['Nómina compartida', 'Liquidación']) {
+        const row = rowNamed(name);
+        expect(row.querySelector('[data-cat]')).toBeNull();
+        expect(within(row).queryByText('Sin categoría')).toBeNull();
+      }
+      const settled = rowNamed('Gasto saldado');
+      expect(within(settled).getByText('No cuenta')).toBeInTheDocument();
+      const pill = within(settled).getByText('Sin categoría').parentElement as HTMLElement;
+      expect(pill.closest('.opacity-60')).toBeNull();
+    });
+
+    it('shows no pill for a ledger without entries', () => {
+      render(<ExpenseList ledger={inline([])} token={TOKEN} />);
+      expect(screen.getByText('No hay movimientos en este tricount.')).toBeInTheDocument();
+      expect(screen.queryByText('Sin categoría')).toBeNull();
+    });
+  });
 });
