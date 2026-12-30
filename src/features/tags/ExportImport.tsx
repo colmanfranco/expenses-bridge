@@ -14,6 +14,7 @@ import { useTags, useTagsStore } from '../../state/tagsStore.ts';
 import { Sheet } from '../../ui/Sheet.tsx';
 
 const STATUS_MS = 4_000;
+const REVOKE_DELAY_MS = 10_000;
 
 // The only DOM-download code: a Blob behind an object URL, opened by a temporary <a download>.
 // Called from a click handler, never from an effect.
@@ -25,7 +26,9 @@ export function downloadText(filename: string, text: string): void {
   document.body.append(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(url);
+  // Safari and Firefox start the download after click() returns; revoking the URL in the same task
+  // can leave a missing or empty file. The Blob is small, so holding the URL for a while is free.
+  setTimeout(() => URL.revokeObjectURL(url), REVOKE_DELAY_MS);
 }
 
 // `reason` is typed, but the message is read like errorMessage does, so an unexpected value never

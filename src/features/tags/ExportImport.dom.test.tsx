@@ -6,7 +6,7 @@ import { nameKey } from '../../domain/names.ts';
 import { tagsDataSchema } from '../../domain/tags.ts';
 import { tagsFileSchema } from '../../domain/tagsFile.ts';
 import { useTagsStore } from '../../state/tagsStore.ts';
-import { ExportImport } from './ExportImport.tsx';
+import { downloadText, ExportImport } from './ExportImport.tsx';
 
 const TOKEN = 'tSYNTH12345';
 
@@ -50,6 +50,29 @@ describe('ExportImport export (STOR-02)', () => {
       vi.advanceTimersByTime(1);
     });
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+});
+
+describe('downloadText (WR-06)', () => {
+  it('revokes the object URL only after the browser had time to start the download', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const createObjectURL = vi.fn(() => 'blob:fake');
+    const revokeObjectURL = vi.fn();
+    // jsdom has neither function; they are set on the real URL class and removed again below.
+    Object.assign(URL, { createObjectURL, revokeObjectURL });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    try {
+      downloadText('etiquetas.json', '{}');
+
+      expect(click).toHaveBeenCalledTimes(1);
+      expect(revokeObjectURL).not.toHaveBeenCalled();
+      vi.runAllTimers();
+      expect(revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:fake');
+    } finally {
+      click.mockRestore();
+      Reflect.deleteProperty(URL, 'createObjectURL');
+      Reflect.deleteProperty(URL, 'revokeObjectURL');
+    }
   });
 });
 
