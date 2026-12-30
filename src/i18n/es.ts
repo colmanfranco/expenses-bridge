@@ -86,7 +86,8 @@ export const es = {
   noData: (reason: string) => `No se pudieron cargar los gastos: ${reason}`,
   refresh: 'Actualizar',
   refreshGlyph: '↻',
-  updated: (age: string) => `Actualizado ${age}`,
+  updatedToday: (time: string) => `Actualizado a las ${time}`,
+  updatedOn: (day: string, time: string) => `Actualizado el ${day}, ${time}`,
   change: 'Cambiar',
   unsupportedBrowser:
     'Tu navegador no es compatible. Actualízalo a la última versión para usar la app.',

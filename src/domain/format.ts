@@ -52,3 +52,18 @@ export function monthLabel(yearMonth: string): string {
 export function dayLabel(day: string): string {
   return Temporal.PlainDate.from(day).toLocaleString('es-ES', { day: 'numeric', month: 'short' });
 }
+
+// When the data was fetched, in a time zone (the local one by default): the time alone when that
+// was today there ('17:42'), plus the day otherwise ('28 dic'). Pure: the caller passes the clock.
+export function updatedAt(
+  fromIso: string,
+  nowMs: number,
+  timeZone: string = Temporal.Now.timeZoneId(),
+): { day: string | null; time: string } {
+  const at = Temporal.Instant.from(fromIso).toZonedDateTimeISO(timeZone);
+  const today = Temporal.Instant.fromEpochMilliseconds(nowMs).toZonedDateTimeISO(timeZone);
+  // Built by hand: es-ES drops the leading zero of the hour at midnight ('0:30').
+  const time = `${String(at.hour).padStart(2, '0')}:${String(at.minute).padStart(2, '0')}`;
+  const date = at.toPlainDate();
+  return { day: date.equals(today.toPlainDate()) ? null : dayLabel(date.toString()), time };
+}

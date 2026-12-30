@@ -99,26 +99,36 @@ describe('Header', () => {
     expect(bare.querySelectorAll('header > div')).toHaveLength(1);
   });
 
-  it('shows how long ago the data was fetched', () => {
-    renderHeader();
-    expect(screen.getByText('Actualizado hace 5 min')).toBeInTheDocument();
+  it('shows the time of the last update when it was today', () => {
+    renderHeader({ fetchedAt: toIsoInstant(START - 5 * 60_000) });
+    expect(screen.getByText(/^Actualizado a las \d{2}:\d{2}$/)).toBeInTheDocument();
   });
 
-  it('disables refresh for exactly 30 s after a press that falls between two clock ticks', async () => {
+  it('shows the day and time of the last update when it was another day', () => {
+    renderHeader({ fetchedAt: toIsoInstant(START - 3 * 24 * 60 * 60_000) });
+    expect(screen.getByText(/^Actualizado el \d{1,2} \p{L}+, \d{2}:\d{2}$/u)).toBeInTheDocument();
+  });
+
+  it('ignores a second press within 30 s, shows a hint, and refreshes again after 30 s', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     renderHeader();
-    advance(400);
 
     const button = screen.getByRole('button', { name: 'Actualizar' });
     await user.click(button);
     expect(onRefresh).toHaveBeenCalledTimes(1);
-    expect(button).toBeDisabled();
-    expect(button).toHaveAttribute('title', 'Espera unos segundos antes de volver a actualizar');
+    expect(screen.queryByText('Espera unos segundos antes de volver a actualizar')).toBeNull();
 
     advance(REFRESH_COOLDOWN_MS - 1);
-    expect(button).toBeDisabled();
+    await user.click(button);
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByText('Espera unos segundos antes de volver a actualizar'),
+    ).toBeInTheDocument();
+
     advance(1);
-    expect(button).toBeEnabled();
+    await user.click(button);
+    expect(onRefresh).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText('Espera unos segundos antes de volver a actualizar')).toBeNull();
   });
 
   it('disables refresh while a fetch runs', () => {

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { isoToMs, toIsoInstant } from '../../shared/clock.ts';
-import { dayLabel, formatAge, formatEur, monthLabel, monthName } from '../../src/domain/format.ts';
+import {
+  dayLabel,
+  formatAge,
+  formatEur,
+  monthLabel,
+  monthName,
+  updatedAt,
+} from '../../src/domain/format.ts';
 
 const NOW = isoToMs('2026-12-29T12:00:00.000Z');
 const SECOND = 1_000;
@@ -49,6 +56,38 @@ describe('formatEur', () => {
     [-123_450, '-1.234,50\u00a0€'],
   ])('%i gives %j', (minor, expected) => {
     expect(formatEur(minor)).toBe(expected);
+  });
+});
+
+describe('updatedAt', () => {
+  const MADRID = 'Europe/Madrid';
+  // 2026-12-29 16:42 UTC is 17:42 in Madrid (UTC+1 in winter).
+  const FETCHED = '2026-12-29T16:42:00.000Z';
+
+  it('gives only the time when the fetch was today in the zone', () => {
+    const now = isoToMs('2026-12-29T20:00:00.000Z');
+    expect(updatedAt(FETCHED, now, MADRID)).toEqual({ day: null, time: '17:42' });
+  });
+
+  it('adds the day when the fetch was on another day', () => {
+    const now = isoToMs('2026-12-30T08:00:00.000Z');
+    expect(updatedAt(FETCHED, now, MADRID)).toEqual({ day: '29 dic', time: '17:42' });
+  });
+
+  it('pads the hour and minute to two digits', () => {
+    const now = isoToMs('2026-12-29T20:00:00.000Z');
+    expect(updatedAt('2026-12-29T07:05:00.000Z', now, MADRID)).toEqual({
+      day: null,
+      time: '08:05',
+    });
+  });
+
+  it('decides today in the given zone, not in UTC', () => {
+    // 23:30 UTC on the 29th is already the 30th in Madrid; 00:10 UTC on the 30th is too.
+    const fetched = '2026-12-29T23:30:00.000Z';
+    const now = isoToMs('2026-12-30T00:10:00.000Z');
+    expect(updatedAt(fetched, now, MADRID)).toEqual({ day: null, time: '00:30' });
+    expect(updatedAt(fetched, now, 'UTC')).toEqual({ day: '29 dic', time: '23:30' });
   });
 });
 

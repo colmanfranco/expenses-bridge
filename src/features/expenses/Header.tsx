@@ -1,6 +1,6 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { formatAge, formatEur } from '../../domain/format.ts';
-import { useNow } from '../../hooks/useNow.ts';
+import { type ReactNode, useState } from 'react';
+import { nowMs } from '../../../shared/clock.ts';
+import { formatEur, updatedAt } from '../../domain/format.ts';
 import { es } from '../../i18n/es.ts';
 
 // D-21: the user chose to keep this 30 s button cooldown, together with the proxy's 30 s cache,
@@ -19,11 +19,12 @@ type Props = {
   warnings: { unreadable: number; unknownStatus: number };
   // Extra controls in a row under the count line.
   actions?: ReactNode;
-  // Injectable clock for the age label; tests pass one because fake timers do not move Temporal.
+  // Injectable clock for the update time and the cooldown; tests pass one because fake timers do not
+  // move Temporal.
   clock?: () => number;
 };
 
-// D-02 title, D-06 refresh and "Actualizado hace X", D-09 phone-first.
+// D-02 title, D-06 refresh and the time of the last update, D-09 phone-first.
 export function Header({
   title,
   fetchedAt,
@@ -37,27 +38,23 @@ export function Header({
   actions,
   clock,
 }: Props) {
-  // The clock only drives the age label; the cooldown below does not depend on its ticks.
-  const now = useNow(1_000, clock);
-  const [coolingDown, setCoolingDown] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const readClock = clock ?? nowMs;
+  const [lastRefreshAt, setLastRefreshAt] = useState<number | null>(null);
+  const [tooSoon, setTooSoon] = useState(false);
+  const updated = updatedAt(fetchedAt, readClock());
 
-  // Re-enabling is a timeout scheduled at the press, so it lands exactly REFRESH_COOLDOWN_MS later
-  // even when the press falls between two clock ticks.
+  // No timer: the cooldown is judged at the press, against the time of the previous accepted press.
+  // A press inside the window does not refresh and shows a hint instead.
   function refresh() {
+    const now = readClock();
+    if (lastRefreshAt !== null && now - lastRefreshAt < REFRESH_COOLDOWN_MS) {
+      setTooSoon(true);
+      return;
+    }
+    setTooSoon(false);
+    setLastRefreshAt(now);
     onRefresh();
-    setCoolingDown(true);
-    if (timer.current !== null) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setCoolingDown(false), REFRESH_COOLDOWN_MS);
   }
-
-  // Browser timer (the refresh cooldown setTimeout): clear it on unmount.
-  useEffect(
-    () => () => {
-      if (timer.current !== null) clearTimeout(timer.current);
-    },
-    [],
-  );
 
   return (
     <header className="space-y-1">
@@ -66,18 +63,25 @@ export function Header({
         <button
           type="button"
           onClick={refresh}
-          disabled={isFetching || coolingDown}
-          title={coolingDown ? es.refreshCooldown : undefined}
-          aria-label={coolingDown ? es.refreshCooldown : undefined}
+          disabled={isFetching}
           className="rounded border border-gray-300 px-2 py-1 disabled:opacity-50"
         >
           <span aria-hidden="true">{es.refreshGlyph}</span> {es.refresh}
         </button>
-        <span className="text-gray-600">{es.updated(formatAge(fetchedAt, now))}</span>
+        <span className="text-gray-600">
+          {updated.day === null
+            ? es.updatedToday(updated.time)
+            : es.updatedOn(updated.day, updated.time)}
+        </span>
         <button type="button" onClick={onChange} className="text-blue-700 underline">
           {es.change}
         </button>
       </div>
+      {tooSoon && (
+        <p role="status" className="text-sm text-amber-800">
+          {es.refreshCooldown}
+        </p>
+      )}
       <p className="text-lg font-semibold">{es.totalSpent(formatEur(totalSpentMinor))}</p>
       <p className="flex flex-wrap gap-x-3 text-sm text-gray-600">
         <span>{es.entries(entryCount)}</span>
