@@ -42,9 +42,10 @@ describe('CategoriesScreen', () => {
     expect(within(predefined).queryAllByRole('button')).toHaveLength(0);
     expect(screen.getByText('Las categorías predefinidas no se pueden eliminar.')).toBeVisible();
     expect(screen.queryByText('Sin categoría')).not.toBeInTheDocument();
-    expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
-      'Cerrar',
-    ]);
+    // Only the sheet's close button and the create button; the predefined rows have no controls.
+    expect(
+      screen.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent),
+    ).toEqual(['Cerrar', 'Nueva categoría']);
   });
 
   it('counts the expenses of a category, whatever the source', () => {
@@ -82,11 +83,11 @@ describe('CategoriesScreen', () => {
     const user = userEvent.setup();
     renderScreen();
     await user.click(screen.getByRole('button', { name: 'Nueva categoría' }));
-    await user.type(screen.getByLabelText('Nombre de la categoría'), 'Mascotas');
+    await user.type(screen.getByLabelText('Nombre de la categoría'), 'Plantas');
     await user.click(screen.getByRole('button', { name: 'Crear categoría' }));
 
     const custom = section('Personalizadas');
-    expect(within(custom).getByText('Mascotas').closest('li')).toHaveTextContent('Sin movimientos');
+    expect(within(custom).getByText('Plantas').closest('li')).toHaveTextContent('Sin movimientos');
     expect(within(custom).queryByText(/Aún no tienes/)).not.toBeInTheDocument();
     const stored = useTagsStore.getState().byToken[TOKEN];
     expect(stored?.customCategories).toHaveLength(1);

@@ -78,7 +78,8 @@ export const es = {
   staleBanner: (reason: string, age: string) =>
     `No se pudo actualizar: ${reason} Mostrando datos de ${age}.`,
   noData: (reason: string) => `No se pudieron cargar los gastos: ${reason}`,
-  refresh: '↻ Actualizar',
+  refresh: 'Actualizar',
+  refreshGlyph: '↻',
   updated: (age: string) => `Actualizado ${age}`,
   change: 'Cambiar',
   unsupportedBrowser:
@@ -143,6 +144,7 @@ export const es = {
     stone: 'Marrón',
   } satisfies Record<PaletteId, string>,
   createAndAssign: 'Crear y asignar categoría',
+  createCategory: 'Crear categoría',
   dontCreate: 'No crear categoría',
   labelEmpty: 'Escribe un nombre para la categoría.',
   labelTooLong: 'Máximo 40 caracteres.',
@@ -153,6 +155,8 @@ export const es = {
   predefined: 'Predefinidas',
   predefinedHelp: 'Las categorías predefinidas no se pueden eliminar.',
   customSection: 'Personalizadas',
+  noCustom:
+    'Aún no tienes categorías personalizadas. Crea una para agrupar los gastos a tu manera.',
   usage: (n: number) =>
     n === 0 ? 'Sin movimientos' : n === 1 ? '1 movimiento' : `${n} movimientos`,
 };

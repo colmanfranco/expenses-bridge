@@ -70,7 +70,7 @@ export function Header({
           aria-label={coolingDown ? es.refreshCooldown : undefined}
           className="rounded border border-gray-300 px-2 py-1 disabled:opacity-50"
         >
-          {es.refresh}
+          <span aria-hidden="true">{es.refreshGlyph}</span> {es.refresh}
         </button>
         <span className="text-gray-600">{es.updated(formatAge(fetchedAt, now))}</span>
         <button type="button" onClick={onChange} className="text-blue-700 underline">
