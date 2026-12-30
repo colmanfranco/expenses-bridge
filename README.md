@@ -62,7 +62,7 @@ The project is planned and built with [GSD Core](https://github.com/open-gsd/gsd
 
 ## Setup
 
-Requires Node 24. The committed `.npmrc` pins the public npm registry.
+Requires Node 26 (`.nvmrc`; native `Temporal` is needed on the server). The committed `.npmrc` pins the public npm registry.
 
 ```bash
 npm install
