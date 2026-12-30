@@ -1,0 +1,44 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Sheet } from './Sheet.tsx';
+
+afterEach(cleanup);
+
+// jsdom has no layout: give the dialog a 100x100 box at (10, 10).
+function renderSheet(onClose = vi.fn()) {
+  render(
+    <Sheet title="Hoja" onClose={onClose}>
+      <p>contenido</p>
+    </Sheet>,
+  );
+  const dialog = screen.getByRole('dialog', { name: 'Hoja' });
+  dialog.getBoundingClientRect = () => new DOMRect(10, 10, 100, 100);
+  return { dialog, onClose };
+}
+
+describe('Sheet backdrop click (WR-01)', () => {
+  it('does not close when the click lands on the dialog padding', () => {
+    const { dialog, onClose } = renderSheet();
+    fireEvent.click(dialog, { clientX: 15, clientY: 15 });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(dialog).toHaveAttribute('open');
+  });
+
+  it('does not close when the click lands on the dialog edge', () => {
+    const { dialog, onClose } = renderSheet();
+    fireEvent.click(dialog, { clientX: 110, clientY: 110 });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('closes when the click lands outside the dialog box (the backdrop)', () => {
+    const { dialog, onClose } = renderSheet();
+    fireEvent.click(dialog, { clientX: 5, clientY: 50 });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not close when the click targets the content', () => {
+    const { onClose } = renderSheet();
+    fireEvent.click(screen.getByText('contenido'), { clientX: 200, clientY: 200 });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});

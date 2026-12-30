@@ -44,9 +44,17 @@ export function Sheet({
     if (!event.currentTarget.open) onClose();
   };
 
-  // A click whose target is the dialog itself landed on the backdrop.
+  // The dialog's own padding also targets the <dialog>, so the target alone cannot tell it from the
+  // backdrop: close only when the point lies outside the dialog's box.
   const handleClick = (event: MouseEvent<HTMLDialogElement>) => {
-    if (event.target === event.currentTarget) event.currentTarget.close();
+    if (event.target !== event.currentTarget) return;
+    const box = event.currentTarget.getBoundingClientRect();
+    const inside =
+      event.clientX >= box.left &&
+      event.clientX <= box.right &&
+      event.clientY >= box.top &&
+      event.clientY <= box.bottom;
+    if (!inside) event.currentTarget.close();
   };
 
   return (

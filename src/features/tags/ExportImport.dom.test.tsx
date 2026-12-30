@@ -95,6 +95,8 @@ describe('ExportImport import (STOR-02)', () => {
     const { input } = renderImport();
     await user.upload(input, fileOf(fixtureText));
     const dialog = await screen.findByRole('dialog', { name: 'Importar etiquetas' });
+    // jsdom has no layout: a dialog box away from (0, 0) makes the pointer's (0, 0) a backdrop tap.
+    dialog.getBoundingClientRect = () => new DOMRect(10, 10, 100, 100);
     await user.click(dialog);
     expect(screen.queryByRole('dialog', { name: 'Importar etiquetas' })).not.toBeInTheDocument();
     expect(stored()).toBeUndefined();
