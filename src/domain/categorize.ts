@@ -1,10 +1,10 @@
 import { allCategories, type Category, knownCategoryIds, UNCATEGORIZED_ID } from './categories.ts';
 import { labelKey } from './names.ts';
 import type { LedgerRow } from './normalize.ts';
+import { suggestCategory } from './suggest.ts';
 import type { TagsData } from './tags.ts';
 
-// The whole D-02 order is declared here; levels are filled in place (the keyword suggestion level
-// arrives in 02-07 between 'rule' and 'none').
+// The whole D-02 order: tricount, exception, rule, suggestion, none.
 export type Source = 'tricount' | 'exception' | 'rule' | 'suggestion' | 'none';
 
 export type Resolved = { categoryId: string; source: Source };
@@ -63,6 +63,7 @@ const NO_CATEGORY: Resolved = Object.freeze({ categoryId: UNCATEGORIZED_ID, sour
 // A rule to UNCATEGORIZED_ID is an explicit 'Sin categoría' (D-16) and keeps source 'rule'. Rule
 // ids come from storage or an imported file, so lookups use Object.hasOwn (a name 'constructor'
 // must not resolve through an inherited property) and a dangling id degrades instead of throwing.
+// Below a rule comes the keyword suggestion (CAT-05, D-02): derived on every call and never stored.
 export function resolveNameLevel(
   nameKey: string,
   tags: TagsData,
@@ -72,6 +73,8 @@ export function resolveNameLevel(
     const categoryId = tags.nameRules[nameKey];
     if (categoryId !== undefined && known.has(categoryId)) return { categoryId, source: 'rule' };
   }
+  const suggested = suggestCategory(nameKey);
+  if (suggested !== null) return { categoryId: suggested, source: 'suggestion' };
   return NO_CATEGORY;
 }
 

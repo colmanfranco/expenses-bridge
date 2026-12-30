@@ -312,3 +312,67 @@ describe('Tricount category (D-02, D-03, D-04, D-15)', () => {
     expect(resolveOne('constructor')).toMatchObject({ categoryId: 'none', source: 'none' });
   });
 });
+
+describe('keyword suggestion level (CAT-05, D-02, D-16)', () => {
+  const resolveOne = (
+    description: string,
+    tags: TagsData = EMPTY_TAGS,
+    category = '',
+  ): ReturnType<typeof categorizeRows>[number] | undefined =>
+    categorizeRows(rowsOf([entry({ id: 's-1', description, category })]), tags)[0];
+
+  it('gives an untagged keyword name its suggested id with source suggestion', () => {
+    expect(resolveOne('Mercadona')).toMatchObject({
+      categoryId: 'std:supermercado',
+      source: 'suggestion',
+    });
+  });
+
+  it('resolves a name without a keyword to none when nothing is tagged', () => {
+    expect(resolveOne('Lorem')).toMatchObject({ categoryId: 'none', source: 'none' });
+  });
+
+  it('sits below a Tricount category', () => {
+    expect(resolveOne('Mercadona', EMPTY_TAGS, 'TRANSPORT')).toMatchObject({
+      categoryId: 'std:transporte',
+      source: 'tricount',
+    });
+  });
+
+  it('sits below an exception', () => {
+    const tags = setException(EMPTY_TAGS, 's-1', 'std:ocio');
+    expect(resolveOne('Mercadona', tags)).toMatchObject({
+      categoryId: 'std:ocio',
+      source: 'exception',
+    });
+  });
+
+  it('sits below a name rule', () => {
+    const tags = assignName(EMPTY_TAGS, nameKey('Mercadona'), 'std:ocio');
+    expect(resolveOne('Mercadona', tags)).toMatchObject({
+      categoryId: 'std:ocio',
+      source: 'rule',
+    });
+  });
+
+  it("sits below an explicit 'none' rule", () => {
+    const tags = assignName(EMPTY_TAGS, nameKey('Mercadona'), 'none');
+    expect(resolveOne('Mercadona', tags)).toMatchObject({ categoryId: 'none', source: 'rule' });
+  });
+
+  it('never stores a suggestion: resolving leaves the tags unchanged', () => {
+    const before = JSON.stringify(EMPTY_TAGS);
+    resolveOne('Mercadona');
+    expect(JSON.stringify(EMPTY_TAGS)).toBe(before);
+  });
+
+  it('leaves income and settle-up rows without a suggestion', () => {
+    const rows = rowsOf([
+      entry({ id: 'i-1', description: 'Mercadona', typeTransaction: 'INCOME' }),
+    ]);
+    expect(categorizeRows(rows, EMPTY_TAGS)[0]).toMatchObject({
+      categoryId: 'none',
+      source: 'none',
+    });
+  });
+});

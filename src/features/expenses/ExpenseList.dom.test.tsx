@@ -280,3 +280,40 @@ describe('ExpenseList', () => {
     });
   });
 });
+
+describe('keyword suggestion pill (CAT-05, D-13)', () => {
+  it('shows an untagged keyword name as a dashed pill and turns it solid when a category is picked', async () => {
+    const user = userEvent.setup();
+    render(
+      <ExpenseList
+        ledger={inline([entry('x-1', 'Mercadona', '2026-12-01 10:00:00.000000')])}
+        token={TOKEN}
+      />,
+    );
+    const row = rowNamed('Mercadona');
+    const button = within(row).getByRole('button', { name: /sugerida sin confirmar/ });
+    const pill = within(button).getByText('Supermercado').parentElement as HTMLElement;
+    expect(pill).toHaveClass('border-dashed');
+    expect(pill).toHaveAttribute('data-cat', 'green');
+    expect(pill).not.toHaveClass('bg-(--cat)');
+    expect(within(pill).getByText('?')).toBeInTheDocument();
+
+    await user.click(button);
+    const dialog = screen.getByRole('dialog');
+    const chips = within(dialog)
+      .getAllByRole('button')
+      .filter((chip) => chip.hasAttribute('aria-pressed'));
+    expect(chips.length).toBeGreaterThan(0);
+    expect(chips.filter((chip) => chip.getAttribute('aria-pressed') === 'true')).toHaveLength(0);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Supermercado' }));
+    expect(useTagsStore.getState().byToken[TOKEN]?.nameRules).toEqual({
+      mercadona: 'std:supermercado',
+    });
+    const after = within(rowNamed('Mercadona')).getByText('Supermercado')
+      .parentElement as HTMLElement;
+    expect(after).not.toHaveClass('border-dashed');
+    expect(after).toHaveClass('bg-(--cat)');
+    expect(within(after).queryByText('?')).toBeNull();
+  });
+});
