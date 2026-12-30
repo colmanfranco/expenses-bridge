@@ -159,6 +159,10 @@ export const es = {
     'Aún no tienes categorías personalizadas. Crea una para agrupar los gastos a tu manera.',
   usage: (n: number) =>
     n === 0 ? 'Sin movimientos' : n === 1 ? '1 movimiento' : `${n} movimientos`,
+  edit: 'Editar',
+  editLabel: (name: string) => `Editar categoría «${name}»`,
+  saveCategory: 'Guardar nombre y color',
+  discardChanges: 'Descartar cambios',
   remove: 'Eliminar',
   removeLabel: (name: string) => `Eliminar categoría «${name}»`,
   deleteTitle: (name: string) => `Eliminar «${name}»`,
@@ -167,6 +171,10 @@ export const es = {
       ? '1 movimiento usa esta categoría. Se moverá a:'
       : `${n} movimientos usan esta categoría. Se moverán a:`,
   deleteNone: 'Ningún movimiento usa esta categoría.',
+  deleteTricount: (m: number) =>
+    m === 1
+      ? '1 movimiento tiene esta categoría en Tricount; al eliminarla aquí dejará de mostrarla.'
+      : `${m} movimientos tienen esta categoría en Tricount; al eliminarla aquí dejarán de mostrarla.`,
   moveTo: 'Mover a',
   keepCategory: 'Mantener categoría',
   confirmDelete: 'Eliminar categoría',

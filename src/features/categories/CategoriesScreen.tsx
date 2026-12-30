@@ -19,12 +19,14 @@ function DeleteDialog({
   category,
   custom,
   assigned,
+  tricount,
   onConfirm,
   onClose,
 }: {
   category: Category;
   custom: readonly Category[];
   assigned: number;
+  tricount: number;
   onConfirm(targetId: string): void;
   onClose(): void;
 }) {
@@ -56,6 +58,7 @@ function DeleteDialog({
     >
       <div className="space-y-3">
         <p>{assigned === 0 ? es.deleteNone : es.deleteBody(assigned)}</p>
+        {tricount > 0 && <p>{es.deleteTricount(tricount)}</p>}
         {assigned > 0 && (
           <div className="space-y-1">
             <label htmlFor={selectId} className="block text-sm font-medium">
@@ -98,7 +101,9 @@ export function CategoriesScreen({
   const tags = useTags(token);
   const createCategory = useTagsStore((s) => s.createCategory);
   const deleteCategory = useTagsStore((s) => s.deleteCategory);
+  const updateCategory = useTagsStore((s) => s.updateCategory);
   const [creating, setCreating] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const deleting = tags.customCategories.find((category) => category.id === deletingId) ?? null;
   const usage = useMemo(
@@ -107,6 +112,25 @@ export function CategoriesScreen({
   );
 
   function row(category: Category, manage = false) {
+    if (manage && category.id === editingId) {
+      // Mounted only while editing, so the form starts from the stored label and color each time.
+      return (
+        <li key={category.id} className="py-3">
+          <CategoryForm
+            initial={category}
+            custom={tags.customCategories}
+            exceptId={category.id}
+            submitLabel={es.saveCategory}
+            cancelLabel={es.discardChanges}
+            onSubmit={(label, color) => {
+              updateCategory(token, category.id, { label, color });
+              setEditingId(null);
+            }}
+            onCancel={() => setEditingId(null)}
+          />
+        </li>
+      );
+    }
     return (
       <li key={category.id} className="py-2">
         <div className="flex items-center gap-3">
@@ -122,6 +146,14 @@ export function CategoriesScreen({
         </div>
         {manage && (
           <div className="mt-1 flex justify-end">
+            <button
+              type="button"
+              aria-label={es.editLabel(category.label)}
+              onClick={() => setEditingId(category.id)}
+              className="min-h-11 px-3 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+            >
+              {es.edit}
+            </button>
             <button
               type="button"
               aria-label={es.removeLabel(category.label)}
@@ -184,6 +216,7 @@ export function CategoriesScreen({
           category={deleting}
           custom={tags.customCategories}
           assigned={usage.get(deleting.id)?.assigned ?? 0}
+          tricount={usage.get(deleting.id)?.tricount ?? 0}
           onConfirm={(targetId) => {
             deleteCategory(token, deleting.id, targetId);
             setDeletingId(null);

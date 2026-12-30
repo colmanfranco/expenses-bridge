@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { isValidToken } from '../../shared/token.ts';
-import { type Category, validateCategoryLabel } from '../domain/categories.ts';
+import { type Category, type PaletteId, validateCategoryLabel } from '../domain/categories.ts';
 import {
   assignName,
   confirmSuggestions,
@@ -11,6 +11,7 @@ import {
   setException,
   type TagsData,
   tagsDataSchema,
+  updateCategory,
 } from '../domain/tags.ts';
 import { browserStorage } from '../storage/browserStorage.ts';
 import type { StoragePort } from '../storage/snapshotCache.ts';
@@ -35,6 +36,7 @@ type TagsState = {
   ) => void;
   createCategory: (token: string, category: Category, assignment: Assignment | null) => void;
   deleteCategory: (token: string, id: string, targetId: string) => void;
+  updateCategory: (token: string, id: string, patch: { label: string; color: PaletteId }) => void;
 };
 
 // The token is the share token, which is untrusted text once it is a map key: it is read through
@@ -173,6 +175,16 @@ export const useTagsStore = create<TagsState>()(
             [token]: deleteCategory(tagsFor(s.byToken, token), id, targetId),
           },
         })),
+      // One `set`. The label is validated against the other custom categories (exceptId skips the
+      // count cap and the category's own label), like the form, so what is written loads back.
+      updateCategory: (token, id, patch) =>
+        set((s) => {
+          const current = tagsFor(s.byToken, token);
+          if (validateCategoryLabel(patch.label, current.customCategories, id) !== null) return s;
+          return {
+            byToken: { ...s.byToken, [token]: updateCategory(current, id, patch) },
+          };
+        }),
     }),
     {
       name: 'eb:tags',

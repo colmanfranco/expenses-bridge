@@ -4,6 +4,7 @@ import {
   MAX_CUSTOM_CATEGORIES,
   MAX_LABEL_LENGTH,
   PALETTE_IDS,
+  type PaletteId,
 } from './categories.ts';
 
 // What the user authored (STOR-01): nameRules maps a name key to a category id, exceptions maps an
@@ -75,6 +76,22 @@ export function deleteCategory(tags: TagsData, id: string, targetId: string): Ta
     customCategories: tags.customCategories.filter((category) => category.id !== id),
     nameRules: moved(tags.nameRules),
     exceptions: moved(tags.exceptions),
+  };
+}
+
+// Rename or recolor one custom category (CAT-07). Rules and exceptions store ids, so every pill
+// follows at once. A std: or unknown id is not in the list and the tags come back unchanged.
+export function updateCategory(
+  tags: TagsData,
+  id: string,
+  patch: { label: string; color: PaletteId },
+): TagsData {
+  if (!tags.customCategories.some((category) => category.id === id)) return tags;
+  return {
+    ...tags,
+    customCategories: tags.customCategories.map((category) =>
+      category.id === id ? { ...category, label: patch.label, color: patch.color } : category,
+    ),
   };
 }
 
