@@ -63,11 +63,3 @@ export function ChevronRightIcon({ className }: IconProps) {
     </Icon>
   );
 }
-
-export function ChevronDownIcon({ className }: IconProps) {
-  return (
-    <Icon className={className}>
-      <path d="m6 9 6 6 6-6" />
-    </Icon>
-  );
-}

@@ -274,25 +274,6 @@ describe('CategoryForm validation and scope', () => {
     expect(within(rowNamed('Lorem')).getByText('Mascotas')).toBeInTheDocument();
   });
 
-  it('from the group view writes the name rule for the group', async () => {
-    const user = userEvent.setup();
-    render(<ExpenseList ledger={loremLedger} token={TOKEN} />);
-    await user.click(screen.getByRole('radio', { name: 'Por nombre' }));
-    await user.click(screen.getByRole('button', { name: /Sin categoría.*Lorem/ }));
-    const dialog = screen.getByRole('dialog');
-    expect(within(dialog).queryByRole('radio', { name: 'Solo este' })).toBeNull();
-    await user.click(within(dialog).getByRole('button', { name: 'Nueva categoría' }));
-    await user.type(
-      within(dialog).getByRole('textbox', { name: 'Nombre de la categoría' }),
-      'Mascotas',
-    );
-    await submit(user, dialog);
-
-    const stored = tagsFor(useTagsStore.getState().byToken, TOKEN);
-    expect(stored.nameRules).toEqual({ lorem: stored.customCategories[0]?.id });
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
   it('offers no Nueva categoría chip in the review draft sheet', async () => {
     const user = userEvent.setup();
     render(

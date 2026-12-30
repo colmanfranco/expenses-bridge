@@ -118,13 +118,6 @@ export const es = {
   noMatchTitle: 'Nada coincide con tu búsqueda',
   noMatchBody:
     'Ningún movimiento cumple la búsqueda y los filtros activos. Prueba con otra palabra o limpia los filtros.',
-  view: 'Vista',
-  viewRows: 'Movimientos',
-  viewNames: 'Por nombre',
-  timesCount: (n: number) => `${n} ×`,
-  namesSummary: (n: number, total: string) =>
-    n === 1 ? `1 nombre · ${total}` : `${n} nombres · ${total}`,
-  noTaggable: 'No hay gastos que etiquetar en este tricount.',
   refreshCooldown: 'Espera unos segundos antes de volver a actualizar',
   newCategory: 'Nueva categoría',
   categoryNameLabel: 'Nombre de la categoría',
