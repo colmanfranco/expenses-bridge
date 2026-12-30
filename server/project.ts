@@ -51,26 +51,39 @@ export function projectRegistry(registry: unknown, fetchedAt: string): Snapshot 
   const entries: Snapshot['entries'] = [];
   let total = 0;
   let dropped = 0;
-  for (const { key, value } of wrapped(reg.all_registry_entry)) {
-    if (key !== 'RegistryEntry') continue;
-    total += 1;
-    const amount = isObj(value.amount) ? value.amount : {};
-    const id = str(value.uuid);
-    const date = str(value.date);
-    const amountValue = str(amount.value);
-    if (id === '' || date === '' || amountValue === '') {
+  // Every wrapper item counts toward the total, so an unrecognized key or a malformed item is reported
+  // as dropped (D-02/DATA-09) instead of vanishing from the reconciliation.
+  const wrappers = Array.isArray(reg.all_registry_entry) ? reg.all_registry_entry : [];
+  for (const wrapper of wrappers) {
+    if (!isObj(wrapper)) {
+      total += 1;
       dropped += 1;
       continue;
     }
-    entries.push({
-      id,
-      date,
-      description: str(value.description),
-      typeTransaction: str(value.type_transaction, 'UNKNOWN'),
-      status: str(value.status, 'UNKNOWN'),
-      amount: { value: amountValue, currency: str(amount.currency) },
-      payerUuid: payerOf(value),
-    });
+    for (const [key, value] of Object.entries(wrapper)) {
+      total += 1;
+      if (key !== 'RegistryEntry' || !isObj(value)) {
+        dropped += 1;
+        continue;
+      }
+      const amount = isObj(value.amount) ? value.amount : {};
+      const id = str(value.uuid);
+      const date = str(value.date);
+      const amountValue = str(amount.value);
+      if (id === '' || date === '' || amountValue === '') {
+        dropped += 1;
+        continue;
+      }
+      entries.push({
+        id,
+        date,
+        description: str(value.description),
+        typeTransaction: str(value.type_transaction, 'UNKNOWN'),
+        status: str(value.status, 'UNKNOWN'),
+        amount: { value: amountValue, currency: str(amount.currency) },
+        payerUuid: payerOf(value),
+      });
+    }
   }
 
   return snapshotSchema.parse({

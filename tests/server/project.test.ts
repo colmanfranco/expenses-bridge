@@ -84,6 +84,21 @@ describe('projectRegistry', () => {
     expect(result.diagnostics).toEqual({ dropped: 1, totalUpstreamEntries: 1 });
   });
 
+  it('counts a wrapper under another key, or a malformed item, as dropped instead of losing it', () => {
+    const registry = {
+      all_registry_entry: [
+        entryFixture({}),
+        { RegistryEntryV2: { uuid: 'y-1' } },
+        { RegistryEntry: 'not an object' },
+        'not a wrapper',
+        null,
+      ],
+    };
+    const result = projectRegistry(registry, FETCHED_AT);
+    expect(result.entries).toHaveLength(1);
+    expect(result.diagnostics).toEqual({ dropped: 4, totalUpstreamEntries: 5 });
+  });
+
   it('survives a payload that is not an object', () => {
     for (const bad of [null, undefined, 'x', 42, []]) {
       const result = projectRegistry(bad, FETCHED_AT);
