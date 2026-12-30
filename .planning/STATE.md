@@ -4,16 +4,16 @@ current_phase: 02
 current_phase_name: Categorize Expenses
 status: verifying
 stopped_at: Completed 02-14-PLAN.md
-last_updated: "2026-12-30T16:27:48.965Z"
+last_updated: "2026-12-30T16:40:40.902Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 02 execution started
-state_head: c5cd8131f2d9e9e2acd54f50a4e010642de47bc1
+state_head: de7e7cd4a75ea907eb01d1c9b6792fc641b0f7b4
 progress:
-  total_phases: 3
+  total_phases: 4
   completed_phases: 1
   total_plans: 23
   completed_plans: 23
-  percent: 67
+  percent: 50
 ---
 
 # Project State
@@ -32,7 +32,7 @@ Plan: 14 of 14
 Status: Phase complete — ready for verification
 Last activity: 2026-12-30 — Phase 02 execution started
 
-Progress: [███████░░░] 67%
+Progress: [█████░░░░░] 50%
 
 ## Performance Metrics
 
@@ -141,6 +141,10 @@ None yet.
 | 261230-j2e | Remove temporal-polyfill and require native Temporal in the browser | 2026-12-30 | 1187c16 | [261230-j2e-remove-temporal-polyfill-and-require-nat](./quick/261230-j2e-remove-temporal-polyfill-and-require-nat/) |
 | 261230-j68 | Volver al inicio also deletes the crashed tricount's snapshot and clears the query cache (D-24) | 2026-12-30 | 05dc49e | [261230-j68-volver-al-inicio-also-deletes-the-crashe](./quick/261230-j68-volver-al-inicio-also-deletes-the-crashe/) |
 | 3 | Failed registration removes its own PENDING file | 2026-12-30 | e23fec5 | — |
+
+### Roadmap Evolution
+
+- Phase 02.1 inserted after Phase 2: Sync tags to Tricount — write categories back to Tricount so tags match on every device; reverses the read-only proxy decision (URGENT)
 
 ## Deferred Items
 

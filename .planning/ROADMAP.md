@@ -14,6 +14,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Live Tricount Expenses** - Paste the link on the deployed app and see live expenses, with totals matching Tricount, through a locked-down read-only proxy (completed 2026-12-30)
 - [ ] **Phase 2: Categorize Expenses** - Tag expenses by name with exceptions, keyword suggestions, custom categories, persistent tags and a tags export/import file
+- [ ] **Phase 02.1: Sync tags to Tricount**
 - [ ] **Phase 3: Spending Insights** - Charts by category, month and who paid, with filters, averages, trends, drill-down and per-expense exclusion
 
 ## Phase Details
@@ -111,6 +112,16 @@ Plans:
 - [x] 02-14-PLAN.md — Tags export/import JSON file with validation and replace confirmation, end-of-phase iPhone Safari check
 **UI hint**: yes
 
+### Phase 02.1: Sync tags to Tricount (INSERTED)
+
+**Goal:** Write each expense's category back to Tricount (category / category_custom) so tags are identical on every device and in the Tricount app. Reverses the read-only proxy decision; starts with a spike against a throwaway tricount.
+**Requirements**: TBD
+**Depends on:** Phase 2
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd-plan-phase 02.1 to break down)
+
 ### Phase 3: Spending Insights
 **Goal:** As a member of our shared tricount, I want to see our spending by category, by month and by who paid, with filters, averages and trends, so that I understand where our money goes and how it changes over time.
 **Mode:** mvp
@@ -128,10 +139,11 @@ Plans:
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 3
+Phases execute in numeric order: 1 → 2 → 2.1 → 3
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Live Tricount Expenses | 9/9 | Complete    | 2026-12-30 |
 | 2. Categorize Expenses | 14/14 | In Progress | - |
+| 2.1. Sync tags to Tricount | 0/0 | Not started | - |
 | 3. Spending Insights | 0/TBD | Not started | - |
