@@ -14,6 +14,12 @@ const queryClient = new QueryClient({
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');
 
+// Temporal is native in current browsers; older ones (for example iPhones before Safari 27.3) get
+// the polyfill, fetched as its own chunk only when needed so it never weighs on the main bundle.
+if (typeof globalThis.Temporal === 'undefined') {
+  await import('temporal-polyfill/global');
+}
+
 createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
