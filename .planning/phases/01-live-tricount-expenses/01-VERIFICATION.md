@@ -1,8 +1,8 @@
 ---
 phase: 01-live-tricount-expenses
-verified: 2026-12-30T12:45:00Z
+verified: 2026-12-30T13:30:00Z
 status: human_needed
-score: 5/5 must-haves verified
+score: 6/6 must-haves verified
 covered_files:
   - ".planning/phases/01-live-tricount-expenses/01-01-PLAN.md"
   - ".planning/phases/01-live-tricount-expenses/01-01-SUMMARY.md"
@@ -18,6 +18,10 @@ covered_files:
   - ".planning/phases/01-live-tricount-expenses/01-06-SUMMARY.md"
   - ".planning/phases/01-live-tricount-expenses/01-07-PLAN.md"
   - ".planning/phases/01-live-tricount-expenses/01-07-SUMMARY.md"
+  - ".planning/phases/01-live-tricount-expenses/01-08-PLAN.md"
+  - ".planning/phases/01-live-tricount-expenses/01-08-SUMMARY.md"
+  - ".planning/phases/01-live-tricount-expenses/01-09-PLAN.md"
+  - ".planning/phases/01-live-tricount-expenses/01-09-SUMMARY.md"
   - "api/tricount.ts"
   - "scripts/check-bundle.ts"
   - "scripts/smoke.ts"
@@ -29,6 +33,7 @@ covered_files:
   - "shared/snapshot.ts"
   - "shared/token.ts"
   - "src/App.tsx"
+  - "src/AppErrorBoundary.tsx"
   - "src/data/fetchSnapshot.ts"
   - "src/data/useSnapshot.ts"
   - "src/domain/format.ts"
@@ -40,40 +45,40 @@ covered_files:
   - "src/features/expenses/ExpenseRow.tsx"
   - "src/features/expenses/Header.tsx"
   - "src/features/expenses/StaleBanner.tsx"
+  - "src/features/setup/ErrorScreen.tsx"
   - "src/features/setup/PasteBox.tsx"
+  - "src/i18n/es.ts"
   - "src/main.tsx"
   - "src/state/appStore.ts"
+  - "src/storage/browserStorage.ts"
   - "src/storage/snapshotCache.ts"
   - "vercel.json"
-covered_digest: "v5:sha256:582546bb4ec0dc5e532e9829cba64f7f1b3ae3214faa0d3179050d779a01a645"
+covered_digest: "v5:sha256:86c33c5a9a36a1c38a1d20ba970648efc0aa658cdf1cb11db5bf826b20acc94f"
 behavior_unverified: 0
-overrides_applied: 0
+overrides_applied: 1
+overrides:
+  - must_have: "Total equals the Tricount app to the cent"
+    reason: "UAT test 2: the user compared the total with the Tricount app and accepted a 0.04 EUR gap as minimal. Cause: 31 entries were entered in ARS; the app total derives from currency conversion with different rounding, while the proxy sums the converted EUR amounts Tricount stores per entry. EUR-entered rows and allocations reconcile exactly."
+    accepted_by: "user (01-UAT.md test 2)"
+    accepted_at: "2026-12-30T11:59:37Z"
+re_verification:
+  previous_status: human_needed
+  previous_score: 5/5
+  gaps_closed:
+    - "G-01-8: every failure state offers a way back to the paste box; the app never shows a dead end or a blank page (UAT test 8, WR-01, WR-02, WR-03), except the D-22 Recargar-only polyfill screen"
+  gaps_remaining: []
+  regressions: []
 decision_coverage:
-  honored: 21
-  total: 21
+  honored: 22
+  total: 22
   not_honored: []
 human_verification:
-  - test: "Redeploy production from the current main (the deployed frontend bundle predates plan 01-07), then open https://expenses-bridge.vercel.app on a phone and paste the sharing link"
-    expected: "Header shows 'Total gastado ...', 'N movimientos' and, when present, 'N ingresos excluidos'; month headers and the Fecha/Importe sort toggle are present. Also confirm the Vercel build succeeds on Node 26.x (engines.node = 26.x)."
-    why_human: "The live bundle (assets/index-DDxpsEWU.js) contains 'Cambiar' and the stale-banner strings but none of 'Total gastado', 'Importe' or 'ingresos excluidos'; the local build has all of them. Redeploy and the Node 26 build on Vercel cannot be observed from the repo."
-  - test: "Compare 'Total gastado' with the Tricount app's total for the same tricount"
-    expected: "Equal to the cent"
-    why_human: "The reference total exists only in the Tricount app. Automated proof is the normalizer vs the independent capture computation (reconcile.real.test.ts, 4 tests, ran and passed); the user chose option-active but never stated the app total matched."
-  - test: "Compare the movement count in the header with the entry count the Tricount app shows"
-    expected: "Equal (958 rows upstream, none hidden, none dropped at capture time)"
-    why_human: "No app-side count was ever reported; truncation was ruled out only by null pagination links, a non-round count and the earliest date."
-  - test: "On a phone, check month headers (e.g. 'diciembre 2026 · 1.234,50 €'), the Fecha/Importe toggles, and that rows read without horizontal scrolling"
-    expected: "Month name without 'de', es-ES grouping with a euro sign, no horizontal scroll"
-    why_human: "Visual layout and phone readability."
-  - test: "Set TRICOUNT_USER_AGENT to a bogus value in Vercel, redeploy, reload the app, then remove it and redeploy"
-    expected: "Spanish message naming TRICOUNT_USER_AGENT with the last loaded expenses still on screen; after reverting, data loads again with no code change"
-    why_human: "Needs a real redeploy against the real upstream (success criterion 5). Unit tests prove the env var is sent on every upstream call and that a 422 maps to UPSTREAM_CLIENT_OUTDATED."
-  - test: "Open DevTools on the deployed app (Network, Application > Local Storage, Sources) while loading"
-    expected: "No app UUID, device token or session token in any response, localStorage key (eb:app, eb:snap:*) or script"
-    why_human: "Machine evidence is strong (check:bundle with 9 needles incl. real credentials, proxy leak tests, a localStorage test), but a real-browser inspection was an explicit plan check and is not recorded."
-  - test: "Reload, press Actualizar twice, press Cambiar, paste again"
-    expected: "Reload shows the remembered tricount at once; second Actualizar is blocked for 30 s; Cambiar returns to the paste box"
-    why_human: "Perceived speed and flow on a real device. jsdom tests cover the logic."
+  - test: "Push the gap-closure commits (01-08, 01-09) and redeploy production. Production currently runs c014a84, which predates them. Confirm the Vercel build succeeds on Node 26.x."
+    expected: "The deployed bundle contains the new Spanish failure copy ('Volver al inicio', 'Recargar', 'Algo ha fallado')."
+    why_human: "Deploying cannot be observed from the repo. The fixes are in the working tree and in tests only."
+  - test: "Quick look at the new failure screens on the redeployed app. (a) In DevTools set Local Storage key eb:app to a well-formed but unknown token such as {\"state\":{\"activeToken\":\"tZZZZZZZZZ\"},\"version\":1}, clear any eb:snap:* entry for it, reload. (b) Optional: block site data in the browser settings and reload."
+    expected: "(a) A Spanish error with both Actualizar and Cambiar; Cambiar returns to the paste box. (b) The paste box (or the remembered tricount) appears instead of a blank page."
+    why_human: "Real-browser look and feel of the new screens. The logic is covered by jsdom tests. The polyfill-failure and render-crash screens cannot be provoked naturally on the deployed app and are covered by tests only."
 gaps: []
 deferred: []
 advisory: []
@@ -82,12 +87,21 @@ advisory: []
 # Phase 1: Live Tricount Expenses Verification Report
 
 **Phase Goal:** As a member of our shared tricount, I want to paste the tricount link into the deployed app and see our expenses loaded live, so that I never export JSON by hand again and the totals I see match Tricount.
-**Verified:** 2026-12-30T12:45:00Z
+**Verified:** 2026-12-30T13:30:00Z
 **Status:** human_needed
-**Re-verification:** No, initial verification
+**Re-verification:** Yes, after gap closure (plans 01-08 and 01-09, gap G-01-8)
 **Mode:** mvp (goal is a valid User Story)
 
-No blocking gap was found in the code. The 5 roadmap success criteria hold in the repository, and the live proxy passes its smoke matrix today. Status is `human_needed` for two reasons: the deployed frontend is older than the repo (redeploy first), and the checks that need the Tricount app or a real phone were never run. All privacy rules were observed. Nothing under `.private/` or any env file was opened, and no value from real data is quoted here.
+G-01-8 is closed in code and tests. No regression was found: typecheck, lint, the full test run, the production build and the bundle secret scan all pass. The 7 UAT tests the user passed on the deployed app (1 to 7) are not listed again. The only remaining human work is deploying the gap fixes (production is still on c014a84) and a quick manual look at the new failure screens. Privacy rules were observed: nothing under `.private/` or any env file was opened, and no value from real data is quoted here.
+
+## Re-verification Summary
+
+| Item | Previous | Now | Notes |
+|------|----------|-----|-------|
+| Roadmap truths 1-5 | VERIFIED | VERIFIED (quick regression check) | No source file behind them changed except `App.tsx`, `useSnapshot.ts`, `appStore.ts`, `main.tsx`, `es.ts`; the 230 earlier tests still pass inside the 241 |
+| Human items 1-7 | Outstanding | Passed by the user in UAT tests 1-7 | Item 2 passed with an accepted 0.04 EUR gap (override below) |
+| G-01-8 (UAT test 8) | Not checked | VERIFIED in code and tests | See truth 6 |
+| Review warnings WR-01, WR-02, WR-03 | Open | Closed by 01-08 and 01-09 | `01-REVIEW-DISPOSITION.md` was not updated (see Anti-Patterns) |
 
 ## Goal Achievement
 
@@ -95,172 +109,163 @@ No blocking gap was found in the code. The 5 roadmap success criteria hold in th
 
 | Story step | Expected | Evidence | Status |
 |------------|----------|----------|--------|
-| Paste link into the deployed app | Link or bare token accepted, validated, remembered only after a successful load | `src/domain/token.ts` (host and pattern check, case preserved), `src/features/setup/PasteBox.tsx`, `useSnapshot.ts` writes `activeToken` inside `queryFn` after `fetchSnapshot` succeeds; App tests (a), (c), (e), (f) | VERIFIED in code, deployed copy stale |
-| See expenses loaded live | `GET /api/tricount?token=` returns a projected snapshot; list renders date, name, amount, payer | `server/handler.ts`, `server/project.ts`, `ExpenseRow.tsx`; live smoke 200 with 958 entries, 239 224 bytes | VERIFIED (proxy live); list UI not yet on prod |
-| Never export JSON by hand | No manual step anywhere | No import/export path exists; data comes only from the proxy | VERIFIED |
-| Totals match Tricount | Cent-exact integer math, settle-ups and income never counted | `normalize.ts`, `money.ts`; normalizer equals the independent capture computation on the real snapshot | VERIFIED vs capture; vs the app is a human check |
+| Paste link into the deployed app | Link or bare token accepted, validated, remembered only after a successful load | `src/domain/token.ts`, `PasteBox.tsx`, `useSnapshot.ts`; UAT 1 passed on the deployed app | VERIFIED |
+| See expenses loaded live | Proxy returns a projected snapshot; list renders date, name, amount, payer | UAT 1, 3, 4 passed on the deployed app | VERIFIED |
+| Never export JSON by hand | No manual step anywhere | No import/export path exists | VERIFIED |
+| Totals match Tricount | Cent-exact integer math, settle-ups and income never counted | UAT 2 passed with a 0.04 EUR gap the user accepted (ARS conversion rounding) | PASSED (override) |
 
 ### Observable Truths
 
-| # | Truth (ROADMAP success criterion) | Status | Evidence |
+| # | Truth (ROADMAP success criterion or UAT gap) | Status | Evidence |
 |---|-----------------------------------|--------|----------|
-| 1 | Paste `https://tricount.com/t...` link or bare token, see expenses with date, name, amount and payer, sortable by date or amount; the next visit remembers the tricount | VERIFIED (code) | `parseTricountInput` accepts bare token and tricount.com / www.tricount.com links (language prefix, trailing slash, query and hash). `ExpenseRow` renders name, `formatEur(amountMinor)`, `dayLabel(date)` and `pagó {payer}`. `ExpenseList` has `aria-pressed` Fecha/Importe toggles; `sortExpenses` compares integer minor units; `ExpenseList.dom.test` "switches to one flat list by amount ... and back with Fecha". `appStore` persists `activeToken` under `eb:app`; App tests (e) "reopens without the paste box" and (d) "shows the remembered tricount at once". Deploy gap: see human item 1. |
-| 2 | Total equals the Tricount app to the cent; settle-ups never count; income left out with a visible "N ingresos excluidos"; entry count matches Tricount, nothing truncated | VERIFIED (code and capture); app-side match is human | `parseDecimalToMinor` is string arithmetic with no float parse (rejects 3+ decimals). `normalize` sums only rows with `excludedReason === null`: BALANCE gives `transfer`, INCOME gives `income`, SETTLED is not counted, INACTIVE is hidden, a foreign currency or unknown kind is excluded and flagged. `Header` shows `Total gastado`, `N movimientos` and `N ingresos excluidos` (shown when >= 1). Dates are read as `Temporal.PlainDateTime` text, so no time zone can move a month (ledger.test time-zone cases for Kiritimati, Pago_Pago and UTC; the user confirmed "midnight ok" for the two near-midnight entries). `reconcile.real.test.ts` ran (not skipped) and passed: normalizer total and counting-row count equal `scripts/capture.ts`'s independent computation, and shown + hidden + dropped equals `totalUpstreamEntries`. Truncation: `Pagination` links are null, 958 is a non-round count, earliest date is 2024-09-22 (01-SPIKE.md). Only NORMAL/ACTIVE rows exist today, so INCOME, BALANCE, SETTLED and INACTIVE behavior is proven by synthetic fixtures, not live rows. |
-| 3 | Refresh button, "last updated", clear Spanish message on 422/429/down, last loaded expenses stay on screen | VERIFIED | `Header` shows `Actualizar` (30 s cooldown from the press, tested between clock ticks) and `Actualizado {hace X}`. `proxy.test.ts` maps registry/login 422 to `UPSTREAM_CLIENT_OUTDATED`, 429 to `UPSTREAM_RATE_LIMITED` (one GET, never retried, never cached), 5xx/timeout/network to `UPSTREAM_UNAVAILABLE`. `es.ts` has a Spanish message for every code. `useSnapshot` keeps `query.data` after a failed refetch; `StaleBanner` shows "No se pudo actualizar: ... Mostrando datos de {age}". App tests: "keeps cached data and explains a 429 with the data age, without retrying", "names TRICOUNT_USER_AGENT when Tricount rejects the app version". No retry or auto-refetch (QueryClient and hook both `retry: false`). |
-| 4 | Token not on the allowlist is rejected without reaching Tricount; no credential in the bundle, any response or localStorage | VERIFIED | `handler.ts` order: method (405), exactly one `token` param, `TOKEN_PATTERN`, then allowlist (403) or fail closed with 500 if the allowlist or credentials are missing, all before any upstream call. `gate.test.ts` asserts zero upstream calls, no CORS headers, no leak in bodies, headers or errors. `proxy.test.ts` "leak check" covers responses and logs. Snapshot carries only the projected fields (no alias pointer, `amount_local`, attachments). `npm run check:bundle` run today: `clean (4 files, 9 needles)`, which is the full mode (real credential values and allowed tokens, not `--markers-only`). App test (g) checks localStorage. Live `npm run smoke` run today: POST 405, malformed 400, extra param 400, non-allowlisted 403, allowlisted 200 twice. No `VITE_` variable exists in the source tree. Upstream host and paths are constants and only two calls exist (login, registry read). |
-| 5 | After idle the function loads with only server env credentials; a stale User-Agent is fixed by one env var and a redeploy | VERIFIED (code and live smoke); redeploy drill is human | `api/tricount.ts` builds closures only (no login at module load). `readCredentials` reads `TRICOUNT_APP_ID` and `TRICOUNT_DEVICE_TOKEN`, with `TRICOUNT_USER_AGENT` overriding `DEFAULT_USER_AGENT`. `proxy.test.ts` shows it is sent on every upstream request. The session lives in memory, is refreshed with a day of margin, and one 401/403 triggers exactly one re-login (tested: two logins and two GETs, never a loop). Live: the first allowlisted request took 4 443 ms today (login plus registry from a fresh instance) and returned 958 entries using only the Secret env vars; the second took 75 ms from the 30 s cache. README documents the 422 fix and redeploy. |
+| 1 | Paste a link or bare token, see expenses with date, name, amount and payer, sortable by date or amount; the next visit remembers the tricount | VERIFIED | Unchanged from the initial verification and confirmed by UAT 1, 4, 7 on the deployed app. `appStore` now also validates the remembered token on load (`merge` with `isValidToken`), which only drops corrupt values. |
+| 2 | Total equals the Tricount app to the cent; settle-ups never count; income excluded with a visible count; entry count matches; nothing truncated | PASSED (override) | Override: user accepted a 0.04 EUR gap in UAT 2 (ARS conversion rounding), accepted_by user on 2026-12-30. Count match passed in UAT 3. Normalizer matches the independent capture computation (`reconcile.real.test.ts`, ran, 0 skipped). |
+| 3 | Refresh button, "last updated", clear Spanish message on 422/429/down, last loaded expenses stay on screen | VERIFIED | Unchanged code path; `App.dom.test.tsx` cases for 429 with cached data and for 422 naming TRICOUNT_USER_AGENT still pass. UAT 5 and 7 passed. |
+| 4 | Token not on the allowlist is rejected before reaching Tricount; no credential in the bundle, any response or localStorage | VERIFIED | `npm run check:bundle` re-run on the new build: `clean (4 files, 9 needles)`. Server files untouched by 01-08 and 01-09. UAT 6 passed. The new fallback screens render fixed `es.ts` copy and never the caught error text (test asserts the thrown message is absent). |
+| 5 | After idle the function loads with only server env credentials; a stale User-Agent is fixed by one env var and a redeploy | VERIFIED | Server code untouched since the initial verification; UAT 5 drill passed on the deployed app. |
+| 6 | G-01-8: every failure state offers a way back to the paste box; the app never shows a dead end or a blank page (D-22: the polyfill-failure screen offers Recargar only) | VERIFIED | See the G-01-8 table below. |
 
-**Score:** 5/5 truths verified in code and by live proxy evidence (0 behavior-unverified)
+**Score:** 6/6 truths verified (5 roadmap criteria, 1 of them via the accepted override, plus the G-01-8 gap truth). 0 behavior-unverified.
+
+### G-01-8 Closure (UAT test 8)
+
+| Failure state | Required behavior | Code evidence | Test evidence | Status |
+|---------------|-------------------|---------------|---------------|--------|
+| WR-01: remembered tricount fails to load, nothing cached | Error screen offers Cambiar next to Actualizar; Cambiar returns to the paste box, clears only the token (D-03) | `App.tsx` lines 30-52: error-without-data branch renders both buttons; both Header and this button use one shared `change` handler (`setActiveToken(null)`, `setPendingToken(null)`) | `App.dom.test.tsx` "lets the user leave a remembered tricount that cannot load, keeping stored snapshots" | VERIFIED |
+| WR-01: corrupt or hand-edited remembered token | Dropped on load; paste box opens with no request | `appStore.ts` persist `merge` keeps `activeToken` only if it is a string and passes `isValidToken`; handles `undefined` on first visit | `it.each` "drops a remembered token that is %s and opens on the paste box without a request" (bad text, too short, not a string) and "rehydrates empty storage on the first visit" | VERIFIED |
+| WR-02: blocked browser storage (getter throws SecurityError) | No blank page; remembered token held in memory still loads; pasted link loads | `browserStorage.ts` resolves `localStorage` inside each call in try/catch (getItem returns null); `appStore` uses `createJSONStorage(() => browserStorage)`; `useSnapshot.ts` passes `browserStorage` to `readSnapshot` and `writeSnapshot`; no direct `localStorage` use remains in non-test `src` outside the port (grep) | "still loads a remembered token held in memory when storage is blocked", "shows the paste box and loads a pasted link when storage is blocked from the start" | VERIFIED |
+| WR-02: full storage (setItem throws QuotaExceededError) | A load Tricount answered is not turned into an error; Cambiar still works | `setItem` and `removeItem` swallow errors in the port, so `writeSnapshot` and the `setActiveToken` call inside `queryFn` cannot reject a good load | "shows the expenses when storage is full and Cambiar still leaves the tricount" (asserts expenses visible, no "error inesperado", Cambiar returns to paste box) | VERIFIED |
+| WR-02: unexpected render crash | Spanish fallback with a way back to the paste box, never the error text | `AppErrorBoundary.tsx` (class boundary around `App` inside `QueryClientProvider`); `backToStart` clears only the token and resets; fallback renders `es.crashed` and `es.backToStart` | `main.dom.test.tsx` "shows a Spanish fallback on a render crash and Volver al inicio returns to the paste box": asserts alert text, thrown message absent, paste box after click, token removed, `eb:snap:*` byte-identical | VERIFIED |
+| WR-03: Temporal polyfill download fails (browsers without native Temporal) | Spanish screen with Recargar only (D-22); no auto reload (D-08) | `main.tsx` wraps `await import('temporal-polyfill/global')` in try/catch, sets `temporalReady = false`, renders `ErrorScreen` with `es.startupFailed` and `es.reload` that calls `window.location.reload()` on press only | "shows a Spanish reload screen, not a blank page, when the polyfill chunk fails to download": alert text, Recargar button present, no paste box | VERIFIED (D-22) |
+| Boot with native Temporal | Unchanged; polyfill stays a lazy chunk | `typeof globalThis.Temporal === 'undefined'` gate unchanged; `npm run build` emits `dist/assets/global.esm-Dwk70wAn.js` as its own 56.6 kB chunk next to the 356 kB main chunk | "boots to the paste box when Temporal is native" | VERIFIED |
+
+Inversion check (3 ways this could still be wrong):
+
+1. A static import evaluating Temporal at module top level would blank the page before the try/catch runs. `main.dom.test.tsx` imports `main.tsx` with `Temporal` stubbed to `undefined`, and a successful import proves no statically imported module touches Temporal at load time.
+2. A crash inside the boundary's own fallback, or a crash that repeats after "Volver al inicio". The fallback is a plain component with fixed strings. If the crash recurs with no remembered token, the boundary shows the fallback again instead of a blank page, so the screen is never blank.
+3. A crash outside the boundary: `QueryClientProvider` and `StrictMode` sit above it and do not run app logic. The polyfill-failure branch renders `ErrorScreen` outside the boundary, which is intended (it has no Temporal-dependent content).
+
+Disconfirmation pass (reported although the phase passes):
+
+- Partial: D-22 means that on an old browser with a failed polyfill download the only route is reload. Accepted by the user and recorded in `01-CONTEXT.md`.
+- A test that passes without proving its claim: `main.dom.test.tsx` stubs `Temporal` and mocks the polyfill module to throw, so it proves the catch path, not a real network failure or a real chunk 404. A real-browser look is not possible for this case on the deployed app and is left to the quick manual look in the human items (optional).
+- Error path without test: a crash that recurs right after "Volver al inicio" (persistent bug) is not tested. The behavior is the same fallback again, which is not a blank page.
 
 ### Required Artifacts
 
 | Artifact | Expected | Status | Details |
 |----------|----------|--------|---------|
-| `api/tricount.ts` | Vercel entry, closures only | VERIFIED | 6 lines, wires `createProxy` to `process.env` and global `fetch`; `tests/api/tricount.test.ts` exercises it |
-| `server/handler.ts` | Read-only gate, cache, status mapping | VERIFIED | Substantive, wired from `api/tricount.ts` |
-| `server/session.ts`, `server/upstream.ts`, `server/config.ts` | Session reuse, two upstream calls, env config | VERIFIED | Imported by `handler.ts`; single-flight login, timeouts on every call |
-| `server/project.ts`, `shared/snapshot.ts` | Slim validated projection | VERIFIED | `snapshotSchema.parse` on output; tested against a committed synthetic fixture |
-| `src/domain/normalize.ts`, `money.ts`, `list.ts`, `format.ts` | Cent-exact ledger, sort, grouping, es-ES formatting | VERIFIED | Used by `App.tsx`, `ExpenseList.tsx`, `Header.tsx`; 230 tests pass |
-| `src/App.tsx`, `Header.tsx`, `ExpenseList.tsx`, `ExpenseRow.tsx`, `StaleBanner.tsx`, `PasteBox.tsx` | Spanish single-page UI | VERIFIED | All rendered from `App`; no placeholder content |
-| `src/data/useSnapshot.ts`, `fetchSnapshot.ts`, `src/state/appStore.ts`, `src/storage/snapshotCache.ts` | Remembered tricount, cached snapshot, stale-while-revalidate | VERIFIED | Cache validated with Zod on read and dropped when invalid |
-| `scripts/smoke.ts`, `scripts/check-bundle.ts`, `scripts/register.ts`, `scripts/capture.ts` | Deployed lock-down check, secret scan, one-time registration, capture | VERIFIED | `smoke` and `check:bundle` run today; the other two were run by the user (their outputs sit in the git-ignored `.private/`, not opened) |
-| `vercel.json` | Region pin | VERIFIED | `cdg1` |
+| `src/storage/browserStorage.ts` | Non-throwing storage port | VERIFIED | 29 lines, used by `appStore.ts` and `useSnapshot.ts` |
+| `src/AppErrorBoundary.tsx` | Render-crash fallback with back-to-start | VERIFIED | Imported and rendered by `main.tsx`; tested |
+| `src/features/setup/ErrorScreen.tsx` | Fixed-copy alert plus one button | VERIFIED | Used by `main.tsx` and the boundary |
+| `src/main.tsx` | Survives a failed polyfill | VERIFIED | try/catch, boundary, `ErrorScreen` fallback |
+| `src/state/appStore.ts` | Validated remembered token | VERIFIED | `merge` with `isValidToken` |
+| `src/App.tsx` | Cambiar on the error screen | VERIFIED | Shared `change` handler |
+| `src/i18n/es.ts` | `startupFailed`, `reload`, `crashed`, `backToStart` | VERIFIED | Spanish copy present |
+| Earlier artifacts (`api/tricount.ts`, `server/*`, `shared/*`, `src/domain/*`, `src/features/expenses/*`, `PasteBox.tsx`, `useSnapshot.ts`, `fetchSnapshot.ts`, `snapshotCache.ts`, `vercel.json`, scripts) | As in the initial verification | VERIFIED | Server, domain and expense UI files untouched by 01-08 and 01-09 |
+
+`src/storage/snapshotCache.ts` is unchanged by design (01-08 key decision): storage errors are guarded at the port that is passed to it. This satisfies the gap's "getItem/removeItem not wrapped" item functionally, because every call site now passes `browserStorage`.
 
 ### Key Link Verification
 
 | From | To | Via | Status | Details |
 |------|----|-----|--------|---------|
-| `PasteBox` | `useSnapshot` | `App.submit` sets `pendingToken` | WIRED | Same-token resubmit calls `refetch` |
-| `useSnapshot` | `/api/tricount` | `fetchSnapshot` | WIRED | `cache: 'no-store'`, error body parsed into `ApiError` code |
-| `api/tricount.ts` | Tricount | `handler` then `upstream.ts` | WIRED | Live smoke returns 958 entries |
-| `query.data` | `normalize` | `useMemo` in `App` | WIRED | Feeds `Header` totals and `ExpenseList` rows |
-| `Header` | `fetchedAt` | `formatAge` with `useNow` | WIRED | |
-| `useSnapshot` success | `appStore.activeToken` | inside `queryFn`, skipped if `signal.aborted` | WIRED | Header test "does not re-remember the token when a background refresh finishes after Cambiar" |
+| `main.tsx` | `AppErrorBoundary` then `App` | JSX inside `QueryClientProvider` | WIRED | Boot test renders through it |
+| `AppErrorBoundary.backToStart` | `appStore.setActiveToken(null)` | direct store call, then `setState({ failed: false })` | WIRED | Test asserts `eb:app` no longer holds the token and the snapshot key is intact |
+| `App` error screen Cambiar | `change` | shared handler, same as Header | WIRED | |
+| `appStore` / `useSnapshot` | `browserStorage` | `createJSONStorage(() => browserStorage)`, `readSnapshot(browserStorage, ...)` | WIRED | No other `localStorage` reference in non-test `src` |
+| `main.tsx` catch | `ErrorScreen` reload | `window.location.reload()` on press | WIRED | |
 
 ### Data-Flow Trace (Level 4)
 
-| Artifact | Data Variable | Source | Produces Real Data | Status |
-|----------|---------------|--------|--------------------|--------|
-| `Header` / `ExpenseList` | `ledger.rows`, `totalSpentMinor` | `normalize(query.data)` from `/api/tricount` | Yes: live registry projected to 958 entries (smoke) | FLOWING |
-| `StaleBanner` | `query.error.code`, `query.data.fetchedAt` | TanStack Query state | Yes | FLOWING |
+Unchanged for `Header`, `ExpenseList` and `StaleBanner` (data comes from `normalize(query.data)` from `/api/tricount`, confirmed live by UAT 1 and 3). The new screens render static copy by design.
 
 ### Behavioral Spot-Checks
 
 | Behavior | Command | Result | Status |
 |----------|---------|--------|--------|
 | Types | `npm run typecheck` (Node 26.15.1) | exit 0 | PASS |
-| Lint | `npm run lint` | "Checked 58 files. No fixes applied." | PASS |
-| Tests | `npx vitest run` | 16 files, 230 tests, 0 skipped | PASS |
+| Lint | `npm run lint` | "Checked 62 files. No fixes applied." | PASS |
+| Tests | `npx vitest run` | 17 files, 241 tests passed, 0 skipped (the real-data reconciliation ran) | PASS |
+| Production build | `npm run build` | built; `global.esm-*.js` emitted as its own chunk (1 file) | PASS |
 | No secrets in build | `npm run check:bundle` | `clean (4 files, 9 needles)` | PASS |
-| Live lock-down matrix | `npm run smoke` (production) | 6/6 PASS; allowlisted 200 with 958 entries, 239 224 bytes | PASS |
-| Deployed bundle is current | grep `index-DDxpsEWU.js` for 'Total gastado', 'Importe', 'ingresos excluidos' | 0 matches (local build: 1 each) | STALE: redeploy needed (human item 1) |
+| Dependencies untouched | `git diff --quiet d7b2c09 -- package.json package-lock.json` | exit 0 | PASS |
+
+Live proxy smoke was not re-run: no server file changed since the initial verification run, and UAT 1-7 exercised the deployed proxy.
 
 ### Probe Execution
 
-No `probe-*.sh` files exist and none are declared by the phase's plans. Step skipped.
+No `probe-*.sh` files exist and none are declared by the plans. Skipped.
 
 ### Requirements Coverage
 
 | Requirement | Source Plan | Description | Status | Evidence |
 |-------------|-------------|-------------|--------|----------|
-| DATA-01 | 01-02, 01-06 | Paste link or token, validate, remember | SATISFIED | `token.ts`, `appStore.ts`, App tests (a), (c), (e), (f) |
-| DATA-02 | 01-02, 01-03 | Live load via read-only proxy | SATISFIED | `handler.ts`; live smoke |
-| DATA-03 | 01-02, 01-03 | Server-side allowlist | SATISFIED | `readAllowedTokens`; gate tests; live 403 |
-| DATA-04 | 01-04 | Server credentials, session reuse, one re-login | SATISFIED | `session.ts`, `proxy.test.ts`; live call with env credentials only |
-| DATA-05 | 01-02, 01-03 | Slim validated projection | SATISFIED | `project.ts`, `snapshotSchema` |
-| DATA-06 | 01-04, 01-06 | Spanish error plus last data kept | SATISFIED | `es.ts`, `StaleBanner`, App tests |
-| DATA-07 | 01-04 | User-Agent via env var | SATISFIED in code; drill is human | `config.ts`; proxy tests |
-| DATA-08 | 01-06 | Manual refresh and last-updated | SATISFIED | `Header` and its tests |
-| DATA-09 | 01-07 | Only normal expenses count; income excluded with count | SATISFIED | `normalize.ts`; ledger tests; header count |
-| DATA-10 | 01-07 | Cent-exact totals; dates from strings | SATISFIED vs independent computation; app-side match is human | `money.ts`, `Temporal.PlainDateTime`, reconcile test |
-| EXP-03 | 01-07 | Sort by date or amount | SATISFIED | `ExpenseList`, `list.ts`, tests |
+| DATA-01 | 01-02, 01-06, 01-08 | Paste link or token, validate, remember | SATISFIED | Token validated on paste and now on rehydrate; Cambiar from every failure screen; UAT 1, 7 |
+| DATA-02 | 01-02, 01-03 | Live load via read-only proxy | SATISFIED | UAT 1 on the deployed app |
+| DATA-03 | 01-02, 01-03 | Server-side allowlist | SATISFIED | Gate tests; unchanged |
+| DATA-04 | 01-04 | Server credentials, session reuse, one re-login | SATISFIED | Unchanged |
+| DATA-05 | 01-02, 01-03 | Slim validated projection | SATISFIED | Unchanged |
+| DATA-06 | 01-04, 01-06, 01-08, 01-09 | Spanish error plus last data kept | SATISFIED | Plus the new never-blank failure screens |
+| DATA-07 | 01-04 | User-Agent via env var | SATISFIED | UAT 5 drill passed |
+| DATA-08 | 01-06 | Manual refresh and last-updated | SATISFIED | UAT 7 |
+| DATA-09 | 01-07 | Only normal expenses count; income excluded with count | SATISFIED | UAT 1, 3 |
+| DATA-10 | 01-07 | Cent-exact totals; dates from strings | SATISFIED with accepted 0.04 EUR gap vs the app | UAT 2; ARS conversion rounding; see override |
+| EXP-03 | 01-07 | Sort by date or amount | SATISFIED | UAT 4 |
 
-REQUIREMENTS.md marks all 11 `[x]` and "Complete". No orphaned requirement: the IDs mapped to Phase 1 in REQUIREMENTS.md are exactly the 11 in the roadmap.
+No orphaned requirement: the 11 IDs mapped to Phase 1 in REQUIREMENTS.md are exactly the 11 in the roadmap.
 
 ### Decision Coverage
 
-All trackable CONTEXT.md decisions are honored by shipped artifacts (21 of 21, none missing). Non-blocking gate.
+All trackable CONTEXT.md decisions are honored (22 of 22), including the new D-22 (Recargar only on the polyfill-failure screen). Non-blocking gate.
 
 ### Test Quality Audit
 
 | Test File | Linked Req | Active | Skipped | Circular | Assertion Level | Verdict |
 |-----------|-----------|--------|---------|----------|-----------------|---------|
-| `tests/domain/ledger.test.ts` | DATA-09, DATA-10, EXP-03 | all | 0 | No (hand-built synthetic fixture, expected cents asserted) | Value | OK |
-| `tests/domain/reconcile.real.test.ts` | DATA-10 | 4 | 0 here (it skips on a clean checkout without `.private/`) | No: compares `normalize` with `capture.ts`, a separate parser (`toCents`) | Value | OK, but it proves consistency with an independent computation, not the app's own total |
-| `tests/server/gate.test.ts`, `proxy.test.ts`, `project.test.ts` | DATA-02..07 | all | 0 | No | Status and value, including call counts | OK |
-| `src/App.dom.test.tsx`, `Header.dom.test.tsx`, `ExpenseList.dom.test.tsx` | DATA-01, 06, 08, EXP-03 | all | 0 | No | Behavioral | OK |
+| `src/main.dom.test.tsx` | DATA-06 | 3 | 0 | No | Behavioral (alert text, button presence, paste box after click, storage contents) | OK |
+| `src/App.dom.test.tsx` (new storage and remembered-token cases) | DATA-01, DATA-06 | 8 new | 0 | No | Behavioral | OK |
+| Earlier files (ledger, reconcile, server gate and proxy, header, list) | DATA-02..10, EXP-03 | all | 0 (`skipIf` in `reconcile.real.test.ts` did not trigger) | No | Value and behavioral | OK |
 
-**Disabled tests on requirements:** 0. **Circular patterns detected:** 0. **Insufficient assertions:** 0. The only `skipIf` is the real-data reconciliation, which depends on git-ignored files and ran in this session.
+**Disabled tests on requirements:** 0. **Circular patterns detected:** 0. **Insufficient assertions:** 0.
 
 ### Anti-Patterns Found
 
-No `TBD`, `FIXME` or `XXX` markers in source or tests. No stubs or hardcoded-empty props. The 15 findings in `01-REVIEW.md` (0 critical, 8 warning, 7 info) are all still `open` in `01-REVIEW-DISPOSITION.md`. I re-read the cited code for the ones that touch phase goals. None breaks a success criterion on the happy path, so none is classed as a gap. They are listed as warnings for triage.
+No `TBD`, `FIXME` or `XXX` markers in `src`, `server`, `shared`, `api` or `scripts`. No stubs or hardcoded-empty props in the new files.
 
-| File | Line | Pattern | Severity | Impact |
-|------|------|---------|----------|--------|
-| `src/App.tsx` | 30-46 | Error screen for a remembered tricount with no cached snapshot has only "Actualizar", no "Cambiar" (WR-01); the persisted `activeToken` is not re-validated | Warning | Dead end after a permanent error (for example `TOKEN_NOT_ALLOWED`) when the snapshot cache is empty. Only clearing site data recovers. |
-| `src/data/useSnapshot.ts`, `src/storage/snapshotCache.ts` | 14, 24 / 23-44 | `readSnapshot` and `localStorage` access are unguarded and there is no error boundary (WR-02) | Warning | Blank page where storage access throws (blocked-storage privacy modes) |
-| `src/main.tsx` | 19-21 | `await import('temporal-polyfill/global')` has no error handling (WR-03) | Warning | Blank page on older browsers if the polyfill chunk fails to load |
-| `src/domain/normalize.ts` | 138 | `unknownStatusCount` increments for rows that do not count, while the message says they count (WR-04) | Warning | Misleading header text for an unseen status on an INCOME, BALANCE or foreign-currency row; no live row has such a status today |
-| `server/project.ts` | 14-24, 54-55 | Items under a non-`RegistryEntry` key or non-object items are skipped before the totals (WR-05) | Warning | Breaks the "nothing silently left out" invariant if upstream adds a wrapper type; not triggered by live data (958 of 958 recognized) |
-| `server/handler.ts` | 101-102, 139-145 | A projection exception maps to `UPSTREAM_UNAVAILABLE` with no cause logged (WR-06) | Warning | Operability only |
-| `scripts/register.ts` | 40-41, 58-89 | A network failure leaves a misleading `# PENDING` file (WR-07) | Warning | One-time script; recovery needs the user to delete the file |
-| `src/domain/format.ts` | 22-34 | Always formats as EUR (WR-08) | Warning | Wrong unit for a non-EUR tricount; this one is EUR on 958 of 958 entries |
-| `vercel.json`, `Header.tsx`, `normalize.ts`, others | various | IN-01 to IN-07 (no CSP or frame headers, aria-label replaces the button name, unused `ENTRY_COUNT_MODE` branch, unused `Ledger` fields, small tooling hazards) | Info | Hardening and cleanup; no goal impact |
+| File | Pattern | Severity | Impact |
+|------|---------|----------|--------|
+| `src/domain/normalize.ts` | WR-04: `unknownStatusCount` increments for rows that do not count, while the message says they count | Warning | Misleading header text for an unseen status on an income, transfer or foreign-currency row; no live row has such a status |
+| `server/project.ts` | WR-05: items under a non-`RegistryEntry` key or non-object items skipped before the totals | Warning | Breaks "nothing silently left out" only if upstream adds a wrapper type |
+| `server/handler.ts` | WR-06: projection exception maps to `UPSTREAM_UNAVAILABLE` with no cause logged | Warning | Operability only |
+| `scripts/register.ts` | WR-07: network failure leaves a misleading `# PENDING` file | Warning | One-time script |
+| `src/domain/format.ts` | WR-08: always formats as EUR | Warning | Wrong unit only for a non-EUR tricount; this one is EUR |
+| various | IN-01 to IN-07 | Info | Hardening and cleanup |
+| `.planning/phases/01-live-tricount-expenses/01-REVIEW-DISPOSITION.md` | WR-01, WR-02 and WR-03 are probably still marked `open` | Info | Bookkeeping: mark them resolved by 01-08 and 01-09 |
 
-WR-01 and WR-02 are the ones most likely to be felt by the two real users. Fixing them before Phase 2 (a "Cambiar" action on the error screen, and a `try/catch` around the storage reads) is advisable but not a phase gate.
+WR-04 to WR-08 are untouched by G-01-8, unchanged from the initial verification, and none breaks a success criterion. They are triage items, not gaps.
 
 ### Human Verification Required
 
-These are the outstanding manual checks. The phase is an end-user phase (a UI on a phone), so they cannot be auto-passed. None is a code defect.
+Items 1 to 7 of the initial report were passed by the user in UAT tests 1 to 7 on the deployed app and are not outstanding. What remains is only this:
 
-#### 1. Redeploy, then confirm the current UI is live
+#### 1. Deploy the gap fixes
 
-**Test:** Deploy the current `main` to production. Confirm the Vercel build succeeds on Node 26.x, then open https://expenses-bridge.vercel.app on a phone and paste the sharing link.
-**Expected:** Header shows `Total gastado`, `N movimientos` and any `N ingresos excluidos`. Month-grouped list with Fecha/Importe toggles.
-**Why human:** The live bundle predates plan 01-07 (no 'Total gastado', 'Importe' or 'ingresos excluidos' strings), and the Vercel build under Node 26 has not been observed. Do this first, because the other items depend on it.
+**Test:** Push the 01-08 and 01-09 commits and redeploy production (it currently runs c014a84). Confirm the Vercel build succeeds on Node 26.x.
+**Expected:** The deployed bundle contains the new failure copy ("Volver al inicio", "Recargar", "Algo ha fallado").
+**Why human:** Deploying is outside the repo.
 
-#### 2. Total matches the Tricount app to the cent
+#### 2. Quick manual look at the new failure screens
 
-**Test:** Compare `Total gastado` with the Tricount app's total.
-**Expected:** Identical to the cent.
-**Why human:** The reference value exists only in the Tricount app.
-
-#### 3. Entry count matches the Tricount app
-
-**Test:** Compare the header movement count with the app's entry count.
-**Expected:** Equal (958 at capture time).
-**Why human:** No app-side count was recorded, so "nothing truncated" currently rests on indirect evidence.
-
-#### 4. Phone readability and month header format
-
-**Test:** Scroll the list, toggle sorts, read a month header.
-**Expected:** `diciembre 2026 · 1.234,50 €` style headers, no horizontal scroll, readable rows.
-**Why human:** Visual.
-
-#### 5. User-Agent 422 drill and cold start
-
-**Test:** Put a bogus `TRICOUNT_USER_AGENT` in Vercel, redeploy, reload, then remove it and redeploy.
-**Expected:** The Spanish message names `TRICOUNT_USER_AGENT`, the last expenses stay on screen, and the app recovers with no code change.
-**Why human:** It needs a real redeploy against the real upstream.
-
-#### 6. DevTools credential check
-
-**Test:** Inspect Network responses, Local Storage and loaded scripts on the deployed app.
-**Expected:** No app UUID, device token or session token anywhere.
-**Why human:** Real-browser confirmation of a plan check.
-
-#### 7. Reload, refresh and Cambiar flow
-
-**Test:** Reload, press Actualizar twice, press Cambiar, paste again.
-**Expected:** Remembered tricount appears immediately, the second refresh waits 30 s, Cambiar returns to the paste box.
-**Why human:** Perceived speed and flow on a real device.
+**Test:** On the redeployed app, in DevTools set Local Storage `eb:app` to `{"state":{"activeToken":"tZZZZZZZZZ"},"version":1}` (a well-formed token that is not on the allowlist), remove any matching `eb:snap:*` entry, and reload. Optionally block site data in the browser and reload.
+**Expected:** A Spanish error with Actualizar and Cambiar; Cambiar returns to the paste box. With blocked storage, the paste box appears instead of a blank page.
+**Why human:** Look and feel on a real browser. The polyfill-failure screen (old browsers, network failure only) and the render-crash screen cannot be provoked on the deployed app; they are proven by tests only, which is accepted.
 
 ### Gaps Summary
 
-No gaps. Every must-have truth holds in the repository and the live proxy passes today's smoke run. The phase is `human_needed` because the deployed frontend is behind the repo and the app-side comparisons (total, count, phone layout, the User-Agent drill, a DevTools pass) were never recorded. The 8 open review warnings are not blockers, but WR-01 (no way out of an error screen) and WR-02 (unguarded storage reads) are worth fixing before Phase 2.
+No gaps. G-01-8 is closed in code and tests, with D-22 as the single documented exception (Recargar only when the polyfill cannot download). Nothing regressed. The status is `human_needed` solely because the fixes are not deployed yet and the new screens have not been looked at by a person. Once those two items are done, the phase can be marked complete.
 
 ---
 
-_Verified: 2026-12-30T12:45:00Z_
+_Verified: 2026-12-30T13:30:00Z_
 _Verifier: Claude (gsd-verifier)_
