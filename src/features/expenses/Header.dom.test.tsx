@@ -79,6 +79,26 @@ describe('Header', () => {
     expect(screen.queryByText('Persona A y Persona B')).not.toBeInTheDocument();
   });
 
+  it('hides the refresh glyph from screen readers', () => {
+    renderHeader();
+    const button = screen.getByRole('button', { name: 'Actualizar' });
+    const glyph = button.querySelector('[aria-hidden="true"]');
+    expect(glyph?.textContent).toBe('↻');
+  });
+
+  it('renders its actions under the count line, and no extra row without them', () => {
+    const { unmount } = render(
+      <Header {...baseProps} actions={<button type="button">Categorías</button>} />,
+    );
+    const count = screen.getByText('0 movimientos').parentElement;
+    expect(count?.nextElementSibling).toContainElement(
+      screen.getByRole('button', { name: 'Categorías' }),
+    );
+    unmount();
+    const { container: bare } = render(<Header {...baseProps} />);
+    expect(bare.querySelectorAll('header > div')).toHaveLength(1);
+  });
+
   it('shows how long ago the data was fetched', () => {
     renderHeader();
     expect(screen.getByText('Actualizado hace 5 min')).toBeInTheDocument();
@@ -89,7 +109,7 @@ describe('Header', () => {
     renderHeader();
     advance(400);
 
-    const button = screen.getByRole('button', { name: '↻ Actualizar' });
+    const button = screen.getByRole('button', { name: 'Actualizar' });
     await user.click(button);
     expect(onRefresh).toHaveBeenCalledTimes(1);
     expect(button).toBeDisabled();
@@ -103,9 +123,9 @@ describe('Header', () => {
 
   it('disables refresh while a fetch runs', () => {
     const { setFetching } = renderHeader({ isFetching: true });
-    expect(screen.getByRole('button', { name: '↻ Actualizar' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Actualizar' })).toBeDisabled();
     setFetching(false);
-    expect(screen.getByRole('button', { name: '↻ Actualizar' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Actualizar' })).toBeEnabled();
   });
 
   it('shows the total spent and the entry count', () => {

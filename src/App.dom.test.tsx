@@ -358,7 +358,7 @@ describe('paste box to proxy to UI', () => {
       expect(screen.queryByLabelText('Pega el enlace de tu Tricount')).not.toBeInTheDocument();
       expect(browserFetchCalls).toBe(1);
 
-      await user.click(screen.getByRole('button', { name: '↻ Actualizar' }));
+      await user.click(screen.getByRole('button', { name: 'Actualizar' }));
       await vi.waitFor(() => expect(browserFetchCalls).toBe(2));
     });
 
@@ -372,7 +372,8 @@ describe('paste box to proxy to UI', () => {
 
       await vi.waitFor(() => expect(alertText()).toContain('No se pudieron cargar los gastos'));
       expect(alertText()).toContain('TRICOUNT_ALLOWED_TOKENS');
-      expect(screen.getByRole('button', { name: '↻ Actualizar' })).toBeInTheDocument();
+      const retry = screen.getByRole('button', { name: 'Actualizar' });
+      expect(retry.querySelector('[aria-hidden="true"]')?.textContent).toBe('↻');
 
       await user.click(screen.getByRole('button', { name: 'Cambiar' }));
 

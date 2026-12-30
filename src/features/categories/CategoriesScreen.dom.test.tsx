@@ -1,4 +1,5 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
@@ -54,5 +55,65 @@ describe('CategoriesScreen', () => {
     expect(row('Hogar')).toHaveTextContent('1 movimiento');
     expect(row('Supermercado')).toHaveTextContent('1 movimiento');
     expect(row('Deporte')).toHaveTextContent('Sin movimientos');
+  });
+
+  it('shows the empty message while there are no custom categories', () => {
+    renderScreen();
+    expect(
+      within(section('Personalizadas')).getByText(
+        'Aún no tienes categorías personalizadas. Crea una para agrupar los gastos a tu manera.',
+      ),
+    ).toBeVisible();
+  });
+
+  it('returns to the list without creating anything on No crear categoría', async () => {
+    const user = userEvent.setup();
+    renderScreen();
+    await user.click(screen.getByRole('button', { name: 'Nueva categoría' }));
+    expect(screen.getByRole('button', { name: 'Crear categoría' })).toBeVisible();
+    await user.type(screen.getByLabelText('Nombre de la categoría'), 'Mascotas');
+    await user.click(screen.getByRole('button', { name: 'No crear categoría' }));
+    expect(screen.queryByRole('button', { name: 'Crear categoría' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Nueva categoría' })).toBeVisible();
+    expect(useTagsStore.getState().byToken[TOKEN]).toBeUndefined();
+  });
+
+  it('creates a category with no assignment and lists it as unused', async () => {
+    const user = userEvent.setup();
+    renderScreen();
+    await user.click(screen.getByRole('button', { name: 'Nueva categoría' }));
+    await user.type(screen.getByLabelText('Nombre de la categoría'), 'Mascotas');
+    await user.click(screen.getByRole('button', { name: 'Crear categoría' }));
+
+    const custom = section('Personalizadas');
+    expect(within(custom).getByText('Mascotas').closest('li')).toHaveTextContent('Sin movimientos');
+    expect(within(custom).queryByText(/Aún no tienes/)).not.toBeInTheDocument();
+    const stored = useTagsStore.getState().byToken[TOKEN];
+    expect(stored?.customCategories).toHaveLength(1);
+    expect(stored?.customCategories[0]?.id).toMatch(/^cus:/);
+    expect(stored?.nameRules).toEqual({});
+    expect(stored?.exceptions).toEqual({});
+    expect(screen.queryByRole('button', { name: 'Crear categoría' })).not.toBeInTheDocument();
+  });
+
+  it('refuses a name that is taken, like the tagging sheet does', async () => {
+    const user = userEvent.setup();
+    renderScreen();
+    await user.click(screen.getByRole('button', { name: 'Nueva categoría' }));
+    await user.type(screen.getByLabelText('Nombre de la categoría'), 'hogar');
+    await user.click(screen.getByRole('button', { name: 'Crear categoría' }));
+    expect(screen.getByText('Ya existe una categoría con ese nombre.')).toBeVisible();
+    expect(useTagsStore.getState().byToken[TOKEN]).toBeUndefined();
+  });
+
+  it('renders a custom label as text, never as markup', async () => {
+    const user = userEvent.setup();
+    const { container } = renderScreen();
+    await user.click(screen.getByRole('button', { name: 'Nueva categoría' }));
+    await user.type(screen.getByLabelText('Nombre de la categoría'), '<b>x</b>');
+    await user.click(screen.getByRole('button', { name: 'Crear categoría' }));
+    expect(within(section('Personalizadas')).getByText('<b>x</b>')).toBeVisible();
+    expect(container.querySelector('b')).toBeNull();
+    expect(document.querySelector('dialog b')).toBeNull();
   });
 });
