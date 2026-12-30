@@ -91,4 +91,66 @@ describe('group by name view (EXP-04)', () => {
     expect(within(after[0] as HTMLElement).getByText('Ipsum')).toBeInTheDocument();
     expect(within(after[1] as HTMLElement).getAllByText('Ocio').length).toBeGreaterThan(0);
   });
+
+  it('applies the search to the group view and keeps it when switching back', async () => {
+    const user = userEvent.setup();
+    render(<ExpenseList ledger={TRACER} token={TOKEN} />);
+    await toNames(user);
+    await user.type(screen.getByRole('searchbox', { name: 'Buscar por nombre' }), 'lor');
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    expect(screen.getByText('1 nombre · 40,00 €')).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Movimientos' }));
+    expect(screen.getByRole('searchbox', { name: 'Buscar por nombre' })).toHaveValue('lor');
+  });
+
+  it('shows Nada coincide when the search leaves no group', async () => {
+    const user = userEvent.setup();
+    render(<ExpenseList ledger={TRACER} token={TOKEN} />);
+    await toNames(user);
+    await user.type(screen.getByRole('searchbox', { name: 'Buscar por nombre' }), 'zzz');
+    expect(screen.getByText('Nada coincide con tu búsqueda')).toBeInTheDocument();
+  });
+
+  it('shows the no-taggable copy when the ledger only has income and settle-up rows', async () => {
+    const user = userEvent.setup();
+    render(
+      <ExpenseList
+        ledger={inline([
+          entry('x-4', 'Sueldo', { typeTransaction: 'INCOME' }),
+          entry('x-5', 'Liquidación', { typeTransaction: 'BALANCE' }),
+        ])}
+        token={TOKEN}
+      />,
+    );
+    await toNames(user);
+    expect(screen.getByText('No hay gastos que etiquetar en este tricount.')).toBeInTheDocument();
+  });
+
+  it('shows a fully locked group with a pill that is not a button', async () => {
+    const user = userEvent.setup();
+    render(
+      <ExpenseList
+        ledger={inline([
+          entry('x-1', 'Bus', { category: 'TRANSPORT' }),
+          entry('x-2', 'Bus', { category: 'TRANSPORT' }),
+        ])}
+        token={TOKEN}
+      />,
+    );
+    await toNames(user);
+    const item = screen.getAllByRole('listitem')[0] as HTMLElement;
+    expect(within(item).getByText('Transporte')).toBeInTheDocument();
+    expect(within(item).queryByRole('button', { name: /Transporte/ })).toBeNull();
+  });
+
+  it('renders a markup label as text', async () => {
+    const user = userEvent.setup();
+    const markup = '<img src=x onerror=alert(1)>';
+    const { container } = render(
+      <ExpenseList ledger={inline([entry('x-1', markup)])} token={TOKEN} />,
+    );
+    await toNames(user);
+    expect(screen.getByText(markup)).toBeInTheDocument();
+    expect(container.querySelector('img')).toBeNull();
+  });
 });

@@ -82,4 +82,86 @@ describe('groupByName (EXP-04)', () => {
     );
     expect(group?.rows.map((r) => r.id)).toEqual(['new', 'old']);
   });
+
+  it('orders ties inside a block with the Spanish collator: nu, ñu, z', () => {
+    const groups = groupByName(
+      ['z', 'ñu', 'nu'].map((name, i) => row({ id: `t-${i}`, name, nameKey: name })),
+      none,
+    );
+    expect(groups.map((g) => g.label)).toEqual(['nu', 'ñu', 'z']);
+  });
+
+  it('sorts each block by total descending before the label tie-break', () => {
+    const groups = groupByName(
+      [
+        row({ id: 'a', name: 'A', nameKey: 'a', amountMinor: 100 }),
+        row({ id: 'b', name: 'B', nameKey: 'b', amountMinor: 300 }),
+        row({ id: 'c', name: 'C', nameKey: 'c', amountMinor: 200 }),
+      ],
+      (key) => (key === 'c' ? rule() : none()),
+    );
+    expect(groups.map((g) => g.label)).toEqual(['B', 'A', 'C']);
+  });
+
+  it('groups spelling variants under the most frequent spelling and keeps Nafta2 apart', () => {
+    const groups = groupByName(
+      [
+        row({ id: 'a', name: 'BonArea', nameKey: 'bonarea' }),
+        row({ id: 'b', name: 'BonArea', nameKey: 'bonarea' }),
+        row({ id: 'c', name: 'Bonarea', nameKey: 'bonarea' }),
+        row({ id: 'd', name: 'Nafta2', nameKey: 'nafta2' }),
+        row({ id: 'e', name: 'Nafta', nameKey: 'nafta' }),
+      ],
+      none,
+    );
+    expect(groups.map((g) => [g.label, g.count]).sort()).toEqual([
+      ['BonArea', 3],
+      ['Nafta', 1],
+      ['Nafta2', 1],
+    ]);
+  });
+
+  it('marks a name whose rows are all Tricount-locked as locked and sorts it as decided', () => {
+    const groups = groupByName(
+      [
+        row({
+          id: 'a',
+          name: 'Bus',
+          nameKey: 'bus',
+          categoryId: 'std:transporte',
+          source: 'tricount',
+          amountMinor: 50,
+        }),
+        row({
+          id: 'b',
+          name: 'Bus',
+          nameKey: 'bus',
+          categoryId: 'std:transporte',
+          source: 'tricount',
+          amountMinor: 50,
+        }),
+        row({ id: 'c', name: 'Aaa', nameKey: 'aaa', amountMinor: 1 }),
+      ],
+      rule,
+    );
+    const bus = groups.find((g) => g.nameKey === 'bus');
+    expect(bus?.resolved).toEqual({ categoryId: 'std:transporte', source: 'tricount' });
+  });
+
+  it('keeps the name-level value when only some rows are locked', () => {
+    const [group] = groupByName(
+      [row({ id: 'a', categoryId: 'std:transporte', source: 'tricount' }), row({ id: 'b' })],
+      rule,
+    );
+    expect(group?.resolved).toEqual({ categoryId: 'std:ocio', source: 'rule' });
+  });
+
+  it('keeps markup and emoji labels as given', () => {
+    const labels = ['<img src=x onerror=alert(1)>', 'Café ☕'];
+    const groups = groupByName(
+      labels.map((name, i) => row({ id: `m-${i}`, name, nameKey: name })),
+      none,
+    );
+    expect(groups.map((g) => g.label).sort()).toEqual([...labels].sort());
+  });
 });
