@@ -7,11 +7,16 @@ import {
   pendingSuggestions,
   scopeCount,
 } from '../../domain/categorize.ts';
+import { monthLabel } from '../../domain/format.ts';
+import { dataYears, defaultYear, monthsOfYear } from '../../domain/list.ts';
 import type { Ledger } from '../../domain/normalize.ts';
 import { es } from '../../i18n/es.ts';
 import { useTags, useTagsStore } from '../../state/tagsStore.ts';
+import { SegmentedControl } from '../../ui/SegmentedControl.tsx';
+import { Sheet } from '../../ui/Sheet.tsx';
 import { CategorySheet } from './CategorySheet.tsx';
 import { FilteredExpenses } from './FilteredExpenses.tsx';
+import { MonthGrid } from './MonthGrid.tsx';
 import { ReviewSheet } from './ReviewSheet.tsx';
 import { SuggestionStrip } from './SuggestionStrip.tsx';
 
@@ -20,6 +25,8 @@ import { SuggestionStrip } from './SuggestionStrip.tsx';
 function newCategory(label: string, color: PaletteId): Category {
   return { id: `cus:${crypto.randomUUID()}`, label, color };
 }
+
+type View = 'month' | 'all';
 
 // `today` is injected by tests; otherwise the clock is read once on mount (period presets, EXP-02).
 export function ExpenseList({
@@ -31,6 +38,10 @@ export function ExpenseList({
   token: string;
   today?: string;
 }) {
+  // Plain state: the view, the year and the open month are never persisted.
+  const [view, setView] = useState<View>('month');
+  const [chosenYear, setChosenYear] = useState<number | null>(null);
+  const [openMonth, setOpenMonth] = useState<string | null>(null);
   const [todayValue] = useState(() => today ?? todayIso());
   const tags = useTags(token);
   const assignName = useTagsStore((s) => s.assignName);
@@ -43,6 +54,13 @@ export function ExpenseList({
   const rows = useMemo(() => categorizeRows(ledger.rows, tags), [ledger.rows, tags]);
   // Derived over every row: the strip ignores any filter and nothing here is stored (D-12).
   const pending = useMemo(() => pendingSuggestions(rows), [rows]);
+  const years = useMemo(() => dataYears(ledger.rows), [ledger.rows]);
+  // A refresh that drops the chosen year falls back to the default without syncing state.
+  const year =
+    chosenYear !== null && years.includes(chosenYear) ? chosenYear : defaultYear(years, todayValue);
+  const months = useMemo(() => monthsOfYear(rows, year), [rows, year]);
+  // Derived on every render from the categorized rows, so tagging inside the sheet updates its pills.
+  const openGroup = months.find((group) => group.month === openMonth && group.rows.length > 0);
 
   if (ledger.rows.length === 0) {
     return <p className="text-gray-600">{es.noMovements}</p>;
@@ -51,16 +69,52 @@ export function ExpenseList({
   return (
     <div className="space-y-3">
       <SuggestionStrip count={pending.length} onOpen={() => setReviewOpen(true)} />
-      <FilteredExpenses
-        rows={rows}
-        memberNames={ledger.memberNames}
-        custom={tags.customCategories}
-        today={todayValue}
-        onTag={setTarget}
+      <SegmentedControl<View>
+        legend={es.view}
+        value={view}
+        options={[
+          { value: 'month', label: es.viewByMonth },
+          { value: 'all', label: es.viewAll },
+        ]}
+        onChange={setView}
+        className="flex w-full"
       />
+      {view === 'all' ? (
+        <FilteredExpenses
+          rows={rows}
+          memberNames={ledger.memberNames}
+          custom={tags.customCategories}
+          today={todayValue}
+          onTag={setTarget}
+        />
+      ) : (
+        <MonthGrid
+          year={year}
+          years={years}
+          months={months}
+          onYear={setChosenYear}
+          onOpen={setOpenMonth}
+        />
+      )}
       <p role="status" className="sr-only">
         {announcement}
       </p>
+      {openGroup !== undefined && (
+        <Sheet
+          title={monthLabel(openGroup.month)}
+          variant="full"
+          onClose={() => setOpenMonth(null)}
+        >
+          <FilteredExpenses
+            rows={openGroup.rows}
+            memberNames={ledger.memberNames}
+            custom={tags.customCategories}
+            today={todayValue}
+            singleMonth
+            onTag={setTarget}
+          />
+        </Sheet>
+      )}
       {reviewOpen && (
         <ReviewSheet
           pending={pending}

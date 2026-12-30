@@ -1,5 +1,13 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  type RenderResult,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
@@ -17,6 +25,13 @@ beforeEach(() => {
 });
 
 afterEach(cleanup);
+
+// The list opens on Por mes; these tests read the full list, so they switch to Todos first.
+function renderAll(ui: ReactElement): RenderResult {
+  const result = render(ui);
+  fireEvent.click(screen.getByRole('radio', { name: 'Todos' }));
+  return result;
+}
 
 const snapshot = snapshotSchema.parse(syntheticSnapshot);
 const ledger = normalize(snapshot);
@@ -87,7 +102,7 @@ async function openNewCategoryForm(user: ReturnType<typeof userEvent.setup>, row
 describe('CategoryForm in the tagging sheet', () => {
   it('creates a custom category from a row, applies it to the name, stores it and offers it next time', async () => {
     const user = userEvent.setup();
-    render(<ExpenseList ledger={ledger} token={TOKEN} />);
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} />);
     const dialog = await openNewCategoryForm(user, 'Alquiler');
 
     const input = within(dialog).getByRole('textbox', { name: 'Nombre de la categoría' });
@@ -150,7 +165,7 @@ describe('CategoryForm validation and scope', () => {
 
   it('refuses a name that exists, ignoring case, accents and emoji, and creates nothing', async () => {
     const user = userEvent.setup();
-    render(<ExpenseList ledger={ledger} token={TOKEN} />);
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} />);
     const dialog = await openNewCategoryForm(user, 'Alquiler');
     const input = within(dialog).getByRole('textbox', { name: 'Nombre de la categoría' });
     await user.type(input, 'ócio 🎉');
@@ -162,7 +177,7 @@ describe('CategoryForm validation and scope', () => {
 
   it('refuses Sin categoría as taken', async () => {
     const user = userEvent.setup();
-    render(<ExpenseList ledger={ledger} token={TOKEN} />);
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} />);
     const dialog = await openNewCategoryForm(user, 'Alquiler');
     await user.type(
       within(dialog).getByRole('textbox', { name: 'Nombre de la categoría' }),
@@ -175,7 +190,7 @@ describe('CategoryForm validation and scope', () => {
 
   it('refuses 41 characters pasted past maxLength', async () => {
     const user = userEvent.setup();
-    render(<ExpenseList ledger={ledger} token={TOKEN} />);
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} />);
     const dialog = await openNewCategoryForm(user, 'Alquiler');
     const input = within(dialog).getByRole('textbox', { name: 'Nombre de la categoría' });
     fireEvent.change(input, { target: { value: 'a'.repeat(41) } });
@@ -186,7 +201,7 @@ describe('CategoryForm validation and scope', () => {
 
   it('clears the message once the text is fixed', async () => {
     const user = userEvent.setup();
-    render(<ExpenseList ledger={ledger} token={TOKEN} />);
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} />);
     const dialog = await openNewCategoryForm(user, 'Alquiler');
     await submit(user, dialog);
     expect(within(dialog).getByText('Escribe un nombre para la categoría.')).toBeInTheDocument();
@@ -216,7 +231,7 @@ describe('CategoryForm validation and scope', () => {
       }),
     );
     await useTagsStore.persist.rehydrate();
-    render(<ExpenseList ledger={ledger} token={TOKEN} />);
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} />);
     const dialog = await openNewCategoryForm(user, 'Alquiler');
     await user.type(
       within(dialog).getByRole('textbox', { name: 'Nombre de la categoría' }),
@@ -231,7 +246,7 @@ describe('CategoryForm validation and scope', () => {
 
   it('keeps one category when the same label is submitted again', async () => {
     const user = userEvent.setup();
-    render(<ExpenseList ledger={ledger} token={TOKEN} />);
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} />);
     let dialog = await openNewCategoryForm(user, 'Alquiler');
     await user.type(
       within(dialog).getByRole('textbox', { name: 'Nombre de la categoría' }),
@@ -252,7 +267,7 @@ describe('CategoryForm validation and scope', () => {
 
   it('with Solo este makes the category an exception for that row only', async () => {
     const user = userEvent.setup();
-    render(<ExpenseList ledger={loremLedger} token={TOKEN} />);
+    renderAll(<ExpenseList ledger={loremLedger} token={TOKEN} />);
     await user.click(
       screen.getAllByRole('button', { name: /Cambiar categoría de Lorem/ })[0] as HTMLElement,
     );
@@ -276,7 +291,7 @@ describe('CategoryForm validation and scope', () => {
 
   it('offers no Nueva categoría chip in the review draft sheet', async () => {
     const user = userEvent.setup();
-    render(
+    renderAll(
       <ExpenseList
         ledger={inline([entry('x-1', 'Mercadona', '2026-12-05 10:00:00.000000')])}
         token={TOKEN}

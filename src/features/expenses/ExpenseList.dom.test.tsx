@@ -1,5 +1,14 @@
-import { act, cleanup, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  type RenderResult,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
@@ -17,6 +26,13 @@ beforeEach(() => {
 });
 
 afterEach(cleanup);
+
+// The list opens on Por mes; these tests read the full list, so they switch to Todos first.
+function renderAll(ui: ReactElement): RenderResult {
+  const result = render(ui);
+  fireEvent.click(screen.getByRole('radio', { name: 'Todos' }));
+  return result;
+}
 
 const snapshot = snapshotSchema.parse(syntheticSnapshot);
 const ledger = normalize(snapshot);
@@ -76,14 +92,14 @@ function rowNamed(name: string): HTMLElement {
 
 describe('ExpenseList', () => {
   it('shows month headings newest first with the month total', () => {
-    render(<ExpenseList ledger={ledger} token={TOKEN} />);
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} />);
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     expect(headings).toEqual(['diciembre 2026 · 535,50\u00a0€', 'noviembre 2026 · 395,00\u00a0€']);
   });
 
   it('switches to one flat list by amount with Importe and back with Fecha', async () => {
     const user = userEvent.setup();
-    render(<ExpenseList ledger={ledger} token={TOKEN} />);
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} />);
     // queryBy + not.toBeNull keeps the failure message on one line, which RED-evidence parsing needs.
     const group = screen.queryByRole('group', { name: 'Ordenar por' }) as HTMLElement;
     expect(group).not.toBeNull();
@@ -111,7 +127,7 @@ describe('ExpenseList', () => {
   });
 
   it('shows the name in bold with the date and payer underneath', () => {
-    render(<ExpenseList ledger={ledger} token={TOKEN} />);
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} />);
     const row = rowNamed('Alquiler');
     expect(within(row).getByText('Alquiler')).toHaveClass('font-semibold');
     expect(within(row).getByText('1 dic · pagó Persona B')).toBeInTheDocument();
@@ -119,7 +135,7 @@ describe('ExpenseList', () => {
   });
 
   it('greys income, settle-up and not-counted rows and badges them', () => {
-    render(<ExpenseList ledger={ledger} token={TOKEN} />);
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} />);
 
     // The dimming sits on the name/badge span, the amount and the meta, never on the li.
     const dimmed = (row: HTMLElement, text: string | RegExp) =>
@@ -153,7 +169,7 @@ describe('ExpenseList', () => {
 
   it('renders a description that looks like markup as visible text', () => {
     const markup = '<img src=x onerror=alert(1)>';
-    const { container } = render(
+    const { container } = renderAll(
       <ExpenseList
         ledger={inline([entry('x-1', markup, '2026-12-01 10:00:00.000000')])}
         token={TOKEN}
@@ -171,7 +187,7 @@ describe('ExpenseList', () => {
 
   it('colors every row of a stored name rule, also after a rehydrate (CAT-02, STOR-01)', async () => {
     await seedTags({ nameRules: { lorem: 'std:restaurantes' } });
-    render(
+    renderAll(
       <ExpenseList
         ledger={inline([
           entry('x-1', 'Lorem', '2026-12-02 10:00:00.000000'),
@@ -192,7 +208,7 @@ describe('ExpenseList', () => {
   it('shows Sin categoría on every expense on a first visit and reads EMPTY_TAGS by identity', () => {
     expect(localStorage.getItem('eb:tags')).toBeNull();
     seen.current = null;
-    render(
+    renderAll(
       <>
         <Probe />
         <ExpenseList
@@ -216,7 +232,7 @@ describe('ExpenseList', () => {
         nameRules: { lorem: 'std:restaurantes' },
         exceptions: { 'x-2': 'std:ocio' },
       });
-      render(
+      renderAll(
         <ExpenseList
           ledger={inline([
             entry('x-1', 'Lorem', '2026-12-02 10:00:00.000000'),
@@ -235,7 +251,7 @@ describe('ExpenseList', () => {
 
     it('shows the neutral Sin categoría pill for an explicit none rule', async () => {
       await seedTags({ nameRules: { ipsum: 'none' } });
-      render(
+      renderAll(
         <ExpenseList
           ledger={inline([entry('x-1', 'Ipsum', '2026-12-01 10:00:00.000000')])}
           token={TOKEN}
@@ -248,7 +264,7 @@ describe('ExpenseList', () => {
     });
 
     it('locks a Tricount-categorized row and says where the category comes from', () => {
-      render(<ExpenseList ledger={ledger} token={TOKEN} />);
+      renderAll(<ExpenseList ledger={ledger} token={TOKEN} />);
       const row = rowNamed('Supermercado');
       const pill = row.querySelector('[data-cat]') as HTMLElement;
       expect(pill).toHaveAttribute('data-cat', 'green');
@@ -263,7 +279,7 @@ describe('ExpenseList', () => {
     });
 
     it('gives income and settle-up rows no pill and a SETTLED expense a pill that is not dimmed', () => {
-      render(<ExpenseList ledger={ledger} token={TOKEN} />);
+      renderAll(<ExpenseList ledger={ledger} token={TOKEN} />);
       for (const name of ['Nómina compartida', 'Liquidación']) {
         const row = rowNamed(name);
         expect(row.querySelector('[data-cat]')).toBeNull();
@@ -286,7 +302,7 @@ describe('ExpenseList', () => {
 describe('keyword suggestion pill (CAT-05, D-13)', () => {
   it('shows an untagged keyword name as a dashed pill and turns it solid when a category is picked', async () => {
     const user = userEvent.setup();
-    render(
+    renderAll(
       <ExpenseList
         ledger={inline([entry('x-1', 'Mercadona', '2026-12-01 10:00:00.000000')])}
         token={TOKEN}
@@ -329,7 +345,7 @@ describe('a category filter whose category was deleted (WR-02)', () => {
       customCategories: [{ id: CUSTOM_ID, label: 'Mascotas', color: 'blue' }],
       nameRules: { lorem: CUSTOM_ID },
     });
-    render(
+    renderAll(
       <ExpenseList
         ledger={inline([
           entry('x-1', 'Lorem', '2026-12-02 10:00:00.000000'),

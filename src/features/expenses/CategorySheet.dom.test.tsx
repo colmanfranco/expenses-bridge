@@ -1,5 +1,13 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  type RenderResult,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
@@ -17,6 +25,13 @@ beforeEach(() => {
 });
 
 afterEach(cleanup);
+
+// The list opens on Por mes; these tests read the full list, so they switch to Todos first.
+function renderAll(ui: ReactElement): RenderResult {
+  const result = render(ui);
+  fireEvent.click(screen.getByRole('radio', { name: 'Todos' }));
+  return result;
+}
 
 const snapshot = snapshotSchema.parse(syntheticSnapshot);
 
@@ -75,7 +90,7 @@ function pillOf(row: HTMLElement, label: string): HTMLElement {
 describe('CategorySheet', () => {
   it('tags a name from a row, keeps it after a reload and applies it to a later expense', async () => {
     const user = userEvent.setup();
-    render(<ExpenseList ledger={loremLedger} token={TOKEN} />);
+    renderAll(<ExpenseList ledger={loremLedger} token={TOKEN} />);
     const order = rowNames();
 
     await user.click(
@@ -120,7 +135,7 @@ describe('CategorySheet', () => {
     useTagsStore.setState({ byToken: {} });
     localStorage.setItem('eb:tags', saved);
     await useTagsStore.persist.rehydrate();
-    render(
+    renderAll(
       <ExpenseList
         ledger={inline([
           entry('e1', 'Lorem', '2026-12-02'),
@@ -137,7 +152,7 @@ describe('CategorySheet', () => {
 
   it('marks the current category in the sheet with aria-pressed, a ring and a check', async () => {
     const user = userEvent.setup();
-    render(<ExpenseList ledger={loremLedger} token={TOKEN} />);
+    renderAll(<ExpenseList ledger={loremLedger} token={TOKEN} />);
     await user.click(
       screen.getAllByRole('button', { name: /Cambiar categoría de Lorem/ })[0] as HTMLElement,
     );
@@ -157,7 +172,7 @@ describe('CategorySheet', () => {
 
   it('stores an explicit none, shows it as the current choice and keeps the order', async () => {
     const user = userEvent.setup();
-    render(<ExpenseList ledger={loremLedger} token={TOKEN} />);
+    renderAll(<ExpenseList ledger={loremLedger} token={TOKEN} />);
     const order = rowNames();
     await user.click(
       screen.getAllByRole('button', { name: /Cambiar categoría de Lorem/ })[0] as HTMLElement,
@@ -192,7 +207,7 @@ describe('CategorySheet', () => {
   });
 
   it('offers no tagging control on locked, income and settle-up rows, and one on SETTLED', () => {
-    render(<ExpenseList ledger={normalize(snapshot)} token={TOKEN} />);
+    renderAll(<ExpenseList ledger={normalize(snapshot)} token={TOKEN} />);
     const locked = rowNamed('Supermercado');
     expect(
       within(locked).queryByRole('button', { name: /Cambiar categoría de Supermercado/ }),
@@ -213,7 +228,7 @@ describe('CategorySheet', () => {
   it('renders a name that looks like markup as text and adds no img', async () => {
     const user = userEvent.setup();
     const markup = '<img src=x onerror=alert(1)>';
-    const { container } = render(
+    const { container } = renderAll(
       <ExpenseList ledger={inline([entry('m1', markup, '2026-12-02')])} token={TOKEN} />,
     );
     expect(within(rowNamed(markup)).getByText(markup)).toBeInTheDocument();
@@ -229,7 +244,7 @@ describe('CategorySheet', () => {
 
   it('scrolls inside the viewport and clamps chip labels to two lines', async () => {
     const user = userEvent.setup();
-    render(<ExpenseList ledger={loremLedger} token={TOKEN} />);
+    renderAll(<ExpenseList ledger={loremLedger} token={TOKEN} />);
     await user.click(
       screen.getAllByRole('button', { name: /Cambiar categoría de Lorem/ })[0] as HTMLElement,
     );
@@ -248,7 +263,7 @@ describe('CategorySheet', () => {
 
     it('tags every row with Todos and pins one row with Solo este', async () => {
       const user = userEvent.setup();
-      render(<ExpenseList ledger={pair()} token={TOKEN} />);
+      renderAll(<ExpenseList ledger={pair()} token={TOKEN} />);
 
       await user.click(rowButton(1));
       const group = screen.getByRole('group', { name: 'Aplicar a' });
@@ -286,7 +301,7 @@ describe('CategorySheet', () => {
         entry('x-2', 'Lorem', '2026-12-02'),
         entry('x-3', 'Lorem', '2026-12-01'),
       ]);
-      render(<ExpenseList ledger={ledger} token={TOKEN} />);
+      renderAll(<ExpenseList ledger={ledger} token={TOKEN} />);
       await open(user, 1);
       await user.click(screen.getByRole('radio', { name: 'Solo este' }));
       await pick(user, 'Ocio');
@@ -296,7 +311,7 @@ describe('CategorySheet', () => {
       expect(stored().exceptions).toEqual({ 'x-2': 'std:ocio', 'x-3': 'std:salud' });
 
       await open(user, 1);
-      expect(screen.getByRole('radio', { name: /^Todos/ })).toBeChecked();
+      expect(screen.getByRole('radio', { name: /^Todos "/ })).toBeChecked();
       await pick(user, 'Supermercado');
       expect(rowButton(0)).toHaveAccessibleName(/^Supermercado, confirmada/);
       expect(rowButton(1)).toHaveAccessibleName(/^Supermercado, confirmada/);
@@ -306,7 +321,7 @@ describe('CategorySheet', () => {
 
     it('Solo este stores an exception even when it equals the rule', async () => {
       const user = userEvent.setup();
-      render(<ExpenseList ledger={pair()} token={TOKEN} />);
+      renderAll(<ExpenseList ledger={pair()} token={TOKEN} />);
       await open(user, 0);
       await pick(user, 'Supermercado');
       await open(user, 0);
@@ -318,7 +333,7 @@ describe('CategorySheet', () => {
 
     it('Solo este with Sin categoría stores none and keeps the rule for the others', async () => {
       const user = userEvent.setup();
-      render(<ExpenseList ledger={pair()} token={TOKEN} />);
+      renderAll(<ExpenseList ledger={pair()} token={TOKEN} />);
       await open(user, 0);
       await pick(user, 'Supermercado');
       await open(user, 0);
@@ -336,7 +351,7 @@ describe('CategorySheet', () => {
         entry('x-2', 'Lorem', '2026-12-02'),
         { ...entry('x-3', 'Lorem', '2026-12-01'), category: 'TRANSPORT' },
       ]);
-      render(<ExpenseList ledger={ledger} token={TOKEN} />);
+      renderAll(<ExpenseList ledger={ledger} token={TOKEN} />);
       await open(user, 0);
       expect(screen.getByRole('radio', { name: 'Todos "Lorem" (2)' })).toBeChecked();
       await pick(user, 'Ocio');
@@ -349,7 +364,7 @@ describe('CategorySheet', () => {
     it('shows a markup-like name as text in the Todos segment', async () => {
       const user = userEvent.setup();
       const markup = '<img src=x onerror=alert(1)>';
-      const { container } = render(
+      const { container } = renderAll(
         <ExpenseList ledger={inline([entry('m1', markup, '2026-12-02')])} token={TOKEN} />,
       );
       await open(user, 0);
@@ -362,7 +377,7 @@ describe('CategorySheet', () => {
     it('clamps a 60-character name in the title and truncates the Todos segment', async () => {
       const user = userEvent.setup();
       const long = 'Lorem ipsum dolor sit amet consectetur adipiscing elit sed do'.slice(0, 60);
-      render(<ExpenseList ledger={inline([entry('l1', long, '2026-12-02')])} token={TOKEN} />);
+      renderAll(<ExpenseList ledger={inline([entry('l1', long, '2026-12-02')])} token={TOKEN} />);
       await open(user, 0);
       expect(screen.getByRole('heading', { name: `Categoría de «${long}»` })).toHaveClass(
         'line-clamp-2',

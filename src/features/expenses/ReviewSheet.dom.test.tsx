@@ -1,5 +1,13 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  type RenderResult,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
@@ -17,6 +25,13 @@ beforeEach(() => {
 });
 
 afterEach(cleanup);
+
+// The list opens on Por mes; these tests read the full list, so they switch to Todos first.
+function renderAll(ui: ReactElement): RenderResult {
+  const result = render(ui);
+  fireEvent.click(screen.getByRole('radio', { name: 'Todos' }));
+  return result;
+}
 
 const snapshot = snapshotSchema.parse(syntheticSnapshot);
 
@@ -72,7 +87,7 @@ async function openReview(user: ReturnType<typeof userEvent.setup>): Promise<HTM
 describe('ReviewSheet tracer (CAT-06, D-12)', () => {
   it('counts pending names, lists them by category and confirms them as name rules in one action', async () => {
     const user = userEvent.setup();
-    render(<ExpenseList ledger={ledger} token={TOKEN} />);
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} />);
 
     const strip = screen.getByRole('button', { name: 'Revisar sugerencias pendientes' });
     expect(strip).toHaveTextContent('2 sugerencias pendientes · Revisar');
@@ -114,7 +129,7 @@ describe('ReviewSheet tracer (CAT-06, D-12)', () => {
 describe('ReviewSheet interactions (D-12, D-16)', () => {
   it('leaves an unticked name pending and counts the selection', async () => {
     const user = userEvent.setup();
-    render(<ExpenseList ledger={ledger} token={TOKEN} />);
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} />);
     const dialog = await openReview(user);
 
     await user.click(within(dialog).getByRole('checkbox', { name: /Taxi/ }));
@@ -131,7 +146,7 @@ describe('ReviewSheet interactions (D-12, D-16)', () => {
 
   it('retargets a name in a draft sheet without a scope toggle and writes nothing until confirm', async () => {
     const user = userEvent.setup();
-    render(<ExpenseList ledger={ledger} token={TOKEN} />);
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} />);
     const dialog = await openReview(user);
 
     await user.click(
@@ -159,7 +174,7 @@ describe('ReviewSheet interactions (D-12, D-16)', () => {
 
   it('confirms an explicit none for a name drafted to Sin categoría', async () => {
     const user = userEvent.setup();
-    render(<ExpenseList ledger={ledger} token={TOKEN} />);
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} />);
     const dialog = await openReview(user);
 
     await user.click(within(dialog).getByRole('button', { name: /Cambiar categoría de Taxi/ }));
@@ -180,7 +195,7 @@ describe('ReviewSheet interactions (D-12, D-16)', () => {
 
   it('toggles every tick with Desmarcar todas and Marcar todas and disables confirm at zero', async () => {
     const user = userEvent.setup();
-    render(<ExpenseList ledger={ledger} token={TOKEN} />);
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} />);
     const dialog = await openReview(user);
 
     await user.click(within(dialog).getByRole('button', { name: 'Desmarcar todas' }));
@@ -196,7 +211,7 @@ describe('ReviewSheet interactions (D-12, D-16)', () => {
 
   it('writes nothing when the review is closed after unticking and retargeting', async () => {
     const user = userEvent.setup();
-    render(<ExpenseList ledger={ledger} token={TOKEN} />);
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} />);
     const dialog = await openReview(user);
 
     await user.click(within(dialog).getByRole('checkbox', { name: /Taxi/ }));
@@ -224,7 +239,7 @@ describe('ReviewSheet interactions (D-12, D-16)', () => {
 
   it('shows the empty message when the review opens with nothing pending and the strip is gone after the last confirm', async () => {
     const user = userEvent.setup();
-    render(
+    renderAll(
       <ExpenseList
         ledger={inline([entry('x-1', 'Taxi', '2026-12-03 10:00:00.000000')])}
         token={TOKEN}

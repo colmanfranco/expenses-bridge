@@ -1,5 +1,13 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  type RenderResult,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
@@ -19,6 +27,13 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
+// The list opens on Por mes; these tests read the full list, so they switch to Todos first.
+function renderAll(ui: ReactElement): RenderResult {
+  const result = render(ui);
+  fireEvent.click(screen.getByRole('radio', { name: 'Todos' }));
+  return result;
+}
+
 const snapshot = snapshotSchema.parse(syntheticSnapshot);
 const ledger = normalize(snapshot);
 
@@ -33,7 +48,7 @@ function inline(entries: Snapshot['entries']): Ledger {
 describe('search and summary (EXP-02)', () => {
   it('narrows the list on every keystroke, summarizes it and restores it with Limpiar filtros', async () => {
     const user = userEvent.setup();
-    render(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
     const all = screen.getAllByRole('listitem').length;
     expect(screen.queryByText(/ · /, { selector: 'p span' })).toBeNull();
 
@@ -51,14 +66,14 @@ describe('search and summary (EXP-02)', () => {
 
   it('pluralizes the summary and ignores accents', async () => {
     const user = userEvent.setup();
-    render(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
     await user.type(screen.getByRole('searchbox', { name: 'Buscar por nombre' }), 'e');
     expect(screen.getByText(/^\d+ movimientos · /)).toBeInTheDocument();
   });
 
   it('shows the empty state with a way back when nothing matches', async () => {
     const user = userEvent.setup();
-    render(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
     await user.type(screen.getByRole('searchbox', { name: 'Buscar por nombre' }), 'zzz');
     expect(screen.getByRole('heading', { name: 'Nada coincide con tu búsqueda' })).toBeVisible();
     expect(screen.getByText(/Ningún movimiento cumple la búsqueda/)).toBeInTheDocument();
@@ -70,7 +85,7 @@ describe('search and summary (EXP-02)', () => {
 
   it('clears only the search with the clear button inside the box', async () => {
     const user = userEvent.setup();
-    render(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
     expect(screen.queryByRole('button', { name: 'Borrar búsqueda' })).toBeNull();
     await user.type(screen.getByRole('searchbox', { name: 'Buscar por nombre' }), 'alq');
     await user.click(screen.getByRole('button', { name: 'Borrar búsqueda' }));
@@ -81,7 +96,7 @@ describe('search and summary (EXP-02)', () => {
   it('renders a name that looks like markup found by search as text', async () => {
     const user = userEvent.setup();
     const markup = '<img src=x onerror=alert(1)>';
-    const { container } = render(
+    const { container } = renderAll(
       <ExpenseList
         ledger={inline([
           {
@@ -107,7 +122,7 @@ describe('search and summary (EXP-02)', () => {
 
   it('keeps the suggestion strip counting every row while searching and never persists the search', async () => {
     const user = userEvent.setup();
-    render(
+    renderAll(
       <ExpenseList
         ledger={inline([
           {
@@ -130,7 +145,7 @@ describe('search and summary (EXP-02)', () => {
     expect(screen.getByRole('button', { name: 'Revisar sugerencias pendientes' })).toBeVisible();
     expect(localStorage.getItem('eb:tags')).toBeNull();
     cleanup();
-    render(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
     expect(screen.getByRole('searchbox', { name: 'Buscar por nombre' })).toHaveValue('');
   });
 });
@@ -138,7 +153,7 @@ describe('search and summary (EXP-02)', () => {
 describe('filter panel (EXP-02)', () => {
   it('is collapsed by default, opens from the Filtros button and lays out in one column then three', async () => {
     const user = userEvent.setup();
-    render(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
     const button = screen.getByRole('button', { name: 'Filtros' });
     expect(button).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByLabelText('Categoría')).toBeNull();
@@ -155,7 +170,7 @@ describe('filter panel (EXP-02)', () => {
 
   it('lists the category, payer and period options in order', async () => {
     const user = userEvent.setup();
-    render(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
     await user.click(screen.getByRole('button', { name: 'Filtros' }));
     const labels = (name: string) =>
       within(screen.getByLabelText(name))
@@ -180,7 +195,7 @@ describe('filter panel (EXP-02)', () => {
 
   it('filters by payer, counts it on the button, shows the summary and resets with Limpiar filtros', async () => {
     const user = userEvent.setup();
-    render(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
     const all = screen.getAllByRole('listitem').length;
     await user.click(screen.getByRole('button', { name: 'Filtros' }));
     await user.selectOptions(screen.getByLabelText('Pagó'), 'Persona B');
@@ -199,7 +214,7 @@ describe('filter panel (EXP-02)', () => {
 
   it('filters by period and by category', async () => {
     const user = userEvent.setup();
-    render(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
     await user.click(screen.getByRole('button', { name: 'Filtros' }));
     await user.selectOptions(screen.getByLabelText('Período'), 'noviembre 2026');
     const items = screen.getAllByRole('listitem');
