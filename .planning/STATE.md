@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 current_phase: 02
 current_phase_name: Categorize Expenses
 status: executing
-stopped_at: Completed 02-12-PLAN.md
-last_updated: "2026-12-30T16:20:11.275Z"
+stopped_at: Completed 02-13-PLAN.md
+last_updated: "2026-12-30T16:23:28.224Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 02 execution started
-state_head: 48e310ccf0399b1abe404dd5fe55169dfc4e08ff
+state_head: 9b0509f14e08c830504622d281ad7f9c2493c0eb
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 23
-  completed_plans: 21
-  percent: 62
+  completed_plans: 22
+  percent: 64
 ---
 
 # Project State
@@ -28,11 +28,11 @@ See: .planning/PROJECT.md (updated 2026-12-30)
 ## Current Position
 
 Phase: 02 (Categorize Expenses) — EXECUTING
-Plan: 13 of 14
+Plan: 14 of 14
 Status: In progress
 Last activity: 2026-12-30 — Phase 02 execution started
 
-Progress: [██████░░░░] 62%
+Progress: [██████░░░░] 64%
 
 ## Performance Metrics
 
@@ -77,6 +77,7 @@ Progress: [██████░░░░] 62%
 | Phase 02 P10 | 20min | 2 tasks | 6 files |
 | Phase 02 P11 | 25 min | 2 tasks | 9 files |
 | Phase 02 P12 | 20min | 2 tasks | 9 files |
+| Phase 02 P13 | 2 min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -119,6 +120,7 @@ Recent decisions affecting current work:
 - [Phase 02]: 02-10: empty states in Por nombre: noTaggable from all rows, Nada coincide from filtered groups
 - [Phase 02]: 02-11: new custom categories are capped at 100 (MAX_CUSTOM_CATEGORIES, shared with tagsDataSchema); validateCategoryLabel returns 'limit' only without exceptId, and the store refuses labels the form would refuse
 - [Phase 02]: 02-12: categoryUsage skips every row resolved to none (including explicit Sin categoría); the Categorías create form replaces the list while open and creates through the same CategoryForm validation and store action as the tagging sheet
+- [Phase 02]: 02-13: moved exceptions stay exceptions on category delete; updateCategory store action validates labels with validateCategoryLabel(exceptId); 0 assigned hides 'Mover a' and moves leftovers to explicit 'none'
 
 ### Pending Todos
 
@@ -148,6 +150,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-30T16:20:11.194Z
-Stopped at: Completed 02-12-PLAN.md
+Last session: 2026-12-30T16:23:28.140Z
+Stopped at: Completed 02-13-PLAN.md
 Resume file: None
