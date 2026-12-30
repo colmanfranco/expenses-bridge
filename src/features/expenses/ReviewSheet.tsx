@@ -1,10 +1,5 @@
 import { useState } from 'react';
-import {
-  allCategories,
-  type Category,
-  categoryById,
-  UNCATEGORIZED_ID,
-} from '../../domain/categories.ts';
+import { allCategories, type Category, UNCATEGORIZED_ID } from '../../domain/categories.ts';
 import type { PendingName } from '../../domain/categorize.ts';
 import { formatEur } from '../../domain/format.ts';
 import { es } from '../../i18n/es.ts';
