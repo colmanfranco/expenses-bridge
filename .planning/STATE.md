@@ -4,10 +4,10 @@ current_phase: 01
 current_phase_name: Live Tricount Expenses
 status: verifying
 stopped_at: Completed 01-09-PLAN.md
-last_updated: "2026-12-30T12:50:10.639Z"
+last_updated: "2026-12-30T13:11:05.199Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 01 execution started
-state_head: 05dc49ef928fb7251221603dbd086c5520821d71
+state_head: e23fec59212526cef7256e69ba4662f8a233d0bd
 progress:
   total_phases: 3
   completed_phases: 0
@@ -111,6 +111,7 @@ None yet.
 |---|-------------|------|--------|-----------|
 | 261230-j2e | Remove temporal-polyfill and require native Temporal in the browser | 2026-12-30 | 1187c16 | [261230-j2e-remove-temporal-polyfill-and-require-nat](./quick/261230-j2e-remove-temporal-polyfill-and-require-nat/) |
 | 261230-j68 | Volver al inicio also deletes the crashed tricount's snapshot and clears the query cache (D-24) | 2026-12-30 | 05dc49e | [261230-j68-volver-al-inicio-also-deletes-the-crashe](./quick/261230-j68-volver-al-inicio-also-deletes-the-crashe/) |
+| 3 | Failed registration removes its own PENDING file | 2026-12-30 | e23fec5 | — |
 
 ## Deferred Items
 
