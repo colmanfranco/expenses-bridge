@@ -41,6 +41,34 @@ export function groupByMonth<T extends LedgerRow>(rows: readonly T[]): MonthGrou
     }));
 }
 
+// The distinct calendar years of the rows, ascending (empty for no rows).
+export function dataYears(rows: readonly { month: string }[]): number[] {
+  const years = new Set<number>();
+  for (const row of rows) years.add(Temporal.PlainYearMonth.from(row.month).year);
+  return [...years].sort((a, b) => a - b);
+}
+
+// The year to open on: today's year when it has rows, else the latest year with rows, else today's.
+// `today` is injected: this module never reads the clock.
+export function defaultYear(years: readonly number[], today: string): number {
+  const current = Temporal.PlainDate.from(today).year;
+  if (years.includes(current)) return current;
+  return years.at(-1) ?? current;
+}
+
+// The 12 months of a year, January first. A month with rows is the very group groupByMonth returns
+// (same total, same rows), so a tile total always equals its month header; others are empty.
+export function monthsOfYear<T extends LedgerRow>(
+  rows: readonly T[],
+  year: number,
+): MonthGroup<T>[] {
+  const groups = new Map(groupByMonth(rows).map((group) => [group.month, group]));
+  return Array.from({ length: 12 }, (_, index) => {
+    const month = Temporal.PlainYearMonth.from({ year, month: index + 1 }).toString();
+    return groups.get(month) ?? { month, totalMinor: 0, rows: [] };
+  });
+}
+
 // The raw name shown for a set of rows that share a nameKey (D-10): the spelling that occurs most
 // often; on a tie, the spelling of the row with the greatest sortKey (the newest). Pure.
 export function displayLabel(rows: readonly LedgerRow[]): string {

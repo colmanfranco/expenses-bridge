@@ -33,14 +33,19 @@ export function formatEur(minor: number): string {
   return eur.format(decimal as `${number}`);
 }
 
-// Month name alone plus the year ('diciembre 2026'): the long month-and-year pattern of es-ES
-// reads 'diciembre de 2026' (Pitfall 4). A PlainDate (ISO calendar) formats without any time zone.
-export function monthLabel(yearMonth: string): string {
+// The long es-ES month name alone ('diciembre'). A PlainDate (ISO calendar) formats without any
+// time zone.
+export function monthName(yearMonth: string): string {
   const { year, month } = Temporal.PlainYearMonth.from(yearMonth);
-  const name = Temporal.PlainDate.from({ year, month, day: 1 }).toLocaleString('es-ES', {
+  return Temporal.PlainDate.from({ year, month, day: 1 }).toLocaleString('es-ES', {
     month: 'long',
   });
-  return `${name} ${year}`;
+}
+
+// Month name plus the year ('diciembre 2026'): the long month-and-year pattern of es-ES reads
+// 'diciembre de 2026' (Pitfall 4).
+export function monthLabel(yearMonth: string): string {
+  return `${monthName(yearMonth)} ${Temporal.PlainYearMonth.from(yearMonth).year}`;
 }
 
 // 'YYYY-MM-DD' as '29 dic'.

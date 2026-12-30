@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isoToMs, toIsoInstant } from '../../shared/clock.ts';
-import { dayLabel, formatAge, formatEur, monthLabel } from '../../src/domain/format.ts';
+import { dayLabel, formatAge, formatEur, monthLabel, monthName } from '../../src/domain/format.ts';
 
 const NOW = isoToMs('2026-12-29T12:00:00.000Z');
 const SECOND = 1_000;
@@ -58,6 +58,12 @@ describe('monthLabel and dayLabel', () => {
     expect(monthLabel('2025-05')).toBe('mayo 2025');
   });
 
+  it('names the month alone', () => {
+    expect(monthName('2026-12')).toBe('diciembre');
+    expect(monthName('2025-05')).toBe('mayo');
+    expect(monthName('2026-01')).toBe('enero');
+  });
+
   it('writes a short day label', () => {
     expect(dayLabel('2026-12-29')).toBe('29 dic');
     expect(dayLabel('2025-05-07')).toBe('7 may');
@@ -69,6 +75,7 @@ describe('monthLabel and dayLabel', () => {
       for (const zone of ['Pacific/Kiritimati', 'Pacific/Pago_Pago']) {
         process.env.TZ = zone;
         expect(monthLabel('2026-12')).toBe('diciembre 2026');
+        expect(monthName('2026-12')).toBe('diciembre');
         expect(dayLabel('2026-12-01')).toBe('1 dic');
       }
     } finally {

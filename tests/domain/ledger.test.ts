@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../shared/snapshot.ts';
-import { groupByMonth, sortExpenses } from '../../src/domain/list.ts';
+import {
+  dataYears,
+  defaultYear,
+  groupByMonth,
+  monthsOfYear,
+  sortExpenses,
+} from '../../src/domain/list.ts';
 import { AmountParseError, parseDecimalToMinor } from '../../src/domain/money.ts';
 import { type LedgerRow, normalize, POLICY_KEY } from '../../src/domain/normalize.ts';
 import syntheticSnapshot from '../fixtures/synthetic-snapshot.json';
@@ -335,5 +341,96 @@ describe('groupByMonth', () => {
       ['2026-12', 500, ['d', 'c', 'b']],
       ['2026-11', 100, ['a']],
     ]);
+  });
+});
+
+describe('dataYears', () => {
+  it('returns the distinct years of the rows, ascending', () => {
+    const rows = ['2024-09', '2026-12', '2026-11', '2026-01'].map((month, i) =>
+      row({ id: `r-${i}`, month }),
+    );
+    expect(dataYears(rows)).toEqual([2024, 2026]);
+  });
+
+  it('returns no years for no rows', () => {
+    expect(dataYears([])).toEqual([]);
+  });
+});
+
+describe('defaultYear', () => {
+  it('prefers the year of today when it has rows', () => {
+    expect(defaultYear([2024, 2026], '2026-12-30')).toBe(2026);
+  });
+
+  it('falls back to the latest year with rows when today has none', () => {
+    expect(defaultYear([2024, 2025], '2026-12-30')).toBe(2025);
+    expect(defaultYear([2024, 2026], '2025-06-01')).toBe(2026);
+  });
+
+  it('uses the year of today when there are no years', () => {
+    expect(defaultYear([], '2026-12-30')).toBe(2026);
+  });
+});
+
+describe('monthsOfYear', () => {
+  const rows = [
+    row({ id: 'a', month: '2025-12', sortKey: '2025-12-31T10:00:00.000000' }),
+    row({ id: 'b', month: '2026-03', sortKey: '2026-03-02T10:00:00.000000', amountMinor: 200 }),
+    row({ id: 'c', month: '2026-03', sortKey: '2026-03-09T10:00:00.000000', amountMinor: 300 }),
+    row({
+      id: 'd',
+      month: '2026-07',
+      sortKey: '2026-07-09T10:00:00.000000',
+      amountMinor: 900,
+      counts: false,
+    }),
+    row({ id: 'e', month: '2027-01', sortKey: '2027-01-01T10:00:00.000000' }),
+  ];
+
+  it('returns 12 groups from January to December', () => {
+    const groups = monthsOfYear(rows, 2026);
+    expect(groups).toHaveLength(12);
+    expect(groups.map((g) => g.month)).toEqual([
+      '2026-01',
+      '2026-02',
+      '2026-03',
+      '2026-04',
+      '2026-05',
+      '2026-06',
+      '2026-07',
+      '2026-08',
+      '2026-09',
+      '2026-10',
+      '2026-11',
+      '2026-12',
+    ]);
+  });
+
+  it('reuses the groupByMonth group for a month with rows', () => {
+    const march = groupByMonth(rows).find((g) => g.month === '2026-03');
+    expect(march?.totalMinor).toBe(500);
+    expect(monthsOfYear(rows, 2026)[2]).toEqual(march);
+  });
+
+  it('gives a month without rows an empty group', () => {
+    expect(monthsOfYear(rows, 2026)[0]).toEqual({ month: '2026-01', totalMinor: 0, rows: [] });
+  });
+
+  it('keeps the rows of a month whose rows do not count, with a zero total', () => {
+    const july = monthsOfYear(rows, 2026)[6];
+    expect(july?.rows.map((r) => r.id)).toEqual(['d']);
+    expect(july?.totalMinor).toBe(0);
+  });
+
+  it('never shows rows of other years', () => {
+    const ids = monthsOfYear(rows, 2026).flatMap((g) => g.rows.map((r) => r.id));
+    expect(ids).not.toContain('a');
+    expect(ids).not.toContain('e');
+  });
+
+  it('gives 12 empty groups for a year without rows', () => {
+    const groups = monthsOfYear(rows, 2030);
+    expect(groups).toHaveLength(12);
+    expect(groups.every((g) => g.rows.length === 0 && g.totalMinor === 0)).toBe(true);
   });
 });
