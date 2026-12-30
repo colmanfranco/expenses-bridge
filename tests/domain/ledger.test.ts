@@ -131,6 +131,20 @@ describe('normalize the synthetic snapshot', () => {
     expect(ledger.diagnostics.unknownStatusCount).toBe(1);
   });
 
+  it('does not report an unseen status on a row that is not counted', () => {
+    const ledgerWithUncounted = normalize(
+      withEntries([
+        entry({ id: 'u-1', status: 'NEW_STATE', typeTransaction: 'INCOME' }),
+        entry({ id: 'u-2', status: 'NEW_STATE', typeTransaction: 'BALANCE' }),
+        entry({ id: 'u-3', status: 'NEW_STATE', typeTransaction: 'ODD' }),
+        entry({ id: 'u-4', status: 'NEW_STATE', amount: { value: '-5.00', currency: 'USD' } }),
+      ]),
+    );
+
+    expect(ledgerWithUncounted.rows.every((r) => !r.counts)).toBe(true);
+    expect(ledgerWithUncounted.diagnostics.unknownStatusCount).toBe(0);
+  });
+
   it('keeps the USD row out of the total and reports it', () => {
     expect(byId('e-09')).toMatchObject({ counts: false, excludedReason: 'currency' });
     expect(ledger.diagnostics.foreignCurrencyCount).toBe(1);

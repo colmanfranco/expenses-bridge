@@ -135,7 +135,8 @@ export function normalize(snapshot: Snapshot): Ledger {
 
     if (kind === 'unknown') unknownKindCount += 1;
     if (kind === 'expense' && entry.amount.currency !== registryCurrency) foreignCurrencyCount += 1;
-    if (!KNOWN_STATUSES.includes(entry.status)) unknownStatusCount += 1;
+    // The warning says the movement counts in the total, so only a counted row may raise it.
+    if (counts && !KNOWN_STATUSES.includes(entry.status)) unknownStatusCount += 1;
     if (kind === 'income') incomeExcludedCount += 1;
     if (counts) totalSpentMinor += amountMinor;
 
