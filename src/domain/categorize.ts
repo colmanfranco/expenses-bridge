@@ -1,4 +1,5 @@
-import { type Category, knownCategoryIds, UNCATEGORIZED_ID } from './categories.ts';
+import { allCategories, type Category, knownCategoryIds, UNCATEGORIZED_ID } from './categories.ts';
+import { labelKey } from './names.ts';
 import type { LedgerRow } from './normalize.ts';
 import type { TagsData } from './tags.ts';
 
@@ -10,10 +11,51 @@ export type Resolved = { categoryId: string; source: Source };
 
 export type CategorizedRow = LedgerRow & Resolved;
 
-export type ResolveContext = { known: ReadonlySet<string> };
+// `known`: ids a rule or exception may point to. `byLabel`: labelKey of each category label -> id,
+// derived from the live categories on every resolve and never stored (D-04).
+export type ResolveContext = {
+  known: ReadonlySet<string>;
+  byLabel: ReadonlyMap<string, string>;
+};
 
 export function resolveContext(custom: readonly Category[]): ResolveContext {
-  return { known: knownCategoryIds(custom) };
+  const byLabel = new Map<string, string>();
+  for (const category of allCategories(custom)) {
+    const key = labelKey(category.label);
+    // Predefined categories come first, so a custom label equal to one never takes its place.
+    if (key !== '' && !byLabel.has(key)) byLabel.set(key, category.id);
+  }
+  return { known: knownCategoryIds(custom), byLabel };
+}
+
+// Tricount's own category enum -> app category (D-04). SHOPPING, INSURANCE and OTHER are left out
+// on purpose (D-15): a mapped value locks the row above every app level, and the user ruled to let
+// the app's own tagging decide those. Mapping one later is a one-line edit here. Together with
+// UNCATEGORIZED, unknown values and '' they mean "no Tricount category", so the next level decides.
+export const TRICOUNT_MAP: Readonly<Record<string, string>> = Object.freeze({
+  GROCERIES: 'std:supermercado',
+  FOOD_AND_DRINK: 'std:restaurantes',
+  TRANSPORT: 'std:transporte',
+  TRAVEL: 'std:viajes-alojamiento',
+  ENTERTAINMENT: 'std:ocio',
+  HEALTHCARE: 'std:salud',
+  RENT_AND_UTILITIES: 'std:hogar',
+});
+
+// Custom text is tried first, for every entry (A2); text matching no label falls back to the enum.
+// The enum is read through Object.hasOwn because it is untrusted upstream text.
+export function tricountCategoryId(
+  tricount: { standard: string; custom: string },
+  byLabel: ReadonlyMap<string, string>,
+): string | null {
+  const custom = labelKey(tricount.custom);
+  if (custom !== '') {
+    const byText = byLabel.get(custom);
+    if (byText !== undefined) return byText;
+  }
+  if (Object.hasOwn(TRICOUNT_MAP, tricount.standard))
+    return TRICOUNT_MAP[tricount.standard] ?? null;
+  return null;
 }
 
 const NO_CATEGORY: Resolved = Object.freeze({ categoryId: UNCATEGORIZED_ID, source: 'none' });
@@ -33,9 +75,12 @@ export function resolveNameLevel(
   return NO_CATEGORY;
 }
 
-// D-02: a per-expense exception beats the name rule. An exception to 'none' is an explicit
+// D-02, D-03: Tricount's category comes first and no app level can change such a row. Then a
+// per-expense exception beats the name rule. An exception to 'none' is an explicit
 // 'Sin categoría' (D-16); a dangling exception id falls through to the name level.
 export function resolveCategory(row: LedgerRow, tags: TagsData, ctx: ResolveContext): Resolved {
+  const tricountId = tricountCategoryId(row.tricount, ctx.byLabel);
+  if (tricountId !== null) return { categoryId: tricountId, source: 'tricount' };
   if (Object.hasOwn(tags.exceptions, row.id)) {
     const categoryId = tags.exceptions[row.id];
     if (categoryId !== undefined && ctx.known.has(categoryId)) {

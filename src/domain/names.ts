@@ -6,3 +6,13 @@
 export function nameKey(name: string): string {
   return name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
 }
+
+// Key to match Tricount's custom category text against category labels (D-04): the name key, then
+// every character that is not a letter, a number or whitespace becomes a space, so '  Ocio 🎉 '
+// matches 'Ocio'. Separate from `nameKey`, which keeps emoji (D-09).
+export function labelKey(label: string): string {
+  return nameKey(label)
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
