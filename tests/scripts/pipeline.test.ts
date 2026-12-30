@@ -1,4 +1,13 @@
-import { appendFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import {
+  appendFileSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseEnv } from 'node:util';
@@ -102,7 +111,7 @@ describe('register', () => {
     expect(readFileSync(outPath, 'utf8')).toBe(before);
   });
 
-  it('leaves a PENDING file with no device token when the registration fails', async () => {
+  it('removes its PENDING file when the registration fails', async () => {
     const outPath = join(dir, 'creds.env');
     const { stub } = recordingStub(() =>
       json({ Error: [{ error_description: 'something broke' }] }, 500),
@@ -113,13 +122,24 @@ describe('register', () => {
       register({ outPath, userAgent: 'ua/1', fetch: stub, log: (line) => lines.push(line) }),
     ).rejects.toThrow();
 
-    const text = readFileSync(outPath, 'utf8');
-    expect(text).toContain('PENDING');
-    expect(text).not.toContain('TRICOUNT_DEVICE_TOKEN');
+    expect(existsSync(outPath)).toBe(false);
     expect(lines.join('\n')).toContain('HTTP 500');
+    expect(lines.join('\n')).toContain('run the registration again');
+    expect(lines.join('\n')).not.toContain(`delete ${outPath}`);
   });
 
-  it('tells the user to delete the PENDING file when the request throws, and when it is run again', async () => {
+  it('removes its PENDING file when the answer has no device token', async () => {
+    const outPath = join(dir, 'creds.env');
+    const { stub } = recordingStub(() => json({ Response: [{ Token: { token: 'S' } }] }));
+
+    await expect(
+      register({ outPath, userAgent: 'ua/1', fetch: stub, log: () => {} }),
+    ).rejects.toThrow('no device token');
+
+    expect(existsSync(outPath)).toBe(false);
+  });
+
+  it('removes its PENDING file when the request throws, so a second run registers', async () => {
     const outPath = join(dir, 'creds.env');
     const failing = (async () => {
       throw new Error('network down');
@@ -131,17 +151,29 @@ describe('register', () => {
     ).rejects.toThrow('network down');
 
     expect(first.join('\n')).toContain('network down');
-    expect(first.join('\n')).toContain(`delete ${outPath}`);
+    expect(existsSync(outPath)).toBe(false);
 
     const { calls, stub } = recordingStub(() => json(REGISTER_OK));
-    const second: string[] = [];
+    await register({ outPath, userAgent: 'ua/1', fetch: stub, log: () => {} });
+
+    expect(calls).toHaveLength(1);
+    expect(readFileSync(outPath, 'utf8')).toContain('TRICOUNT_DEVICE_TOKEN=DEVICE-FAKE-222');
+  });
+
+  it('calls a PENDING file left by a killed run an incomplete registration', async () => {
+    const outPath = join(dir, 'creds.env');
+    writeFileSync(outPath, '# PENDING registration started 2026-12-30T00:00:00Z\n');
+    const { calls, stub } = recordingStub(() => json(REGISTER_OK));
+    const lines: string[] = [];
+
     await expect(
-      register({ outPath, userAgent: 'ua/1', fetch: stub, log: (line) => second.push(line) }),
+      register({ outPath, userAgent: 'ua/1', fetch: stub, log: (line) => lines.push(line) }),
     ).rejects.toThrow();
 
     expect(calls).toHaveLength(0);
-    expect(second.join('\n')).toContain('incomplete registration');
-    expect(second.join('\n')).not.toContain('keep that file');
+    expect(existsSync(outPath)).toBe(true);
+    expect(lines.join('\n')).toContain('incomplete registration');
+    expect(lines.join('\n')).not.toContain('keep that file');
   });
 
   it('keeps the keep-it advice for a file that holds credentials', async () => {

@@ -6,6 +6,7 @@ import {
   mkdirSync,
   openSync,
   readFileSync,
+  rmSync,
   writeSync,
 } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -34,6 +35,22 @@ function writeWhole(fd: number, text: string): void {
   writeSync(fd, text, 0);
 }
 
+function isPendingOnly(text: string): boolean {
+  return text.startsWith('# PENDING') && !text.includes('TRICOUNT_DEVICE_TOKEN=');
+}
+
+// A failed run removes its own file when it still holds only the PENDING marker, so nothing
+// misleading is left behind. Returns false when the file could not be checked or removed.
+function removeIfPendingOnly(outPath: string): boolean {
+  try {
+    if (!isPendingOnly(readFileSync(outPath, 'utf8'))) return false;
+    rmSync(outPath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function register(opts: RegisterOptions): Promise<void> {
   const { outPath, userAgent, log } = opts;
   const fetchFn = opts.fetch;
@@ -46,15 +63,15 @@ export async function register(opts: RegisterOptions): Promise<void> {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
     log(`Refusing to register: ${outPath} already exists.`);
-    // A file that still holds only the PENDING marker has no credentials to keep: an earlier run stopped
-    // before it got a device token, and the script cannot tell whether the request reached Tricount.
+    // A file that still holds only the PENDING marker has no credentials to keep: an earlier run was
+    // killed before it got a device token (a failure that ends normally removes the file itself).
     let existing = '';
     try {
       existing = readFileSync(outPath, 'utf8');
     } catch {
       // Unreadable: fall through to the keep-it advice.
     }
-    if (existing.startsWith('# PENDING') && !existing.includes('TRICOUNT_DEVICE_TOKEN=')) {
+    if (isPendingOnly(existing)) {
       log(
         'That file is an incomplete registration (it holds no credentials), so it can be deleted.',
       );
@@ -67,8 +84,9 @@ export async function register(opts: RegisterOptions): Promise<void> {
     throw new Error('credentials file already exists');
   }
 
-  // The failures below that already tell the user what to do set this, so the catch does not repeat it.
+  // The failures below that already log their reason set this, so the catch does not repeat it.
   let advised = false;
+  let failed = false;
   try {
     fchmodSync(fd, 0o600);
     // Created before the network call: a write failure can then never follow the one-way POST.
@@ -108,7 +126,6 @@ export async function register(opts: RegisterOptions): Promise<void> {
         // The failure body is optional; the status is enough.
       }
       log(`Registration failed: HTTP ${response.status}${detail}`);
-      log(`Next step: delete ${outPath} and run the registration again.`);
       advised = true;
       throw new Error(`registration failed with HTTP ${response.status}`);
     }
@@ -123,7 +140,6 @@ export async function register(opts: RegisterOptions): Promise<void> {
     const deviceToken = (merged.TokenDevice as { token?: unknown } | undefined)?.token;
     if (typeof deviceToken !== 'string' || deviceToken === '') {
       log(`Registration answered without a device token. Top-level keys: ${Object.keys(merged)}`);
-      log(`Next step: delete ${outPath} and run the registration again.`);
       advised = true;
       throw new Error('registration response has no device token');
     }
@@ -139,16 +155,22 @@ export async function register(opts: RegisterOptions): Promise<void> {
       ].join('\n'),
     );
   } catch (error) {
-    // A timeout, a network error or an unreadable body leaves the PENDING marker behind.
+    failed = true;
     if (!advised) {
       log(
         `Registration did not complete: ${error instanceof Error ? error.message : 'unknown error'}`,
       );
-      log(`Next step: delete ${outPath} and run the registration again.`);
     }
     throw error;
   } finally {
     closeSync(fd);
+    if (failed) {
+      if (removeIfPendingOnly(outPath)) {
+        log(`Removed the incomplete ${outPath}. Next step: run the registration again.`);
+      } else {
+        log(`Next step: delete ${outPath} and run the registration again.`);
+      }
+    }
   }
 
   log(`Credentials written to ${outPath} (mode 600).`);
