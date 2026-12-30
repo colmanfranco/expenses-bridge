@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { isValidToken } from '../../shared/token.ts';
-import type { Category } from '../domain/categories.ts';
+import { type Category, validateCategoryLabel } from '../domain/categories.ts';
 import {
   assignName,
   confirmSuggestions,
@@ -149,7 +149,11 @@ export const useTagsStore = create<TagsState>()(
       // One `set`, so the category and its first use are persisted together (CAT-07).
       createCategory: (token, category, assignment) =>
         set((s) => {
-          const created = createCategory(tagsFor(s.byToken, token), category);
+          const current = tagsFor(s.byToken, token);
+          // The form already refuses these; the store keeps the same bounds as the stored schema
+          // even for a caller that skips it, so what is written is always what loads back.
+          if (validateCategoryLabel(category.label, current.customCategories) !== null) return s;
+          const created = createCategory(current, category);
           const next =
             assignment === null
               ? created

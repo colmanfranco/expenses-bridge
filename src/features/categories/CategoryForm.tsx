@@ -3,6 +3,7 @@ import {
   type Category,
   defaultCustomColor,
   type LabelError,
+  MAX_LABEL_LENGTH,
   PALETTE_IDS,
   type PaletteId,
   validateCategoryLabel,
@@ -12,6 +13,9 @@ import { CheckIcon } from '../../ui/icons.tsx';
 
 const MESSAGES: Record<LabelError, string> = {
   empty: es.labelEmpty,
+  'too-long': es.labelTooLong,
+  taken: es.labelTaken,
+  limit: es.labelLimit,
 };
 
 // Name and color of a custom category, shared by the tagging sheet and the Categorías screen. The
@@ -64,7 +68,7 @@ export function CategoryForm({
           id={inputId}
           type="text"
           value={label}
-          maxLength={40}
+          maxLength={MAX_LABEL_LENGTH}
           // biome-ignore lint/a11y/noAutofocus: the form appears because the user asked for a new category; the name is the only thing to type.
           autoFocus
           aria-invalid={error !== null}

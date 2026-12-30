@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { type Category, PALETTE_IDS } from './categories.ts';
+import {
+  type Category,
+  MAX_CUSTOM_CATEGORIES,
+  MAX_LABEL_LENGTH,
+  PALETTE_IDS,
+} from './categories.ts';
 
 // What the user authored (STOR-01): nameRules maps a name key to a category id, exceptions maps an
 // entry id to a category id. `excluded` holds entry ids reserved for Phase 3 and has no UI here.
@@ -81,11 +86,13 @@ export const tagsDataSchema = z.object({
     .array(
       z.object({
         id: z.string().regex(/^cus:[0-9a-f-]{36}$/),
-        label: z.string().refine((label) => [...label].length >= 1 && [...label].length <= 40),
+        label: z
+          .string()
+          .refine((label) => [...label].length >= 1 && [...label].length <= MAX_LABEL_LENGTH),
         color: z.enum(PALETTE_IDS),
       }),
     )
-    .max(100),
+    .max(MAX_CUSTOM_CATEGORIES),
   nameRules: z.record(z.string(), z.string().max(100)),
   exceptions: z.record(z.string(), z.string().max(100)),
   excluded: z.array(z.string().max(100)).max(5000).default([]),

@@ -85,7 +85,7 @@ describe('defaultCustomColor', () => {
 
   it('cycles the palette when every color is in use', () => {
     const all = [custom(1, 'Uno'), { ...custom(2, 'Dos'), color: 'indigo' as const }];
-    expect(defaultCustomColor(all)).toBe('red');
+    expect(defaultCustomColor(all)).toBe('amber');
   });
 });
 

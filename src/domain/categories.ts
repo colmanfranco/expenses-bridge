@@ -39,6 +39,15 @@ export const PREDEFINED_CATEGORIES: readonly Category[] = [
   { id: 'std:otros', label: 'Otros', color: 'stone' },
 ];
 
+// Bounds of a custom category, the same ones the stored schema enforces (tagsDataSchema): whatever
+// the writer produces, the validator accepts. The label is counted in code points.
+export const MAX_LABEL_LENGTH = 40;
+export const MAX_CUSTOM_CATEGORIES = 100;
+
+// Text of the reserved explicit-none chip. The domain does not import es.ts, which keeps its own
+// copy of the same text (`es.uncategorized`).
+export const UNCATEGORIZED_LABEL = 'Sin categoría';
+
 // Predefined first, then custom in stored order.
 export function allCategories(custom: readonly Category[]): Category[] {
   return [...PREDEFINED_CATEGORIES, ...custom];
@@ -54,16 +63,30 @@ export function defaultCustomColor(custom: readonly Category[]): PaletteId {
   );
 }
 
-export type LabelError = 'empty';
+export type LabelError = 'empty' | 'too-long' | 'taken' | 'limit';
 
 // Why a custom label cannot be used, or null. A label with no letter or digit (only emoji or
-// punctuation) counts as empty: it has nothing to compare by (labelKey, D-04).
+// punctuation) counts as empty: it has nothing to compare by (labelKey, D-04). 'taken' is by labelKey
+// against the predefined labels, the reserved 'Sin categoría' (D-16) and every custom label except
+// `exceptId` (the category being edited), so the Tricount custom-text match stays deterministic.
+// Without `exceptId` the label is for a new category, which the stored schema caps in number.
 export function validateCategoryLabel(
   label: string,
-  _custom: readonly Category[],
-  _exceptId?: string,
+  custom: readonly Category[],
+  exceptId?: string,
 ): LabelError | null {
-  return labelKey(label.trim()) === '' ? 'empty' : null;
+  const trimmed = label.trim();
+  const key = labelKey(trimmed);
+  if (key === '') return 'empty';
+  if ([...trimmed].length > MAX_LABEL_LENGTH) return 'too-long';
+  const taken = [
+    UNCATEGORIZED_LABEL,
+    ...PREDEFINED_CATEGORIES.map((category) => category.label),
+    ...custom.filter((category) => category.id !== exceptId).map((category) => category.label),
+  ].some((existing) => labelKey(existing) === key);
+  if (taken) return 'taken';
+  if (exceptId === undefined && custom.length >= MAX_CUSTOM_CATEGORIES) return 'limit';
+  return null;
 }
 
 // Null for the reserved 'none' id and for any id that is not a category.

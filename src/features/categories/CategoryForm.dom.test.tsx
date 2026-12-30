@@ -310,4 +310,18 @@ describe('CategoryForm validation and scope', () => {
     expect(within(draft).queryByRole('button', { name: 'Nueva categoría' })).toBeNull();
     expect(within(draft).getAllByRole('button').length).toBeGreaterThan(5);
   });
+
+  it('keeps the store itself from writing a label the schema would not load back', () => {
+    const make = (n: number, label: string) => ({
+      id: `cus:${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`,
+      label,
+      color: 'teal' as const,
+    });
+    const { createCategory } = useTagsStore.getState();
+    createCategory(TOKEN, make(1, 'Mascotas'), null);
+    createCategory(TOKEN, make(2, ' MASCOTAS '), null);
+    createCategory(TOKEN, make(3, 'a'.repeat(41)), null);
+    createCategory(TOKEN, make(4, 'Ocio'), null);
+    expect(customCount()).toBe(1);
+  });
 });

@@ -145,4 +145,7 @@ export const es = {
   createAndAssign: 'Crear y asignar categoría',
   dontCreate: 'No crear categoría',
   labelEmpty: 'Escribe un nombre para la categoría.',
+  labelTooLong: 'Máximo 40 caracteres.',
+  labelTaken: 'Ya existe una categoría con ese nombre.',
+  labelLimit: 'Ya tienes el máximo de 100 categorías propias.',
 };
