@@ -122,5 +122,6 @@ export const es = {
   timesCount: (n: number) => `${n} ×`,
   namesSummary: (n: number, total: string) =>
     n === 1 ? `1 nombre · ${total}` : `${n} nombres · ${total}`,
+  noTaggable: 'No hay gastos que etiquetar en este tricount.',
   refreshCooldown: 'Espera unos segundos antes de volver a actualizar',
 };

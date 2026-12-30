@@ -81,6 +81,8 @@ export type NameGroup<T extends CategorizedRow = CategorizedRow> = {
   rows: T[];
 };
 
+const labelCollator = new Intl.Collator('es');
+
 function isUndecided(group: NameGroup<CategorizedRow>): boolean {
   return group.resolved.source === 'none' || group.resolved.source === 'suggestion';
 }
@@ -114,6 +116,9 @@ export function groupByName<T extends CategorizedRow>(
     });
   }
   return groups.sort(
-    (a, b) => Number(!isUndecided(a)) - Number(!isUndecided(b)) || b.totalMinor - a.totalMinor,
+    (a, b) =>
+      Number(!isUndecided(a)) - Number(!isUndecided(b)) ||
+      b.totalMinor - a.totalMinor ||
+      labelCollator.compare(a.label, b.label),
   );
 }

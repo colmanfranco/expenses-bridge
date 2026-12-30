@@ -76,6 +76,7 @@ export function ExpenseList({
   const shown = summarize(visible);
   const namesTotalMinor = groups.reduce((sum, group) => sum + group.totalMinor, 0);
   const names = view === 'names';
+  const hasExpenses = rows.some((row) => row.kind === 'expense');
 
   return (
     <div className="space-y-3">
@@ -117,7 +118,9 @@ export function ExpenseList({
               : es.rowsSummary(shown.count, formatEur(shown.totalMinor))
         }
       />
-      {visible.length === 0 ? (
+      {names && !hasExpenses ? (
+        <p className="text-gray-600">{es.noTaggable}</p>
+      ) : (names ? groups.length === 0 : visible.length === 0) ? (
         <div className="space-y-2 py-6">
           <h2 className="text-base font-semibold">{es.noMatchTitle}</h2>
           <p className="text-sm text-gray-600">{es.noMatchBody}</p>
