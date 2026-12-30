@@ -48,7 +48,11 @@ export function setException(tags: TagsData, rowId: string, categoryId: string):
 }
 
 // Persisted shape of one tricount's entry (STOR-01). Max lengths and array caps bound what a
-// hand-edited or corrupted blob can make the app hold. The label is counted in code points with the
+// hand-edited or corrupted blob can make the app hold, except for the record KEYS: a name key comes
+// from a Tricount description and an exception key from an entry id, both unbounded text the writer
+// stores as it is. A key cap would let one long description fail the whole entry on the next load
+// (backed up and dropped), so keys are uncapped and the blob stays bounded by the storage quota.
+// Values are category ids the app itself writes (at most 40 characters), so their cap is safe. The label is counted in code points with the
 // array spread, the same count the category form uses, so an emoji label accepted by the form is
 // never backed up and dropped on reload. No transforms: the parsed value is the stored value, and
 // Zod 4 records drop a '__proto__' key and keep 'constructor' as an own key.
@@ -63,7 +67,7 @@ export const tagsDataSchema = z.object({
       }),
     )
     .max(100),
-  nameRules: z.record(z.string().max(200), z.string().max(100)),
-  exceptions: z.record(z.string().max(100), z.string().max(100)),
+  nameRules: z.record(z.string(), z.string().max(100)),
+  exceptions: z.record(z.string(), z.string().max(100)),
   excluded: z.array(z.string().max(100)).max(5000).default([]),
 });

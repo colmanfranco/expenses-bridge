@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_TAGS, type TagsData, tagsDataSchema } from '../../src/domain/tags.ts';
+import {
+  assignName,
+  EMPTY_TAGS,
+  setException,
+  type TagsData,
+  tagsDataSchema,
+} from '../../src/domain/tags.ts';
 import { mergeStoredTags, tagsFor, useTagsStore } from '../../src/state/tagsStore.ts';
 import type { StoragePort } from '../../src/storage/snapshotCache.ts';
 import tagsV1 from '../fixtures/tags.v1.json';
@@ -91,6 +97,18 @@ describe('mergeStoredTags', () => {
       ],
     };
     expect(tagsDataSchema.safeParse(entry).success).toBe(false);
+  });
+
+  it('keeps what the writers produce for a long description and a long entry id', () => {
+    const longName = 'a'.repeat(500);
+    const longId = 'e'.repeat(300);
+    const written = setException(assignName(EMPTY_TAGS, longName, 'std:ocio'), longId, 'none');
+    const stored = JSON.parse(JSON.stringify({ byToken: { tLONG00001: written } }));
+    const port = memoryPort();
+    const result = mergeStoredTags(stored, port, stamp);
+    expect(result.tLONG00001?.nameRules[longName]).toBe('std:ocio');
+    expect(result.tLONG00001?.exceptions[longId]).toBe('none');
+    expect(port.store.size).toBe(0);
   });
 
   it('has an output type assignable to TagsData', () => {
