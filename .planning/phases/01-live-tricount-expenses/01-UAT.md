@@ -47,6 +47,9 @@ result: issue
 reported: "WR-01 – no way back after a failed load -> we should add a way back to the main page. WR-02 / WR-03 – blank page -> same case here, the ability to go to the initial page always"
 severity: major
 source: 01-REVIEW.md WR-01, WR-02, WR-03
+retest: pass
+retested_at: 2026-12-30
+retest_note: "User re-checked on the deployed app (a871e02, includes 01-08/01-09, quick tasks D-23/D-24 and review fixes WR-04..WR-12) and reported it ok."
 
 ## Summary
 
