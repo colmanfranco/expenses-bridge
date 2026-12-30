@@ -21,7 +21,7 @@ Numbering follows the Spike Checklist in `01-RESEARCH.md`.
 
 - **Kinds and statuses present:** only NORMAL with ACTIVE exist today. The policy constants for INCOME, BALANCE, SETTLED and INACTIVE rest on research and the synthetic fixtures, not on observed live rows; the normalizer must stay defensive for them (unknown status means counted or excluded by the documented constant, never a crash).
 - **INACTIVE and SETTLED:** not observed. No deleted entries came through the registry read, and no SETTLED rows were seen, so the question of what SETTLED rows are stays open until such a row appears.
-- **Sign:** NORMAL amounts are all negative (958 of 958). The normalizer takes the absolute value as the spend for NORMAL rows, consistent with the research assumption.
+- **Sign:** NORMAL amounts are all negative (958 of 958). The normalizer takes the negated signed amount as the spend for NORMAL rows (money out is positive) and sums those signed values, with no absolute-value shortcut, so a positive NORMAL entry would lower spending exactly as the signed sum says.
 - **Date format:** the date regex matched every entry (`dateFormatAllMatch: true`), so the date parser needs no fallback format. The UTC versus local question is open until the user compares the two near-midnight entries.
 - **Owner shape:** nested only (`membership_owned`); the flat `membership_uuid_owner` shape was not seen. Keep supporting both, because the capture is one tricount at one moment.
 - **Display names:** the 2 members counted have real display names, so the uuid fallback does not trigger for them.
@@ -49,3 +49,16 @@ Target: the default production URL `https://expenses-bridge.vercel.app` (D-16), 
 - **Success criterion 5 (cold start with env credentials only):** the deployed function works with only the environment credentials, no code change and no local file. The explicit redeploy-then-first-request drill and the bogus-User-Agent drill remain with the user (human checks of plan 01-05).
 - **User-Agent:** `TRICOUNT_USER_AGENT` is unset in Vercel, so the code default applies; the 200 responses show it is accepted today.
 - **Build warnings:** the two `Unknown env config "cache-dir"` npm warnings in the Vercel build log come from Vercel's build image environment, not from this repository, and are harmless.
+
+## Reconciliation decision
+
+Recorded during plan 01-07 (decision D-18). Policy only: no amounts, totals, names or descriptions.
+
+- **Option chosen by the user:** `option-active` (count ACTIVE only; header count = rows shown in the list). The reply was "option-active, midnight ok".
+- **`HIDDEN_STATUSES`:** `INACTIVE` (deleted entries, left out of the list and counted as hidden).
+- **`NOT_COUNTED_STATUSES`:** `SETTLED` (shown greyed with the 'No cuenta' badge, never counted).
+- **`KNOWN_STATUSES`:** `ACTIVE`, `INACTIVE`, `SETTLED`. A status outside this list counts when the row is a NORMAL expense and is reported in a header warning.
+- **`ENTRY_COUNT_MODE`:** `rows` (the header count is the number of rows shown in the list).
+- **`POLICY_KEY`:** `ACTIVE` (the candidate in `.private/candidates.json` that `tests/domain/reconcile.real.test.ts` compares the normalizer with).
+- **Near-midnight check:** the user confirmed "midnight ok": both near-midnight entries show the same calendar day in the Tricount app as in the first ten characters of the upstream date text. Upstream dates are therefore read as wall-clock text without a zone (`Temporal.PlainDateTime`), never as an instant, so no process or browser time zone can move an entry to another day or month.
+- **Total matched the Tricount app to the cent:** not explicitly confirmed. The user selected the option and did not report a different total or entry count. What is verified: the normalizer total equals the independent candidate computation for `POLICY_KEY` on the real snapshot (`reconcile.real.test.ts`, run locally). The check against the app's own total stays as the Task 3 human check on the deployed app.
