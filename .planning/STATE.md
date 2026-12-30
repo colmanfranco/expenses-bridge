@@ -4,10 +4,10 @@ current_phase: 02
 current_phase_name: Categorize Expenses
 status: verifying
 stopped_at: Completed 02-14-PLAN.md
-last_updated: "2026-12-30T17:43:41.628Z"
+last_updated: "2026-12-30T17:48:49.112Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 02 execution started
-state_head: 07b0c407bad02f1d136823ca6813676a3499ee06
+state_head: 0756c7a9fc1d98c2aef6befde835e999823f9139
 progress:
   total_phases: 4
   completed_phases: 1
@@ -145,6 +145,7 @@ None yet.
 | 261230-osa | Add Por mes / Todos view with year navigator, month tiles and month sheet; drop the live clock | 2026-12-30 | 2525fb4 | [261230-osa-add-por-mes-todos-view-with-year-navigat](./quick/261230-osa-add-por-mes-todos-view-with-year-navigat/) |
 | 261230-pqx | Header: Volver button on top, title row with update time left of Actualizar, total under title, no movimientos line | 2026-12-30 | 4f77782 | [261230-pqx-rearrange-the-tricount-page-header-volve](./quick/261230-pqx-rearrange-the-tricount-page-header-volve/) |
 | 7 | Icon-only Actualizar on phones; title row stays one line | 2026-12-30 | 07b0c40 | — |
+| 8 | Update time + Actualizar moved to the Volver row; title full width | 2026-12-30 | 0756c7a | — |
 
 ### Roadmap Evolution
 
