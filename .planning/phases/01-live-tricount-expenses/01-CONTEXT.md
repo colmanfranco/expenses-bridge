@@ -26,6 +26,7 @@ Not in this phase: categories, the category column/pill and category filters (Ph
 - **D-06:** Header holds a small "↻ Actualizar" button next to "Actualizado hace X".
 - **D-07:** When a fetch fails and saved data exists, a yellow banner appears above the list stating the reason and the age of the data shown ("No se pudo actualizar: … Mostrando datos de hace 2 h."); the list stays usable. With no saved data, the same message appears in place of the list.
 - **D-08:** Error messages are plain Spanish plus a concrete fix hint, e.g. 422 → "Tricount ha rechazado la versión de la app. Hay que actualizar TRICOUNT_USER_AGENT en Vercel y volver a desplegar."; 429 → wait-and-retry-later wording; never auto-retry a 429.
+- **D-22:** (User decision 2026-12-30, gap G-01-8.) Every failure state offers a way back to the initial paste box, with one exception. On a browser without native Temporal, if the temporal-polyfill download fails, the screen offers only "Recargar". The paste box itself needs Temporal, so no route back to it can exist until the polyfill loads, and a "Volver al inicio" button would land on the same screen. Implemented by plan 01-09.
 
 ### Expense list
 - **D-09:** Phone-first layout: compact rows that work on a phone and scale up on a laptop.
