@@ -188,3 +188,12 @@ Ready for the next plan in wave 4/5.
 ## Self-Check: PASSED
 
 Files tests/storage/tagsStore.test.ts, tests/fixtures/tags.v1.json, src/domain/tags.ts, src/state/tagsStore.ts exist; commits aa6729c, b8c9651, a966fa8, 3fc2d37 are ancestors of HEAD.
+
+## Post-Plan Fixes (security review, 2026-12-30)
+
+Two findings from the automated security review were fixed after this plan closed:
+
+- `e74ff35`: `tagsDataSchema` no longer caps `nameRules`/`exceptions` **keys**. The writers (`assignName`, `setException`) cannot bound them, because descriptions and ids have no upstream length limit, so one long description used to invalidate and drop a whole tricount's tags on reload. The value caps are unchanged.
+- `7d41263`: a broken entry is dropped only after its backup reads back. If the backup can't be confirmed, the raw entry goes into a persisted `quarantine` field (written only when non-empty) and is retried on every load. **The backup key format changed** from `eb:tags-backup:<key>:<epochMs>` (described above) to `eb:tags-backup:<label>:<fnv1a-32 hex of content>`, so the same broken value is only backed up once. `mergeStoredTags(persisted, port)` now returns `{ byToken, quarantine }`.
+
+Tests: 346 → 357.
