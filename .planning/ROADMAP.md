@@ -30,7 +30,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   4. A token that is not on the server allowlist is rejected without reaching Tricount, and no Tricount credential (app UUID, device token, session token) appears in the browser bundle, any network response or localStorage.
   5. After the function sits idle (cold start) the app still loads data using only the server env credentials produced by the one-time local registration script, and a 422 caused by a stale User-Agent is fixed by changing one env var and redeploying, with no code change.
 **Notes**: Starts with the one-time local registration script and a live spike against the real tricount: entry count versus the Tricount app, `type_transaction` and `status` distribution (including whether deleted entries appear), pagination or truncation, date format and timezone, and payload size against the 4.5 MB response cap. The spike captures a redacted, git-ignored fixture so later UI work never spends the upstream rate limit.
-**Plans**: 5/7 plans executed
+**Plans**: 6/7 plans executed
 
 Plans:
 **Wave 1**
@@ -47,7 +47,7 @@ Plans:
 - [x] 01-06-PLAN.md — Remembered tricount, cached last snapshot, refresh with cooldown, Spanish stale/error banner and header
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 01-05-PLAN.md — User registers and deploys to Vercel, live spike against the real tricount, deployed smoke tracer, 01-SPIKE.md and README runbook
+- [x] 01-05-PLAN.md — User registers and deploys to Vercel, live spike against the real tricount, deployed smoke tracer, 01-SPIKE.md and README runbook
 
 **Wave 6** *(blocked on Wave 5 completion)*
 - [ ] 01-07-PLAN.md — Counting-policy decision against the Tricount app, cent-exact ledger, month-grouped list sortable by date or amount, excluded counts
@@ -89,6 +89,6 @@ Phases execute in numeric order: 1 → 2 → 3
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Live Tricount Expenses | 5/7 | In Progress | - |
+| 1. Live Tricount Expenses | 6/7 | In Progress | - |
 | 2. Categorize Expenses | 0/TBD | Not started | - |
 | 3. Spending Insights | 0/TBD | Not started | - |
