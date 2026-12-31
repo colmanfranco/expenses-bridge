@@ -1,7 +1,12 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { isValidToken } from '../../shared/token.ts';
-import { type Category, type PaletteId, validateCategoryLabel } from '../domain/categories.ts';
+import {
+  type Category,
+  type PaletteId,
+  UNCATEGORIZED_ID,
+  validateCategoryLabel,
+} from '../domain/categories.ts';
 import { fnv1a } from '../domain/hash.ts';
 import {
   createCategory,
@@ -104,6 +109,50 @@ export function mergeStoredTags(persisted: unknown, port: StoragePort): StoredTa
   return { byToken, quarantine };
 }
 
+// The only place the version-1 category ids exist (D-22). The stored rules and exceptions of a device
+// that predates D-22 are rewritten once, to the codes that are now the ids. Regalos and Deporte are no
+// categories any more, so they become Sin categoría and the one-time push writes nothing for them.
+const V1_CATEGORY_IDS: Readonly<Record<string, string>> = Object.freeze({
+  'std:supermercado': 'GROCERIES',
+  'std:restaurantes': 'FOOD_AND_DRINK',
+  'std:transporte': 'TRANSPORT',
+  'std:viajes-alojamiento': 'TRAVEL',
+  'std:ocio': 'ENTERTAINMENT',
+  'std:salud': 'HEALTHCARE',
+  'std:hogar': 'RENT_AND_UTILITIES',
+  'std:otros': 'OTHER',
+  'std:regalos': UNCATEGORIZED_ID,
+  'std:deporte': UNCATEGORIZED_ID,
+});
+
+const migrateIds = (map: Record<string, string>): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(map).map(([key, id]) => [
+      key,
+      Object.hasOwn(V1_CATEGORY_IDS, id) ? (V1_CATEGORY_IDS[id] as string) : id,
+    ]),
+  );
+
+// Version 1 to 2 (D-22): rewrites the category ids in `nameRules` and `exceptions`, but only of an
+// entry that `tagsDataSchema` accepts under a valid share token. Everything else (a refused entry, a
+// bad key, the quarantine, a blob that is not an object) is returned by reference, so the merge that
+// follows backs up and quarantines the original bytes. Never throws (STOR-01).
+export function migrateStoredTags(persisted: unknown, version: number): unknown {
+  if (version >= 2 || !isRecord(persisted) || !isRecord(persisted.byToken)) return persisted;
+  const byToken: Record<string, unknown> = {};
+  for (const [key, raw] of Object.entries(persisted.byToken)) {
+    const parsed = isValidToken(key) ? tagsDataSchema.safeParse(raw) : null;
+    byToken[key] = parsed?.success
+      ? {
+          ...parsed.data,
+          nameRules: migrateIds(parsed.data.nameRules),
+          exceptions: migrateIds(parsed.data.exceptions),
+        }
+      : raw;
+  }
+  return { ...persisted, byToken };
+}
+
 // What the user authored, per tricount (STOR-01). Nothing here writes on load, refresh or
 // rehydrate: only the actions below, called from a user action, change `byToken`, and only the
 // persist middleware writes storage. Hydration is synchronous (browserStorage is localStorage), so
@@ -152,19 +201,23 @@ export const useTagsStore = create<TagsState>()(
     }),
     {
       name: 'eb:tags',
-      version: 1,
+      version: 2,
       storage: createJSONStorage(() => browserStorage),
       // The quarantine is written only when something is in it, so the stored shape of a healthy
-      // blob stays exactly the v1 shape.
+      // blob stays exactly the stored shape.
       partialize: (state) =>
         Object.keys(state.quarantine).length === 0
           ? { byToken: state.byToken }
           : { byToken: state.byToken, quarantine: state.quarantine },
-      // Version 1 is the identity step: zustand calls migrate only when the stored version differs
-      // from 1. A future version adds its step here together with a new committed fixture
-      // (tests/fixtures/tags.v1.json pins the v1 shape).
-      migrate: (persistedState) =>
-        persistedState as { byToken: Record<string, TagsData>; quarantine?: Quarantine },
+      // Version 2 is D-22's id rewrite: zustand calls migrate only when the stored version differs
+      // from 2, and then writes the blob back at version 2. tests/fixtures/tags.v1.json pins the
+      // version-1 input and tags.v2.json the version-2 shape. A future version adds its step here
+      // together with a new committed fixture.
+      migrate: (persistedState, version) =>
+        migrateStoredTags(persistedState, version) as {
+          byToken: Record<string, TagsData>;
+          quarantine?: Quarantine;
+        },
       // zustand calls merge on the first visit too, with persistedState undefined.
       merge: (persistedState, currentState) => ({
         ...currentState,
