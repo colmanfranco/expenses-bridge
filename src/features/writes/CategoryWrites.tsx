@@ -1,11 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createContext, type ReactNode, useContext, useState } from 'react';
-import { patchSnapshotEntry } from '../../../shared/categoryWrite.ts';
+import { patchSnapshotEntry, WRITE_GAP_MS } from '../../../shared/categoryWrite.ts';
 import type { Snapshot } from '../../../shared/snapshot.ts';
+import { type BulkItem, bulkTiming, runBulk } from '../../data/bulkWrite.ts';
 import { ApiError } from '../../data/fetchSnapshot.ts';
 import { postCategoryWrite } from '../../data/writeCategory.ts';
 import { toTricount } from '../../domain/tricountCategory.ts';
 import { errorMessage, es } from '../../i18n/es.ts';
+import { type BulkState, ProgressSheet } from './ProgressSheet.tsx';
 
 // The optimistic single write shared by every screen (D-16). The pill changes at once by patching the
 // cached snapshot; a failure puts back only that entry's own previous category and shows a Spanish
@@ -15,8 +17,13 @@ import { errorMessage, es } from '../../i18n/es.ts';
 type Write = { entryId: string; category: string; categoryCustom: string };
 type Before = { category: string; categoryCustom: string };
 
+// A bulk write (D-17): `plan` turns the cached snapshot into the writes to send, so a run starts from
+// the data the list shows.
+type BulkRequest = { title: string; plan(snapshot: Snapshot): BulkItem[] };
+
 type CategoryWrites = {
   writeOne(entryId: string, categoryId: string, label: string): void;
+  startBulk(request: BulkRequest): void;
   error: string | null;
   dismissError(): void;
 };
@@ -26,6 +33,9 @@ const MISSING = 'CategoryWritesProvider is missing';
 // A screen rendered without the provider still renders; only attempting a write throws.
 const CategoryWritesContext = createContext<CategoryWrites>({
   writeOne() {
+    throw new Error(MISSING);
+  },
+  startBulk() {
     throw new Error(MISSING);
   },
   error: null,
@@ -47,6 +57,7 @@ export function CategoryWritesProvider({
 }) {
   const client = useQueryClient();
   const [error, setError] = useState<string | null>(null);
+  const [bulk, setBulk] = useState<BulkState | null>(null);
   const snapshotKey = ['snapshot', token];
 
   const mutation = useMutation<void, Error, Write, { before: Before | null }>({
@@ -86,9 +97,42 @@ export function CategoryWritesProvider({
     },
   });
 
+  // One request every WRITE_GAP_MS. Each success patches only its own entry in the cached snapshot, so
+  // the list stays current without a refetch per item; one refetch follows the whole run (D-08).
+  const runItems = async (items: BulkItem[]) => {
+    await client.cancelQueries({ queryKey: snapshotKey });
+    const controller = new AbortController();
+    const result = await runBulk(items, {
+      post: async (item) => {
+        await postCategoryWrite(token, item, controller.signal);
+        client.setQueryData<Snapshot>(snapshotKey, (snapshot) =>
+          snapshot ? patchSnapshotEntry(snapshot, item.entryId, item) : snapshot,
+        );
+      },
+      gapMs: WRITE_GAP_MS,
+      sleep: (ms) => bulkTiming.sleep(ms),
+      signal: controller.signal,
+      onProgress: (processed) => setBulk((state) => state && { ...state, processed }),
+    });
+    setBulk(
+      (state) => state && { ...state, processed: result.done + result.failed.length, result },
+    );
+    void client.invalidateQueries({ queryKey: snapshotKey });
+  };
+
+  const startBulk = ({ title, plan }: BulkRequest) => {
+    const snapshot = client.getQueryData<Snapshot>(snapshotKey);
+    if (!snapshot) return;
+    const items = plan(snapshot);
+    if (items.length === 0) return;
+    setBulk({ title, total: items.length, processed: 0, result: null });
+    void runItems(items);
+  };
+
   const value: CategoryWrites = {
     writeOne: (entryId, categoryId, label) =>
       mutation.mutate({ entryId, ...toTricount(categoryId, label) }),
+    startBulk,
     error,
     dismissError: () => setError(null),
   };
@@ -96,6 +140,7 @@ export function CategoryWritesProvider({
   return (
     <CategoryWritesContext.Provider value={value}>
       {children}
+      {bulk !== null && <ProgressSheet state={bulk} onClose={() => setBulk(null)} />}
       {error !== null && (
         <div
           role="alert"

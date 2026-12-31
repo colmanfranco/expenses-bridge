@@ -104,12 +104,11 @@ export function categorizeRows(rows: readonly LedgerRow[], tags: TagsData): Cate
   }));
 }
 
-// The N of 'Todos "<nombre>" (N)': the expense rows of that name a rule will change, so rows locked
-// by Tricount's own category are left out (D-03).
+// The N of 'Todos "<nombre>" (N)' while no category is selected or a new one is being created: every
+// expense row of the name, Tricount-stored ones included (D-02). It equals the write set of a
+// category no expense of the name has yet, which is exactly what a new category is.
 export function scopeCount(rows: readonly CategorizedRow[], nameKey: string): number {
-  return rows.filter(
-    (row) => row.kind === 'expense' && row.nameKey === nameKey && row.source !== 'tricount',
-  ).length;
+  return rows.filter((row) => row.kind === 'expense' && row.nameKey === nameKey).length;
 }
 
 // A name that still carries an unconfirmed suggestion, for the bulk review (D-12).

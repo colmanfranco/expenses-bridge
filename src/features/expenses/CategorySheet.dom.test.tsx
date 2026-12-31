@@ -23,6 +23,8 @@ import { ExpenseList } from './ExpenseList.tsx';
 const TOKEN = 'tSYNTH12345';
 
 beforeEach(() => {
+  // The real wait between bulk writes is 1.5 s; tests that need to see it replace this stub.
+  vi.spyOn(bulkTiming, 'sleep').mockResolvedValue(undefined);
   useTagsStore.setState({ byToken: {} });
   // After the setState: persist writes the emptied state, and a first visit has no key at all.
   localStorage.clear();
@@ -31,6 +33,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 // The list opens on Por mes; these tests read the full list, so they switch to Todos first.
@@ -113,6 +116,18 @@ async function renderWithTricount(
   return api;
 }
 
+// Todos (D-02): a chip only selects; 'Guardar' writes. Waits for the result and closes the progress
+// sheet, which leaves the list showing what Tricount now holds.
+async function saveAll(user: ReturnType<typeof userEvent.setup>, label: string, saved: string) {
+  const dialog = screen.getByRole('dialog');
+  await user.click(within(dialog).getByRole('button', { name: label }));
+  await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+  expect(await screen.findByText(saved)).toBeInTheDocument();
+  const buttons = within(screen.getByRole('dialog')).getAllByRole('button', { name: 'Cerrar' });
+  await user.click(buttons[buttons.length - 1] as HTMLElement);
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+}
+
 // Holds every write POST until `release` is called, so a test can look at the screen mid-request.
 function holdWrites(): () => void {
   const real = globalThis.fetch;
@@ -127,9 +142,16 @@ function holdWrites(): () => void {
 }
 
 describe('CategorySheet', () => {
-  it('tags a name from a row, keeps it after a reload and applies it to a later expense', async () => {
+  it('tags a name from a row with Todos, writes it to Tricount and keeps it after the refresh', async () => {
     const user = userEvent.setup();
-    renderAll(<ExpenseList ledger={loremLedger} token={TOKEN} />);
+    const api = await renderWithTricount(
+      user,
+      snapshotOf([
+        entry('e1', 'Lorem', '2026-12-02'),
+        entry('e2', 'lorém ', '2026-11-15'),
+        entry('e3', 'Ipsum', '2026-12-01'),
+      ]),
+    );
     const order = rowNames();
 
     await user.click(
@@ -152,8 +174,7 @@ describe('CategorySheet', () => {
       'Otros',
     ]);
 
-    await user.click(within(dialog).getByRole('button', { name: 'Restaurantes' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
+    await saveAll(user, 'Restaurantes', '2 guardados');
 
     for (const name of ['Lorem', 'lorém']) {
       const pill = pillOf(rowNamed(name), 'Restaurantes');
@@ -162,45 +183,38 @@ describe('CategorySheet', () => {
     }
     expect(within(rowNamed('Ipsum')).getByText('Sin categoría')).toBeInTheDocument();
     expect(rowNames()).toEqual(order);
+    expect(api.puts.map((put) => put.entryId).sort()).toEqual(['e1', 'e2']);
+    for (const put of api.puts) expect(put.category).toBe('FOOD_AND_DRINK');
 
-    const stored = JSON.parse(localStorage.getItem('eb:tags') as string);
-    expect(stored.version).toBe(1);
-    expect(stored.state.byToken[TOKEN].nameRules.lorem).toBe('std:restaurantes');
-
-    // A reload, and a later snapshot that holds one more expense with the same name.
-    cleanup();
-    // setState on a persisted store writes the emptied state, so the stored blob is put back first.
-    const saved = localStorage.getItem('eb:tags') as string;
-    useTagsStore.setState({ byToken: {} });
-    localStorage.setItem('eb:tags', saved);
-    await useTagsStore.persist.rehydrate();
-    renderAll(
-      <ExpenseList
-        ledger={inline([
-          entry('e1', 'Lorem', '2026-12-02'),
-          entry('e2', 'lorém ', '2026-11-15'),
-          entry('e4', 'LOREM', '2026-12-05'),
-        ])}
-        token={TOKEN}
-      />,
-    );
-    const pills = screen.getAllByRole('button', { name: /Cambiar categoría de/ });
-    expect(pills).toHaveLength(3);
-    for (const pill of pills) expect(pill).toHaveAccessibleName(/^Restaurantes, confirmada/);
+    // The refetch after the run reads Tricount's state back and saves it in the snapshot cache.
+    await waitFor(() => {
+      const cached = JSON.parse(localStorage.getItem(`eb:snap:${TOKEN}`) as string);
+      const categories = cached.data.snapshot.entries.map((e: { id: string; category: string }) => [
+        e.id,
+        e.category,
+      ]);
+      expect(categories).toEqual([
+        ['e1', 'FOOD_AND_DRINK'],
+        ['e2', 'FOOD_AND_DRINK'],
+        ['e3', 'UNCATEGORIZED'],
+      ]);
+    });
+    // No name rule is stored (D-01).
+    const blob = localStorage.getItem('eb:tags');
+    expect(
+      blob === null || !('lorem' in (JSON.parse(blob).state.byToken[TOKEN]?.nameRules ?? {})),
+    ).toBe(true);
   });
 
-  it('marks the current category in the sheet with aria-pressed, a ring and a check', async () => {
+  it('marks the selected category in the sheet with aria-pressed, a ring and a check', async () => {
     const user = userEvent.setup();
     renderAll(<ExpenseList ledger={loremLedger} token={TOKEN} />);
     await user.click(
       screen.getAllByRole('button', { name: /Cambiar categoría de Lorem/ })[0] as HTMLElement,
     );
-    await user.click(screen.getByRole('button', { name: 'Restaurantes' }));
-
-    await user.click(
-      screen.getAllByRole('button', { name: /^Restaurantes, confirmada/ })[0] as HTMLElement,
-    );
     const dialog = screen.getByRole('dialog', { name: 'Categoría de «Lorem»' });
+    await user.click(within(dialog).getByRole('button', { name: 'Restaurantes' }));
+
     for (const chip of chips(dialog)) {
       const current = chip.textContent === 'Restaurantes';
       expect(chip).toHaveAttribute('aria-pressed', String(current));
@@ -209,40 +223,26 @@ describe('CategorySheet', () => {
     }
   });
 
-  it('stores an explicit none, shows it as the current choice and keeps the order', async () => {
+  it('selects Sin categoría like any chip, with nothing to write when no expense has a category', async () => {
     const user = userEvent.setup();
     renderAll(<ExpenseList ledger={loremLedger} token={TOKEN} />);
     const order = rowNames();
     await user.click(
       screen.getAllByRole('button', { name: /Cambiar categoría de Lorem/ })[0] as HTMLElement,
     );
-    await user.click(screen.getByRole('button', { name: 'Restaurantes' }));
-    await user.click(
-      screen.getAllByRole('button', { name: /^Restaurantes, confirmada/ })[0] as HTMLElement,
-    );
-    await user.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: 'Sin categoría' }),
-    );
-
-    const stored = JSON.parse(localStorage.getItem('eb:tags') as string);
-    expect(stored.state.byToken[TOKEN].nameRules.lorem).toBe('none');
-    for (const name of ['Lorem', 'lorém']) {
-      expect(within(rowNamed(name)).getByRole('button')).toHaveAccessibleName(
-        `Sin categoría, confirmada. Cambiar categoría de ${name}`,
-      );
-    }
-    expect(rowNames()).toEqual(order);
-
-    await user.click(
-      screen.getAllByRole('button', { name: /Cambiar categoría de Lorem/ })[0] as HTMLElement,
-    );
     const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Sin categoría' }));
+
     expect(
       within(dialog).getByRole('button', { name: 'Sin categoría', pressed: true }),
     ).toHaveClass('ring-2', 'ring-black');
     expect(
       chips(dialog).filter((chip) => chip.getAttribute('aria-pressed') === 'true'),
     ).toHaveLength(1);
+    // No Lorem expense holds a Tricount category, so writing 'Sin categoría' would change nothing.
+    expect(within(dialog).getByRole('radio', { name: 'Todos "Lorem" (0)' })).toBeChecked();
+    expect(within(dialog).getByRole('button', { name: 'Guardar' })).toBeDisabled();
+    expect(rowNames()).toEqual(order);
   });
 
   it('offers no tagging control on locked, income and settle-up rows, and one on SETTLED', () => {
@@ -302,7 +302,7 @@ describe('CategorySheet', () => {
     const rowButton = (index: number) =>
       within(screen.getAllByRole('listitem')[index] as HTMLElement).getByRole('button');
 
-    it('tags every row with Todos and writes one row to Tricount with Solo este', async () => {
+    it('tags every row with Todos after Guardar and writes one row to Tricount with Solo este', async () => {
       const user = userEvent.setup();
       const api = await renderWithTricount(user, snapshotOf(pairEntries()));
 
@@ -311,16 +311,26 @@ describe('CategorySheet', () => {
       expect(within(group).getByRole('radio', { name: 'Solo este' })).not.toBeChecked();
       expect(within(group).getByRole('radio', { name: 'Todos "Lorem" (2)' })).toBeChecked();
 
+      // A chip tap only selects: nothing is written and the sheet stays open until 'Guardar'.
       await user.click(
         within(screen.getByRole('dialog')).getByRole('button', { name: 'Restaurantes' }),
       );
-      expect(rowButton(0)).toHaveAccessibleName(/^Restaurantes, confirmada/);
-      expect(rowButton(1)).toHaveAccessibleName(/^Restaurantes, confirmada/);
-      expect(screen.getByRole('status')).toHaveTextContent('Categoría de «Lorem»: Restaurantes.');
+      expect(screen.getByRole('dialog', { name: 'Categoría de «Lorem»' })).toBeInTheDocument();
       expect(api.puts).toEqual([]);
+
+      await user.click(screen.getByRole('button', { name: 'Guardar' }));
+      expect(await screen.findByText('2 guardados')).toBeInTheDocument();
+      expect(api.puts.map((put) => put.entryId).sort()).toEqual(['x-1', 'x-2']);
+      expect(stored().nameRules).toEqual({});
+    });
+
+    it('Solo este writes one expense on the chip tap, with no Guardar step', async () => {
+      const user = userEvent.setup();
+      const api = await renderWithTricount(user, snapshotOf(pairEntries()));
 
       await user.click(rowButton(1));
       await user.click(screen.getByRole('radio', { name: 'Solo este' }));
+      expect(screen.queryByRole('button', { name: 'Guardar' })).toBeNull();
       await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Ocio' }));
 
       await waitFor(() =>
@@ -332,8 +342,10 @@ describe('CategorySheet', () => {
       const written = screen.getAllByRole('listitem')[1] as HTMLElement;
       expect(within(written).getByText('Ocio')).toBeInTheDocument();
       expect(within(written).getByText('desde Tricount')).toBeInTheDocument();
-      expect(rowButton(0)).toHaveAccessibleName(/^Restaurantes, confirmada/);
-      expect(stored().nameRules.lorem).toBe('std:restaurantes');
+      expect(
+        within(screen.getAllByRole('listitem')[0] as HTMLElement).queryByText('Ocio'),
+      ).toBeNull();
+      expect(stored().nameRules).toEqual({});
       expect(stored().exceptions).toEqual({});
     });
 
@@ -348,7 +360,7 @@ describe('CategorySheet', () => {
         : JSON.parse(blob).state.byToken[TOKEN];
     };
 
-    it('Todos leaves rows already written to Tricount alone and stores no exception', async () => {
+    it('Todos overwrites rows Solo este already wrote and counts only those that differ (D-02)', async () => {
       const user = userEvent.setup();
       const entries = [
         entry('x-1', 'Lorem', '2026-12-03'),
@@ -366,45 +378,35 @@ describe('CategorySheet', () => {
       await user.click(screen.getByRole('radio', { name: 'Solo este' }));
       await pick(user, 'Salud');
       await waitFor(() => expect(api.puts).toHaveLength(2));
-      expect(api.puts.map((put) => [put.entryId, put.category])).toEqual([
-        ['x-2', 'ENTERTAINMENT'],
-        ['x-3', 'HEALTHCARE'],
-      ]);
 
       await open(user, 0);
-      expect(screen.getByRole('radio', { name: 'Todos "Lorem" (1)' })).toBeChecked();
-      await pick(user, 'Supermercado');
-      expect(rowButton(0)).toHaveAccessibleName(/^Supermercado, confirmada/);
-      const [, second, third] = screen.getAllByRole('listitem') as HTMLElement[];
-      expect(within(second as HTMLElement).getByText('Ocio')).toBeInTheDocument();
-      expect(within(third as HTMLElement).getByText('Salud')).toBeInTheDocument();
-      expect(stored().exceptions).toEqual({});
-    });
+      const dialog = screen.getByRole('dialog');
+      expect(within(dialog).getByRole('radio', { name: 'Todos "Lorem" (3)' })).toBeChecked();
+      // x-2 already holds Ocio, so choosing it leaves two expenses to write.
+      await user.click(within(dialog).getByRole('button', { name: 'Ocio' }));
+      expect(within(dialog).getByRole('radio', { name: 'Todos "Lorem" (2)' })).toBeChecked();
+      await saveAll(user, 'Ocio', '2 guardados');
 
-    it('Solo este on a row Todos already tagged writes that category to Tricount', async () => {
-      const user = userEvent.setup();
-      const api = await renderWithTricount(user, snapshotOf(pairEntries()));
-      await open(user, 0);
-      await pick(user, 'Supermercado');
-      expect(api.puts).toEqual([]);
-      await open(user, 0);
-      await user.click(screen.getByRole('radio', { name: 'Solo este' }));
-      await pick(user, 'Supermercado');
-      await waitFor(() =>
-        expect(api.puts).toEqual([{ entryId: 'x-1', category: 'GROCERIES', categoryCustom: '' }]),
-      );
-      expect(stored().exceptions).toEqual({});
       expect(
-        within(screen.getAllByRole('listitem')[0] as HTMLElement).getByText('desde Tricount'),
-      ).toBeInTheDocument();
-      expect(rowButton(1)).toHaveAccessibleName(/^Supermercado, confirmada/);
+        api.puts
+          .slice(2)
+          .map((put) => [put.entryId, put.category])
+          .sort(),
+      ).toEqual([
+        ['x-1', 'ENTERTAINMENT'],
+        ['x-3', 'ENTERTAINMENT'],
+      ]);
+      for (const item of screen.getAllByRole('listitem')) {
+        expect(within(item).getByText('Ocio')).toBeInTheDocument();
+      }
+      expect(stored().exceptions).toEqual({});
+      expect(stored().nameRules).toEqual({});
     });
 
     it('Solo este with Sin categoría on a row Tricount holds no category for sends nothing', async () => {
       const user = userEvent.setup();
       const api = await renderWithTricount(user, snapshotOf(pairEntries()));
-      await open(user, 0);
-      await pick(user, 'Supermercado');
+      const before = rowButton(0).getAttribute('aria-label');
       await open(user, 0);
       await user.click(screen.getByRole('radio', { name: 'Solo este' }));
       await pick(user, 'Sin categoría');
@@ -413,24 +415,31 @@ describe('CategorySheet', () => {
       expect(api.puts).toEqual([]);
       expect(api.upstreamCalls().some((call) => call.method === 'PUT')).toBe(false);
       expect(stored().exceptions).toEqual({});
-      expect(rowButton(1)).toHaveAccessibleName(/^Supermercado, confirmada/);
+      expect(rowButton(0).getAttribute('aria-label')).toBe(before);
     });
 
-    it('counts only unlocked rows and never changes a Tricount-locked row', async () => {
+    it('Todos overwrites a row Tricount already categorized and counts it (D-02)', async () => {
       const user = userEvent.setup();
-      const ledger = inline([
+      const entries = [
         entry('x-1', 'Lorem', '2026-12-03'),
         entry('x-2', 'Lorem', '2026-12-02'),
         { ...entry('x-3', 'Lorem', '2026-12-01'), category: 'TRANSPORT' },
-      ]);
-      renderAll(<ExpenseList ledger={ledger} token={TOKEN} />);
+      ];
+      const api = await renderWithTricount(user, snapshotOf(entries));
       await open(user, 0);
-      expect(screen.getByRole('radio', { name: 'Todos "Lorem" (2)' })).toBeChecked();
-      await pick(user, 'Ocio');
-      expect(rowButton(1)).toHaveAccessibleName(/^Ocio, confirmada/);
-      const locked = screen.getAllByRole('listitem')[2] as HTMLElement;
-      expect(within(locked).getByText('Transporte')).toBeInTheDocument();
-      expect(within(locked).queryByText('Ocio')).toBeNull();
+      const dialog = screen.getByRole('dialog');
+      expect(within(dialog).getByRole('radio', { name: 'Todos "Lorem" (3)' })).toBeChecked();
+      // The row already on Transporte is not written when Transporte is chosen.
+      await user.click(within(dialog).getByRole('button', { name: 'Transporte' }));
+      expect(within(dialog).getByRole('radio', { name: 'Todos "Lorem" (2)' })).toBeChecked();
+      await user.click(within(dialog).getByRole('button', { name: 'Ocio' }));
+      expect(within(dialog).getByRole('radio', { name: 'Todos "Lorem" (3)' })).toBeChecked();
+      await saveAll(user, 'Ocio', '3 guardados');
+
+      expect(api.puts.map((put) => put.entryId).sort()).toEqual(['x-1', 'x-2', 'x-3']);
+      const overwritten = screen.getAllByRole('listitem')[2] as HTMLElement;
+      expect(within(overwritten).getByText('Ocio')).toBeInTheDocument();
+      expect(within(overwritten).queryByText('Transporte')).toBeNull();
     });
 
     it('shows a markup-like name as text in the Todos segment', async () => {
@@ -458,7 +467,7 @@ describe('CategorySheet', () => {
       expect(radio.parentElement?.querySelector('span')).toHaveClass('truncate');
     });
 
-    it('offers no scope toggle in a sheet opened without scopeCount', () => {
+    it('offers no scope toggle in a sheet opened without countFor', () => {
       render(
         <CategorySheet
           name="Lorem"
@@ -632,10 +641,6 @@ describe('Solo este failures and create-and-write (D-16, D-18)', () => {
 });
 
 describe('Todos writes every expense of a name to Tricount (tracer)', () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
   // Three 'Café' expenses, newest first; the oldest is already GROCERIES in Tricount.
   const cafes = () => [
     entry('c-1', 'Café', '2026-12-03'),

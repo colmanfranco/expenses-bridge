@@ -12,10 +12,12 @@ import {
   pendingSuggestions,
   scopeCount,
   storedCategoryId,
+  writeSetForName,
 } from '../../domain/categorize.ts';
 import { monthLabel } from '../../domain/format.ts';
 import { dataYears, defaultYear, monthsOfYear } from '../../domain/list.ts';
-import type { Ledger } from '../../domain/normalize.ts';
+import { type Ledger, normalize } from '../../domain/normalize.ts';
+import { toTricount } from '../../domain/tricountCategory.ts';
 import { es } from '../../i18n/es.ts';
 import { useTags, useTagsStore } from '../../state/tagsStore.ts';
 import { SegmentedControl } from '../../ui/SegmentedControl.tsx';
@@ -51,10 +53,9 @@ export function ExpenseList({
   const [openMonth, setOpenMonth] = useState<string | null>(null);
   const [todayValue] = useState(() => today ?? todayIso());
   const tags = useTags(token);
-  const assignName = useTagsStore((s) => s.assignName);
   const confirmSuggestions = useTagsStore((s) => s.confirmSuggestions);
   const createCategory = useTagsStore((s) => s.createCategory);
-  const { writeOne } = useCategoryWrites();
+  const { writeOne, startBulk } = useCategoryWrites();
   const [reviewOpen, setReviewOpen] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const [target, setTarget] = useState<CategorizedRow | null>(null);
@@ -68,6 +69,28 @@ export function ExpenseList({
   const months = useMemo(() => monthsOfYear(rows, year), [rows, year]);
   // Derived on every render from the categorized rows, so tagging inside the sheet updates its pills.
   const openGroup = months.find((group) => group.month === openMonth && group.rows.length > 0);
+
+  // 'Todos' (D-02): the write set is computed from the same `rows` the count was shown from, and never
+  // filtered further. One expense is a single optimistic write; more run as a paced bulk (D-17), whose
+  // 'Reintentar' plans again from freshly loaded data.
+  const writeName = (row: CategorizedRow, categoryId: string, label: string) => {
+    const set = writeSetForName(rows, row.nameKey, categoryId);
+    const [only] = set;
+    if (only === undefined) return;
+    if (set.length === 1) {
+      writeOne(only.id, categoryId, label);
+      return;
+    }
+    startBulk({
+      title: es.bulkTitle(row.name),
+      plan: (snapshot) =>
+        writeSetForName(
+          categorizeRows(normalize(snapshot).rows, tags),
+          row.nameKey,
+          categoryId,
+        ).map((member) => ({ entryId: member.id, ...toTricount(categoryId, label) })),
+    });
+  };
 
   if (ledger.rows.length === 0) {
     return <p className="text-gray-600">{es.noMovements}</p>;
@@ -141,33 +164,30 @@ export function ExpenseList({
             target.source === 'rule' || target.source === 'exception' ? target.categoryId : null
           }
           custom={tags.customCategories}
-          scopeCount={scopeCount(rows, target.nameKey)}
+          countFor={(targetId) =>
+            targetId === null
+              ? scopeCount(rows, target.nameKey)
+              : writeSetForName(rows, target.nameKey, targetId).length
+          }
           onPick={(id, scope) => {
             // 'Solo este' writes this one expense's category to Tricount (D-16); a pick equal to what
-            // Tricount already stores sends nothing. 'Todos' writes the rule and clears this row's own
-            // exception so it follows the rule again (until 02.1-07 moves it to Tricount too).
+            // Tricount already stores sends nothing. 'Todos' writes the category to every expense of
+            // the name now and stores no rule (D-01).
             const label = categoryById(id, tags.customCategories)?.label ?? es.uncategorized;
             if (scope === 'one') {
               if (storedCategoryId(target) !== (id === UNCATEGORIZED_ID ? null : id)) {
                 writeOne(target.id, id, label);
               }
-            } else assignName(token, target.nameKey, id, target.id);
+            } else writeName(target, id, label);
             setAnnouncement(es.tagAnnouncement(target.name, label));
             setTarget(null);
           }}
           onCreate={(label, color, scope) => {
             const created = newCategory(label, color);
-            if (scope === 'one') {
-              // The category stays on this device; the expense gets it in Tricount as custom text.
-              createCategory(token, created, null);
-              writeOne(target.id, created.id, label);
-            } else {
-              createCategory(token, created, {
-                scope: 'all',
-                nameKey: target.nameKey,
-                fromRowId: target.id,
-              });
-            }
+            // The category stays on this device; the expenses get it in Tricount as custom text.
+            createCategory(token, created, null);
+            if (scope === 'one') writeOne(target.id, created.id, label);
+            else writeName(target, created.id, label);
             setAnnouncement(es.tagAnnouncement(target.name, label));
             setTarget(null);
           }}

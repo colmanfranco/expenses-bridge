@@ -63,6 +63,14 @@ export const es = {
   scopeLegend: 'Aplicar a',
   scopeOne: 'Solo este',
   scopeAll: (name: string, n: number) => `Todos "${name}" (${n})`,
+  saveScope: 'Guardar',
+  bulkTitle: (name: string) => `Categoría de «${name}» en Tricount`,
+  bulkProgress: (n: number, total: number) => `Guardando ${n} de ${total}…`,
+  bulkResult: (done: number, failed: number) => {
+    const saved = done === 1 ? '1 guardado' : `${done} guardados`;
+    if (failed === 0) return saved;
+    return `${saved}, ${failed === 1 ? '1 falló' : `${failed} fallaron`}`;
+  },
   tagAnnouncement: (name: string, category: string) => `Categoría de «${name}»: ${category}.`,
   // `reason` comes from errorMessage and already ends with a period.
   writeFailed: (reason: string) => `No se pudo guardar en Tricount. ${reason}`,
