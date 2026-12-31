@@ -179,7 +179,7 @@ Plans:
   3. User sees the top expense names and the biggest single expenses for the current filters, and clicking a category or month opens the Expenses tab filtered to the matching expenses.
   4. User can mark a single expense "excluir de los gráficos"; it drops out of every chart and figure with a visible count of excluded expenses, and the flag survives a page reload.
   5. Every amount and date reads in es-ES format (for example "12.345,50 €"), the whole UI is in Spanish, and the charts are readable in both light and dark mode.
-**Plans**: 3/11 plans executed
+**Plans**: 4/11 plans executed
 
 Plans:
 **Wave 1**
@@ -190,7 +190,7 @@ Plans:
 - [x] 03-03-PLAN.md — Dark theme layer and token migration of the shell, sheet, header, paste box, error, progress and category screens
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 03-04-PLAN.md — Resumen date and category filters (draft + Aplicar), «Mostrando:» line, empty states, FilterBar on shared date fields
+- [x] 03-04-PLAN.md — Resumen date and category filters (draft + Aplicar), «Mostrando:» line, empty states, FilterBar on shared date fields
 - [ ] 03-05-PLAN.md — Token migration of the Gastos list components (pill, tagging sheet, suggestions, month grid, review sheet, push preview)
 
 **Wave 4** *(blocked on Wave 3 completion)*
@@ -222,7 +222,7 @@ Phases execute in numeric order: 1 → 2 → 2.1 → 3 → 4
 | 1. Live Tricount Expenses | 9/9 | Complete    | 2026-12-30 |
 | 2. Categorize Expenses | 14/14 | Complete    | 2026-12-31 |
 | 2.1. Sync tags to Tricount | 19/19 | Complete    | 2026-12-31 |
-| 3. Spending Insights | 3/11 | In Progress | - |
+| 3. Spending Insights | 4/11 | In Progress | - |
 | 4. Edit Expenses | 0/0 | Not started | - |
 
 ### Phase 4: Edit Expenses
