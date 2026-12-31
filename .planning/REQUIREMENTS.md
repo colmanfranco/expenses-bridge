@@ -110,7 +110,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | EXP-04 | Phase 2 | Dropped (quick 261230-olv) |
 | EXP-05 | Phase 3 | Pending |
 | CAT-01 | Phase 2 | Complete |
-| CAT-02 | Phase 2, revised in 02.1 | Pending (02.1) |
+| CAT-02 | Phase 2, revised in 02.1 | Complete |
 | CAT-03 | Phase 2 | Complete |
 | CAT-04 | Phase 2, revised in 02.1 | Pending (02.1) |
 | CAT-05 | Phase 2 | Complete |
