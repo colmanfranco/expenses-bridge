@@ -6,7 +6,7 @@ import {
   PREDEFINED_CATEGORIES,
   UNCATEGORIZED_ID,
 } from '../../domain/categories.ts';
-import { categorizeRows, categoryUsage } from '../../domain/categorize.ts';
+import { categorizeRows, categoryUsage, storedCategoryId } from '../../domain/categorize.ts';
 import { labelKey } from '../../domain/names.ts';
 import { type Ledger, normalize } from '../../domain/normalize.ts';
 import {
@@ -29,13 +29,14 @@ import { CategoryForm } from './CategoryForm.tsx';
 export function DeleteDialog({
   category,
   custom,
-  count,
+  stored,
   onConfirm,
   onClose,
 }: {
   category: Category;
   custom: readonly Category[];
-  count: number;
+  // How many expenses Tricount stores as this category: the ones a confirm rewrites (D-13).
+  stored: number;
   onConfirm(targetId: string): void;
   onClose(): void;
 }) {
@@ -57,7 +58,7 @@ export function DeleteDialog({
           </button>
           <button
             type="button"
-            onClick={() => onConfirm(count === 0 ? UNCATEGORIZED_ID : target)}
+            onClick={() => onConfirm(stored === 0 ? UNCATEGORIZED_ID : target)}
             className="min-h-11 rounded bg-red-700 px-4 font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
           >
             {es.confirmDelete}
@@ -66,8 +67,8 @@ export function DeleteDialog({
       }
     >
       <div className="space-y-3">
-        <p>{count === 0 ? es.deleteNone : es.deleteBody(count)}</p>
-        {count > 0 && (
+        <p>{stored === 0 ? es.deleteNone : es.deleteBody(stored)}</p>
+        {stored > 0 && (
           <div className="space-y-1">
             <label htmlFor={selectId} className="block text-sm font-medium">
               {es.moveTo}
@@ -83,12 +84,13 @@ export function DeleteDialog({
                 .filter((other) => other.id !== category.id)
                 .map((other) => (
                   // Tricount does not accept the text of a category that is not assignable, so it is not
-                  // a target; kept when 02.1-13 reshapes this dialog (D-11).
+                  // a target (D-11).
                   <option key={other.id} value={other.id} disabled={!isAssignable(other)}>
                     {other.label}
                   </option>
                 ))}
             </select>
+            <p>{es.tricountUpdates(stored)}</p>
           </div>
         )}
       </div>
@@ -168,17 +170,13 @@ export function CategoriesScreen({
     () => mergeCustomCategories(deriveCustomCategories(ledger.rows), tags.customCategories),
     [ledger.rows, tags.customCategories],
   );
-  // Eliminar still acts on the stored categories only; the delete rewrite follows.
-  const stored = useMemo(
-    () => new Set(tags.customCategories.map((category) => category.id)),
-    [tags.customCategories],
-  );
   const deleting = custom.find((category) => category.id === deletingId) ?? null;
   const rows = useMemo(
     () => categorizeRows(ledger.rows, { customCategories: custom }),
     [ledger.rows, custom],
   );
   const usage = useMemo(() => categoryUsage(rows), [rows]);
+  const storedCount = rows.filter((row) => storedCategoryId(row) === deletingId).length;
 
   // The rows as Tricount holds them now, for a plan that starts or retries a rewrite: the device-only
   // categories are read at call time so 'Reintentar' plans against fresh data.
@@ -247,16 +245,14 @@ export function CategoriesScreen({
             >
               {es.edit}
             </button>
-            {stored.has(category.id) && (
-              <button
-                type="button"
-                aria-label={es.removeLabel(category.label)}
-                onClick={() => setDeletingId(category.id)}
-                className="min-h-11 px-3 font-semibold text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
-              >
-                {es.remove}
-              </button>
-            )}
+            <button
+              type="button"
+              aria-label={es.removeLabel(category.label)}
+              onClick={() => setDeletingId(category.id)}
+              className="min-h-11 px-3 font-semibold text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+            >
+              {es.remove}
+            </button>
           </div>
         )}
       </li>
@@ -333,9 +329,22 @@ export function CategoriesScreen({
         <DeleteDialog
           category={deleting}
           custom={custom}
-          count={usage.get(deleting.id) ?? 0}
+          stored={storedCount}
           onConfirm={(targetId) => {
-            deleteCategory(token, deleting.id, targetId);
+            // The target's label now, so a retry still knows a device-only target's text.
+            const targetLabel =
+              allCategories(custom).find((other) => other.id === targetId)?.label ?? '';
+            const key = labelKey(deleting.label);
+            for (const local of tags.customCategories) {
+              if (labelKey(local.label) === key) deleteCategory(token, local.id, targetId);
+            }
+            if (storedCount > 0) {
+              startBulk({
+                title: es.deleteTitle(deleting.label),
+                plan: (snapshot) =>
+                  rewriteForCategory(rowsOf(snapshot), deleting.id, targetId, targetLabel),
+              });
+            }
             setDeletingId(null);
           }}
           onClose={() => setDeletingId(null)}
