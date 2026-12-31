@@ -62,4 +62,66 @@ describe('dev server /api/tricount (D-17 fixture mode)', () => {
     // The API still works alongside the deny rule.
     expect((await fetch(`${base}/api/tricount?token=tSYNTH12345`)).status).toBe(200);
   });
+
+  describe('category writes (fixture mode, in memory)', () => {
+    const post = (body: unknown, contentType = 'application/json') =>
+      fetch(`${base}/api/tricount`, {
+        method: 'POST',
+        headers: { 'Content-Type': contentType },
+        body: JSON.stringify(body),
+      });
+    const readEntries = async () => {
+      const response = await fetch(`${base}/api/tricount?token=tSYNTH12345`);
+      return snapshotSchema.parse(await response.json()).entries;
+    };
+
+    it('applies a write to the in-memory snapshot and shows it in the next GET', async () => {
+      const [first] = await readEntries();
+      if (first === undefined) throw new Error('fixture has no entries');
+      const entryId = first.id;
+
+      const response = await post({
+        token: 'tSYNTH12345',
+        entryId,
+        category: 'GROCERIES',
+        categoryCustom: '',
+      });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ ok: true });
+
+      const after = (await readEntries()).find((entry) => entry.id === entryId);
+      expect(after?.category).toBe('GROCERIES');
+    });
+
+    it('refuses a non-JSON media type with 415 and changes nothing', async () => {
+      const before = await readEntries();
+      const [first] = before;
+      if (first === undefined) throw new Error('fixture has no entries');
+      const response = await post(
+        { token: 'tSYNTH12345', entryId: first.id, category: 'TRAVEL', categoryCustom: '' },
+        'text/plain',
+      );
+      expect(response.status).toBe(415);
+      expect(await readEntries()).toEqual(before);
+    });
+
+    it('refuses PUT with 405 and an Allow header', async () => {
+      const response = await fetch(`${base}/api/tricount`, { method: 'PUT' });
+      expect(response.status).toBe(405);
+      expect(response.headers.get('allow')).toBe('GET, POST');
+    });
+
+    it('refuses an invalid body with 400 and an unknown entry with 404', async () => {
+      const invalid = await post({ token: 'tSYNTH12345', entryId: 'x', category: 'NOPE' });
+      expect(invalid.status).toBe(400);
+
+      const unknown = await post({
+        token: 'tSYNTH12345',
+        entryId: 'no-such-entry',
+        category: 'GROCERIES',
+        categoryCustom: '',
+      });
+      expect(unknown.status).toBe(404);
+    });
+  });
 });
