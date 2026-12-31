@@ -61,7 +61,7 @@
 - [x] **INS-05**: User sees the monthly average (full months only) and the median next to it
 - [x] **INS-06**: User sees month-over-month change for the latest full month
 - [x] **INS-07**: User sees a year-over-year comparison of the same months across years
-- [ ] **INS-08**: User sees top expense names and the biggest single expenses for the selected filters
+- [x] **INS-08**: User sees top expense names and the biggest single expenses for the selected filters
 - [ ] **INS-09**: User can click a category or month to jump to the matching expenses in the Expenses tab
 - [x] **INS-10**: All amounts and dates are formatted es-ES (e.g. "12.345,50 €"), the whole UI is in Spanish, and charts read well in light and dark mode
 
@@ -133,7 +133,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | INS-05 | Phase 3 | Complete |
 | INS-06 | Phase 3 | Complete |
 | INS-07 | Phase 3 | Complete |
-| INS-08 | Phase 3 | Pending |
+| INS-08 | Phase 3 | Complete |
 | INS-09 | Phase 3 | Pending |
 | INS-10 | Phase 3 | Complete |
 
