@@ -2,15 +2,11 @@ import { type ReactNode, useId, useRef, useState } from 'react';
 import { allCategories, type Category, UNCATEGORIZED_ID } from '../../domain/categories.ts';
 import { activeFilterCount, EMPTY_FILTERS, type Filters } from '../../domain/filter.ts';
 import { es } from '../../i18n/es.ts';
+import { DateRangeFields } from '../../ui/DateRangeFields.tsx';
 import { CloseIcon, FilterIcon, SearchIcon } from '../../ui/icons.tsx';
 
-const SELECT_CLASS = 'min-h-11 w-full rounded border border-gray-500 bg-white px-3 text-base';
-// Each date is one bordered box: a small caption on top, the native value below. The focus ring
-// sits on the box, so the input drops its own outline.
-const DATE_BOX_CLASS =
-  'flex min-h-11 min-w-0 flex-col justify-center rounded border border-gray-500 bg-white px-3 py-0.5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-black';
-const DATE_INPUT_CLASS =
-  'min-h-6 w-full min-w-0 border-0 bg-transparent p-0 text-base leading-6 outline-none [&::-webkit-date-and-time-value]:text-left';
+const SELECT_CLASS =
+  'min-h-11 w-full rounded border border-gray-500 bg-surface px-3 text-base hover:border-gray-900';
 
 // The panel fields (Categoría, Período) are a draft until Aplicar; the search is live and not part of it.
 type PanelValues = Pick<Filters, 'categoryId' | 'period'>;
@@ -24,7 +20,7 @@ function samePanel(a: PanelValues, b: PanelValues): boolean {
 function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) {
   return (
     <div className="space-y-1">
-      <label htmlFor={id} className="block text-sm font-medium">
+      <label htmlFor={id} className="block text-sm font-semibold">
         {label}
       </label>
       {children}
@@ -68,8 +64,6 @@ export function FilterBar({
   const searchId = useId();
   const panelId = useId();
   const categoryId = useId();
-  const fromId = useId();
-  const toId = useId();
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2">
@@ -106,13 +100,13 @@ export function FilterBar({
           ref={toggleRef}
           aria-label={es.filtersButton(count)}
           onClick={() => setDraft(open ? null : { base: applied, value: applied })}
-          className="relative flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded border border-gray-300 motion-safe:transition-colors hover:bg-gray-100 active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+          className="relative flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded border border-gray-300 motion-safe:transition-colors hover:bg-gray-100 active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           <FilterIcon />
           {count > 0 && (
             <span
               aria-hidden="true"
-              className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-black px-1 text-xs leading-none font-semibold text-white"
+              className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-sm leading-none font-semibold text-on-accent"
             >
               {count}
             </span>
@@ -142,34 +136,9 @@ export function FilterBar({
           </Field>
           {showPeriod && (
             <fieldset className="min-w-0 space-y-1 border-0 p-0">
-              <legend className="block text-sm font-medium">{es.filterPeriod}</legend>
+              <legend className="block text-sm font-semibold">{es.filterPeriod}</legend>
               <div className="grid grid-cols-2 gap-2">
-                <label htmlFor={fromId} className={DATE_BOX_CLASS}>
-                  <span className="text-xs leading-4 text-gray-600">{es.periodFrom}</span>
-                  <input
-                    id={fromId}
-                    type="date"
-                    value={shown.period.from ?? ''}
-                    max={shown.period.to ?? undefined}
-                    onChange={(event) =>
-                      edit({ period: { ...shown.period, from: event.target.value || null } })
-                    }
-                    className={DATE_INPUT_CLASS}
-                  />
-                </label>
-                <label htmlFor={toId} className={DATE_BOX_CLASS}>
-                  <span className="text-xs leading-4 text-gray-600">{es.periodTo}</span>
-                  <input
-                    id={toId}
-                    type="date"
-                    value={shown.period.to ?? ''}
-                    min={shown.period.from ?? undefined}
-                    onChange={(event) =>
-                      edit({ period: { ...shown.period, to: event.target.value || null } })
-                    }
-                    className={DATE_INPUT_CLASS}
-                  />
-                </label>
+                <DateRangeFields value={shown.period} onChange={(period) => edit({ period })} />
               </div>
             </fieldset>
           )}
@@ -180,7 +149,7 @@ export function FilterBar({
               setDraft(null);
               toggleRef.current?.focus();
             }}
-            className="min-h-11 w-full cursor-pointer rounded bg-black px-4 font-semibold text-white motion-safe:transition-colors hover:bg-gray-800 active:bg-gray-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black sm:col-span-full sm:w-auto sm:justify-self-end"
+            className="min-h-11 w-full cursor-pointer rounded bg-accent px-4 text-sm font-semibold text-on-accent motion-safe:transition-colors hover:bg-gray-700 active:bg-gray-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:col-span-full sm:w-auto sm:justify-self-end"
           >
             {es.applyFilters}
           </button>
@@ -192,7 +161,7 @@ export function FilterBar({
           <button
             type="button"
             onClick={() => onChange(EMPTY_FILTERS)}
-            className="min-h-11 font-semibold text-black underline"
+            className="min-h-11 -mx-2 cursor-pointer rounded px-2 font-semibold text-accent underline motion-safe:transition-colors hover:bg-gray-100 active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             {es.clearFilters}
           </button>

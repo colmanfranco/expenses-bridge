@@ -175,7 +175,7 @@ describe('filter panel (EXP-02)', () => {
       const input = within(period).getByLabelText(name);
       expect(input).toHaveAttribute('type', 'date');
       const caption = within(period).getByText(name);
-      expect(caption).toHaveClass('text-xs');
+      expect(caption).toHaveClass('text-sm');
       const box = caption.closest('label');
       expect(box).toContainElement(input);
       expect(box).toHaveClass('border');
@@ -455,11 +455,11 @@ describe('draft filters and Aplicar (quick 261231-scp)', () => {
     expect(screen.getByRole('button', { name: 'Aplicar' })).toHaveClass(
       'min-h-11',
       'w-full',
-      'bg-black',
-      'text-white',
+      'bg-accent',
+      'text-on-accent',
       'cursor-pointer',
-      'hover:bg-gray-800',
-      'active:bg-gray-700',
+      'hover:bg-gray-700',
+      'active:bg-gray-600',
       'focus-visible:outline-2',
     );
   });
