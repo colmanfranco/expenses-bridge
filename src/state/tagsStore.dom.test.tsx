@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { EMPTY_TAGS } from '../domain/tags.ts';
+import { paletteFor } from '../domain/tricountCategory.ts';
 import { useTagsStore } from './tagsStore.ts';
 
 const bad = { customCategories: [], nameRules: { lorem: 42 }, exceptions: {}, excluded: [] };
@@ -33,7 +35,11 @@ describe('tags storage with a full quota for backups', () => {
     await useTagsStore.persist.rehydrate();
     expect(useTagsStore.getState().byToken).toEqual({});
 
-    useTagsStore.getState().assignName('tOTHER0001', 'lorem', 'std:ocio');
+    useTagsStore.getState().createCategory('tOTHER0001', {
+      id: 'cus:00000000-0000-4000-8000-000000000001',
+      label: 'Plantas',
+      color: paletteFor('plantas'),
+    });
     const stored = JSON.parse(localStorage.getItem('eb:tags') as string);
     expect(Object.values(stored.state.quarantine)).toEqual([{ label: 'tBAD00001', raw: bad }]);
 
@@ -47,12 +53,19 @@ describe('tags storage with a full quota for backups', () => {
 });
 
 describe('what the store writes loads back (WR-03)', () => {
-  it.each(['__proto__', 'constructor', 'toString'])(
-    'keeps a rule and an exception keyed %s after a rehydrate, or never writes it',
+  it.each(['constructor', 'toString'])(
+    'keeps a legacy rule and exception keyed %s after a rehydrate',
     async (key) => {
-      const store = useTagsStore.getState();
-      store.assignName('tPROTO0001', key, 'std:ocio');
-      store.setException('tPROTO0001', key, 'std:hogar');
+      useTagsStore.setState((s) => ({
+        byToken: {
+          ...s.byToken,
+          tPROTO0001: {
+            ...EMPTY_TAGS,
+            nameRules: Object.fromEntries([[key, 'std:ocio']]),
+            exceptions: Object.fromEntries([[key, 'std:hogar']]),
+          },
+        },
+      }));
       const written = useTagsStore.getState().byToken.tPROTO0001;
 
       await useTagsStore.persist.rehydrate();

@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  assignName,
-  EMPTY_TAGS,
-  setException,
-  type TagsData,
-  tagsDataSchema,
-} from '../../src/domain/tags.ts';
+import { EMPTY_TAGS, type TagsData, tagsDataSchema } from '../../src/domain/tags.ts';
 import { mergeStoredTags, tagsFor, useTagsStore } from '../../src/state/tagsStore.ts';
 import type { StoragePort } from '../../src/storage/snapshotCache.ts';
 import tagsV1 from '../fixtures/tags.v1.json';
@@ -101,16 +95,28 @@ describe('mergeStoredTags', () => {
     expect(tagsDataSchema.safeParse(entry).success).toBe(false);
   });
 
-  it('keeps what the writers produce for a long description and a long entry id', () => {
+  it('keeps a long description and a long entry id of legacy tags', () => {
     const longName = 'a'.repeat(500);
     const longId = 'e'.repeat(300);
-    const written = setException(assignName(EMPTY_TAGS, longName, 'std:ocio'), longId, 'none');
+    const written: TagsData = {
+      ...EMPTY_TAGS,
+      nameRules: Object.fromEntries([[longName, 'std:ocio']]),
+      exceptions: Object.fromEntries([[longId, 'none']]),
+    };
     const stored = JSON.parse(JSON.stringify({ byToken: { tLONG00001: written } }));
     const port = memoryPort();
     const result = loaded(stored, port);
     expect(result.tLONG00001?.nameRules[longName]).toBe('std:ocio');
     expect(result.tLONG00001?.exceptions[longId]).toBe('none');
     expect(port.store.size).toBe(0);
+  });
+
+  it('keeps the backup key of a broken entry: eb:tags-backup:<token>:<8 hex digits of FNV-1a>', () => {
+    const port = memoryPort();
+    mergeStoredTags({ byToken: { tBAD00001: { nameRules: 1 } } }, port);
+    // 'ab5903a0' is FNV-1a over '{"nameRules":1}', computed outside the app, so existing backups
+    // written before the shared hash keep their keys.
+    expect([...port.store.keys()]).toEqual(['eb:tags-backup:tBAD00001:ab5903a0']);
   });
 
   it('stores one backup when the same broken entry is loaded twice', () => {
@@ -259,14 +265,21 @@ describe('persisted quarantine', () => {
 });
 
 describe('store actions without storage', () => {
+  const PLANTAS = {
+    id: 'cus:00000000-0000-4000-8000-000000000001',
+    label: 'Plantas',
+    color: 'teal',
+  } as const;
+
   it('updates state and returns EMPTY_TAGS by identity for an unknown token', () => {
     useTagsStore.setState({ byToken: {} });
-    useTagsStore.getState().assignName('tACTION0001', 'lorem', 'std:ocio');
-    useTagsStore.getState().setException('tACTION0001', 'e-1', 'none');
+    useTagsStore.getState().createCategory('tACTION0001', PLANTAS);
     const { byToken } = useTagsStore.getState();
-    expect(byToken.tACTION0001?.nameRules).toEqual({ lorem: 'std:ocio' });
-    expect(byToken.tACTION0001?.exceptions).toEqual({ 'e-1': 'none' });
+    expect(byToken.tACTION0001?.customCategories).toEqual([PLANTAS]);
     expect(tagsFor(byToken, 'tOTHER0001')).toBe(EMPTY_TAGS);
+
+    useTagsStore.getState().deleteCategory('tACTION0001', PLANTAS.id, 'none');
+    expect(useTagsStore.getState().byToken.tACTION0001?.customCategories).toEqual([]);
     useTagsStore.setState({ byToken: {} });
   });
 });

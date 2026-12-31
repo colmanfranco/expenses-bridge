@@ -154,7 +154,7 @@ describe('CategoriesScreen', () => {
   describe('deleting a custom category (CAT-08)', () => {
     it('keeps on Mantener categoría, and deletes the category on confirm', async () => {
       const user = userEvent.setup();
-      useTagsStore.getState().createCategory(TOKEN, PLANTAS, null);
+      useTagsStore.getState().createCategory(TOKEN, PLANTAS);
       renderScreen(plainLedger);
       // A category only this device knows has no expense, so deleting it sends no write.
       expect(
@@ -187,7 +187,7 @@ describe('CategoriesScreen', () => {
   describe('editing a custom category (CAT-07)', () => {
     it("shows the form filled, and renames the category, whose color stays the label's (D-12)", async () => {
       const user = userEvent.setup();
-      useTagsStore.getState().createCategory(TOKEN, PLANTAS, null);
+      useTagsStore.getState().createCategory(TOKEN, PLANTAS);
       renderScreen(plainLedger);
       const custom = () => section('Personalizadas');
 
@@ -212,7 +212,7 @@ describe('CategoriesScreen', () => {
 
     it('refuses a taken name but accepts saving the unchanged label', async () => {
       const user = userEvent.setup();
-      useTagsStore.getState().createCategory(TOKEN, PLANTAS, null);
+      useTagsStore.getState().createCategory(TOKEN, PLANTAS);
       renderScreen();
       await user.click(screen.getByRole('button', { name: 'Editar categoría «Plantas»' }));
       await user.clear(screen.getByLabelText('Nombre de la categoría'));
@@ -239,7 +239,7 @@ describe('CategoriesScreen', () => {
     it('returns the row unchanged, with no write, on Descartar cambios', async () => {
       const user = userEvent.setup();
       const id = 'cus:00000000-0000-0000-0000-0000000000aa';
-      useTagsStore.getState().createCategory(TOKEN, { id, label: 'Plantas', color: 'teal' }, null);
+      useTagsStore.getState().createCategory(TOKEN, { id, label: 'Plantas', color: 'teal' });
       const before = structuredClone(useTagsStore.getState().byToken[TOKEN]);
       renderScreen();
       await user.click(screen.getByRole('button', { name: 'Editar categoría «Plantas»' }));
@@ -261,7 +261,7 @@ describe('CategoriesScreen', () => {
   describe('delete dialog copy (CAT-08, D-04)', () => {
     it('says no expense uses the category and shows no Mover a', async () => {
       const user = userEvent.setup();
-      useTagsStore.getState().createCategory(TOKEN, PLANTAS, null);
+      useTagsStore.getState().createCategory(TOKEN, PLANTAS);
       renderScreen(plainLedger);
       await user.click(screen.getByRole('button', { name: 'Eliminar categoría «Plantas»' }));
       const dialog = screen.getByRole('dialog', { name: 'Eliminar «Plantas»' });
@@ -529,11 +529,11 @@ describe('deleting and renaming around Tricount rewrites (D-13, D-17, CAT-08)', 
     const api = installTricountApi({ snapshot });
     useTagsStore
       .getState()
-      .createCategory(
-        TOKEN,
-        { id: 'cus:00000000-0000-0000-0000-0000000000bb', label: 'mascotas', color: 'teal' },
-        null,
-      );
+      .createCategory(TOKEN, {
+        id: 'cus:00000000-0000-0000-0000-0000000000bb',
+        label: 'mascotas',
+        color: 'teal',
+      });
     renderApp(snapshot);
     await openCategories(user);
     // One row: the device-only copy is hidden behind the derived category.
@@ -560,11 +560,11 @@ describe('deleting and renaming around Tricount rewrites (D-13, D-17, CAT-08)', 
     const api = installTricountApi({ snapshot });
     useTagsStore
       .getState()
-      .createCategory(
-        TOKEN,
-        { id: 'cus:00000000-0000-0000-0000-0000000000bb', label: 'mascotas', color: 'teal' },
-        null,
-      );
+      .createCategory(TOKEN, {
+        id: 'cus:00000000-0000-0000-0000-0000000000bb',
+        label: 'mascotas',
+        color: 'teal',
+      });
     renderApp(snapshot);
     await openCategories(user);
 

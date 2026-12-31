@@ -303,7 +303,7 @@ describe('CategoryForm validation and scope', () => {
       label: 'Plantas',
       color: 'teal',
     };
-    useTagsStore.getState().createCategory(TOKEN, created, null);
+    useTagsStore.getState().createCategory(TOKEN, created);
     const api = await renderWithTricount(user, snapshot);
     const chips = (dialog: HTMLElement) =>
       within(dialog)
@@ -389,10 +389,10 @@ describe('CategoryForm validation and scope', () => {
       color: 'teal' as const,
     });
     const { createCategory } = useTagsStore.getState();
-    createCategory(TOKEN, make(1, 'Mascotas'), null);
-    createCategory(TOKEN, make(2, ' MASCOTAS '), null);
-    createCategory(TOKEN, make(3, 'a'.repeat(41)), null);
-    createCategory(TOKEN, make(4, 'Ocio'), null);
+    createCategory(TOKEN, make(1, 'Mascotas'));
+    createCategory(TOKEN, make(2, ' MASCOTAS '));
+    createCategory(TOKEN, make(3, 'a'.repeat(41)));
+    createCategory(TOKEN, make(4, 'Ocio'));
     expect(customCount()).toBe(1);
   });
 });
