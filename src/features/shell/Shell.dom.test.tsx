@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
@@ -168,5 +168,92 @@ describe('drill-down from Gasto por categoría (tracer: INS-09, D-04, D-05)', ()
 
     expect(api.upstreamCalls()).toHaveLength(calls);
     expect(api.puts).toHaveLength(0);
+  });
+});
+
+const partsLine = (text: string) => screen.getByText(text);
+const summaryOf = (text: string) => {
+  const element = partsLine(text).closest('[tabindex="-1"]');
+  if (element === null) throw new Error('the summary has no tabindex -1 element');
+  return element;
+};
+
+function drillFood(range: { from?: string; to?: string }) {
+  fireEvent.click(screen.getByRole('radio', { name: 'Resumen' }));
+  if (range.from !== undefined) {
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: range.from } });
+  }
+  if (range.to !== undefined) {
+    fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: range.to } });
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
+  fireEvent.click(categoryRow('Comida y bebida'));
+}
+
+describe('Gastos summary after a drill-down (INS-09)', () => {
+  it('names the category and the period on one line, then the real count, and takes focus', () => {
+    render(<Shell ledger={drillLedger} token={TOKEN} today={TODAY} />);
+    drillFood({ from: '2026-11-01', to: '2026-12-31' });
+
+    const parts = partsLine('Comida y bebida · del 01/11/2026 al 31/12/2026');
+    const summary = summaryOf('Comida y bebida · del 01/11/2026 al 31/12/2026');
+    expect(summary).toContainElement(parts);
+    expect(within(summary as HTMLElement).getByText('2 movimientos · 30,00 €')).toBeInTheDocument();
+    expect(
+      within(summary as HTMLElement).getByRole('button', { name: 'Limpiar filtros' }),
+    ).toBeInTheDocument();
+    expect(document.activeElement).toBe(summary);
+  });
+
+  it('uses «desde» or «hasta» for a single bound', () => {
+    const first = render(<Shell ledger={drillLedger} token={TOKEN} today={TODAY} />);
+    drillFood({ from: '2026-11-01' });
+    expect(partsLine('Comida y bebida · desde 01/11/2026')).toBeInTheDocument();
+    first.unmount();
+
+    render(<Shell ledger={drillLedger} token={TOKEN} today={TODAY} />);
+    drillFood({ to: '2026-11-30' });
+    expect(partsLine('Comida y bebida · hasta 30/11/2026')).toBeInTheDocument();
+  });
+
+  it('adds the search text as a last part', () => {
+    render(<Shell ledger={drillLedger} token={TOKEN} today={TODAY} />);
+    drillFood({ from: '2026-11-01' });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar por nombre' }), {
+      target: { value: 'f3' },
+    });
+    expect(partsLine('Comida y bebida · desde 01/11/2026 · búsqueda «f3»')).toBeInTheDocument();
+    expect(screen.getByText('1 movimiento · 10,00 €')).toBeInTheDocument();
+  });
+
+  it('shows only the search when it is the only filter, and no parts line without any filter', () => {
+    render(<Shell ledger={drillLedger} token={TOKEN} today={TODAY} />);
+    searchInGastos('f1');
+    expect(partsLine('búsqueda «f1»')).toBeInTheDocument();
+    expect(document.activeElement).not.toBe(summaryOf('búsqueda «f1»'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
+    expect(screen.queryByText(/búsqueda/)).toBeNull();
+    expect(screen.queryByText(/movimientos?\s·/)).toBeNull();
+  });
+
+  it('clears every Gastos filter with Limpiar filtros', () => {
+    render(<Shell ledger={drillLedger} token={TOKEN} today={TODAY} />);
+    drillFood({ from: '2026-11-01' });
+    fireEvent.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
+    expect(screen.queryByText(/desde 01\/11\/2026/)).toBeNull();
+    expect(screen.queryByText(/movimientos?\s·/)).toBeNull();
+    expect(listedNames()).toHaveLength(4);
+  });
+
+  it('does not move focus to the summary on a plain tab switch', () => {
+    render(<Shell ledger={drillLedger} token={TOKEN} today={TODAY} />);
+    drillFood({ from: '2026-11-01' });
+    const summary = summaryOf('Comida y bebida · desde 01/11/2026');
+    expect(document.activeElement).toBe(summary);
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Resumen' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Gastos' }));
+    expect(document.activeElement).not.toBe(summaryOf('Comida y bebida · desde 01/11/2026'));
   });
 });
