@@ -65,6 +65,7 @@ export function CategoryWritesProvider({
   const [error, setError] = useState<string | null>(null);
   const [bulk, setBulk] = useState<BulkState | null>(null);
   const snapshotKey = ['snapshot', token];
+  const refreshDue = useRef(false);
 
   const mutation = useMutation<void, Error, Write, { before: Before | null }>({
     mutationKey: ['category-write', token],
@@ -99,9 +100,21 @@ export function CategoryWritesProvider({
     onSuccess: (_, write) => {
       setError(null);
       recordConfirmedWrite(client, token, write, nowMs());
-      // D-08: refresh from Tricount. Another proxy instance may answer with a snapshot cached before
-      // this write, so the confirmed write is laid over whatever comes back (WR-02).
-      void client.invalidateQueries({ queryKey: snapshotKey });
+      // D-08: every successful write is followed by a refresh from Tricount. Another proxy instance may
+      // answer with a snapshot cached before this write, so the confirmed write is laid over whatever
+      // comes back (WR-02). With writes queued the refresh waits for the last one (onSettled).
+      refreshDue.current = true;
+    },
+    // A refresh never undoes a queued optimistic value: it runs only when this is the last single write
+    // pending. A failure alone does not refresh, because an offline failure would fail the refresh too.
+    onSettled: () => {
+      if (
+        refreshDue.current &&
+        client.isMutating({ mutationKey: ['category-write', token] }) === 1
+      ) {
+        refreshDue.current = false;
+        void client.invalidateQueries({ queryKey: snapshotKey });
+      }
     },
   });
 
@@ -131,6 +144,8 @@ export function CategoryWritesProvider({
     const result = await runBulk(items, {
       post: async (item) => {
         await postCategoryWrite(token, item, run.controller.signal);
+        // The write landed, so it is recorded even if this run is no longer the current one (WR-02).
+        recordConfirmedWrite(client, token, item, nowMs());
         client.setQueryData<Snapshot>(snapshotKey, (snapshot) =>
           snapshot ? patchSnapshotEntry(snapshot, item.entryId, item) : snapshot,
         );
