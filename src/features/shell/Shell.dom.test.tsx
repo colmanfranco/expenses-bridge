@@ -115,8 +115,11 @@ function resumenWithAppliedDesde(from: string) {
   fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
 }
 
+// Scoped to the category card: the monthly chart's legend has a chip with the same name.
 const categoryRow = (label: string) =>
-  screen.getByRole('button', { name: new RegExp(`^${label}`) });
+  within(
+    screen.getByRole('heading', { name: 'Gasto por categoría' }).closest('section') as HTMLElement,
+  ).getByRole('button', { name: new RegExp(`^${label}`) });
 
 describe('drill-down from Gasto por categoría (tracer: INS-09, D-04, D-05)', () => {
   it('opens Gastos Todos filtered to the category and the applied dates, overwriting earlier filters and ignoring the draft', () => {
@@ -162,7 +165,8 @@ describe('drill-down from Gasto por categoría (tracer: INS-09, D-04, D-05)', ()
     const calls = api.upstreamCalls().length;
 
     fireEvent.click(screen.getByRole('radio', { name: 'Resumen' }));
-    fireEvent.click(await screen.findByRole('button', { name: /^Compras/ }));
+    await screen.findByRole('heading', { name: 'Gasto por categoría' });
+    fireEvent.click(categoryRow('Compras'));
     expect(screen.getByRole('radio', { name: 'Todos' })).toBeChecked();
     await new Promise((resolve) => setTimeout(resolve, 50));
 

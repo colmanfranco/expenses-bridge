@@ -276,4 +276,7 @@ export const es = {
   nextMonth: 'Mes siguiente',
   monthEmpty: 'Sin gastos este mes.',
   tooltipRunning: ' · en curso',
+  legendLabel: 'Categorías visibles',
+  hiddenCategories: (n: number) => (n === 1 ? '1 categoría oculta' : `${n} categorías ocultas`),
+  showAll: 'Mostrar todas',
 };

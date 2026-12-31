@@ -88,6 +88,22 @@ function MonthHits({
   );
 }
 
+// Sin categoría is never a solid grey (D-17): the same 45-degree hatch as the other charts, a module
+// constant so no data reaches a style string.
+const HATCH_STYLE = {
+  backgroundImage:
+    'repeating-linear-gradient(45deg, var(--color-gray-500) 0 2px, transparent 2px 6px)',
+};
+
+// A legend chip shows at most this many characters of a label; the full name stays in aria-label.
+const CHIP_LABEL_MAX = 16;
+
+// Cut by code point, so an emoji at the cut is never split in half.
+function chipText(label: string): string {
+  const chars = Array.from(label);
+  return chars.length > CHIP_LABEL_MAX ? `${chars.slice(0, CHIP_LABEL_MAX).join('')}…` : label;
+}
+
 // The hover tooltip: «{mes} · {importe}», plus « · en curso» for the running month. It repeats what
 // the month sheet and the select already give, so it is a pointer convenience only. `label` is the
 // month key of the hovered column.
@@ -128,6 +144,8 @@ export function MonthlyCard({
   // Two cards on one page must not share a pattern id.
   const hatchId = useId();
   const [openMonth, setOpenMonth] = useState<string | null>(null);
+  // Categories the legend hides from the bars (D-08: the bars only; every figure stays the same).
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   if (months.length === 0) return null;
 
   const data = months.map((bucket) => {
@@ -139,6 +157,7 @@ export function MonthlyCard({
   });
   const first = months[0]?.month ?? '';
   const last = months.at(-1)?.month ?? '';
+  const hiddenCount = order.filter(({ categoryId }) => hidden.has(categoryId)).length;
   const total = months.reduce((sum, bucket) => sum + bucket.totalMinor, 0);
 
   // One sentence per incomplete month in axis order, then the note on the average and the median.
@@ -191,6 +210,7 @@ export function MonthlyCard({
             tick={TICK}
           />
           {order.map(({ categoryId }, index) => {
+            if (hidden.has(categoryId)) return null;
             const category = categoryById(categoryId, custom);
             return (
               <Bar
@@ -224,6 +244,64 @@ export function MonthlyCard({
           <MonthHits months={months} onPick={setOpenMonth} />
         </BarChart>
       </div>
+      <fieldset
+        aria-label={es.legendLabel}
+        className="mt-3 flex min-w-0 flex-wrap gap-x-2 gap-y-4 border-0 p-0"
+      >
+        {order.map(({ categoryId }) => {
+          const category =
+            categoryId === UNCATEGORIZED_ID ? null : categoryById(categoryId, custom);
+          const label = category?.label ?? es.uncategorized;
+          const off = hidden.has(categoryId);
+          return (
+            <button
+              key={categoryId}
+              type="button"
+              aria-pressed={!off}
+              aria-label={label}
+              onClick={() =>
+                setHidden((current) => {
+                  const next = new Set(current);
+                  if (!next.delete(categoryId)) next.add(categoryId);
+                  return next;
+                })
+              }
+              className="-my-2 cursor-pointer py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              <span className="inline-flex h-7 items-center gap-1 rounded-full px-2 motion-safe:transition-colors hover:bg-gray-100 active:bg-gray-200">
+                <span
+                  aria-hidden="true"
+                  data-cat={category?.color}
+                  className={`size-3 rounded-sm ${
+                    off
+                      ? category === null
+                        ? 'border-2 border-gray-500'
+                        : 'border-2 border-(--cat-chart)'
+                      : category === null
+                        ? 'bg-gray-100'
+                        : 'bg-(--cat-chart)'
+                  }`}
+                  style={!off && category === null ? HATCH_STYLE : undefined}
+                />
+                <span
+                  className={`text-sm font-semibold ${off ? 'text-gray-600 line-through' : ''}`}
+                >
+                  {chipText(label)}
+                </span>
+              </span>
+            </button>
+          );
+        })}
+      </fieldset>
+      {hiddenCount > 0 && (
+        <button
+          type="button"
+          onClick={() => setHidden(new Set())}
+          className="-mx-2 mt-2 min-h-11 cursor-pointer rounded px-2 text-sm font-semibold underline motion-safe:transition-colors hover:bg-gray-100 active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          {es.hiddenCategories(hiddenCount)} · {es.showAll}
+        </button>
+      )}
       {caption.length > 0 && (
         <p className="mt-3 text-sm text-gray-600">{[...caption, es.fadedMonthsNote].join(' ')}</p>
       )}
