@@ -145,7 +145,12 @@ export function InsightsPage({
             mom={mom}
             yoy={yoy}
           />
-          <MonthlyCard months={months} order={order} custom={custom} />
+          <MonthlyCard
+            months={months}
+            order={order}
+            custom={custom}
+            onMonthDrill={(month) => onDrill(monthDrill(filters, month))}
+          />
           <CategoryList
             totals={order}
             custom={custom}

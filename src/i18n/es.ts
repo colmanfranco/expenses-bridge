@@ -266,4 +266,10 @@ export const es = {
   naNeedTwoMonths: 'hacen falta 2 meses completos',
   naPreviousZero: 'sin gasto el mes anterior',
   naNoPriorYear: 'sin datos del año anterior',
+  // Month sheet and monthly chart (Phase 3, D-10)
+  monthPick: 'Desglose de un mes',
+  monthPickPrompt: 'Elegir mes',
+  runningSuffix: ' (en curso)',
+  seeExpenses: 'Ver gastos',
+  seeExpensesOf: (month: string) => `Ver gastos de ${month}`,
 };

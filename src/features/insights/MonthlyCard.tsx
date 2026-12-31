@@ -1,10 +1,11 @@
-import { useId } from 'react';
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
+import { useId, useState } from 'react';
+import { Bar, BarChart, CartesianGrid, usePlotArea, XAxis, YAxis } from 'recharts';
 import { type Category, categoryById, UNCATEGORIZED_ID } from '../../domain/categories.ts';
 import { formatAxisEur, formatEur, monthLabel, monthName } from '../../domain/format.ts';
 import type { MonthBucket } from '../../domain/insights.ts';
 import { es } from '../../i18n/es.ts';
 import { fadeOpacity, HatchPattern, monthTickFormatter, TICK } from './chartParts.tsx';
+import { MonthSheet } from './MonthSheet.tsx';
 
 type Segment = { x?: number; y?: number; width?: number; height?: number };
 
@@ -55,6 +56,38 @@ function SegmentRect({
   );
 }
 
+// One transparent rect per month over the plot area, each carrying its own month in its click
+// handler. A tap picks the nearest column by position and never reads the chart-level click index,
+// which goes stale on touch (RESEARCH Pitfall 1). Keyboard and screen-reader users pick a month in
+// the select instead, so the rects are not focusable.
+function MonthHits({
+  months,
+  onPick,
+}: {
+  months: readonly MonthBucket[];
+  onPick(month: string): void;
+}) {
+  const area = usePlotArea();
+  if (area === undefined || months.length === 0) return null;
+  const band = area.width / months.length;
+  return (
+    <g>
+      {months.map((bucket, index) => (
+        // biome-ignore lint/a11y/noStaticElementInteractions: the month select is the accessible path to the same sheet.
+        <rect
+          key={bucket.month}
+          x={area.x + index * band}
+          y={area.y}
+          width={band}
+          height={area.height}
+          className="cursor-pointer fill-transparent active:fill-gray-500/20"
+          onClick={() => onPick(bucket.month)}
+        />
+      ))}
+    </g>
+  );
+}
+
 // The month name opens a sentence, so its first letter is upper case.
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -66,13 +99,16 @@ export function MonthlyCard({
   months,
   order,
   custom,
+  onMonthDrill,
 }: {
   months: readonly MonthBucket[];
   order: readonly { categoryId: string; totalMinor: number }[];
   custom: readonly Category[];
+  onMonthDrill(month: string): void;
 }) {
   // Two cards on one page must not share a pattern id.
   const hatchId = useId();
+  const [openMonth, setOpenMonth] = useState<string | null>(null);
   if (months.length === 0) return null;
 
   const data = months.map((bucket) => {
@@ -97,7 +133,24 @@ export function MonthlyCard({
 
   return (
     <section className="rounded-lg border border-gray-300 bg-surface p-4">
-      <h2 className="text-lg font-semibold leading-tight">{es.monthlyTitle}</h2>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold leading-tight">{es.monthlyTitle}</h2>
+        <select
+          aria-label={es.monthPick}
+          value=""
+          onChange={(event) => {
+            if (event.target.value !== '') setOpenMonth(event.target.value);
+          }}
+          className="min-h-11 min-w-0 max-w-[55%] cursor-pointer truncate rounded border border-gray-500 bg-surface px-3 text-base hover:border-gray-900"
+        >
+          <option value="">{es.monthPickPrompt}</option>
+          {[...months].reverse().map((bucket) => (
+            <option key={bucket.month} value={bucket.month}>
+              {monthLabel(bucket.month)}
+            </option>
+          ))}
+        </select>
+      </div>
       <div
         role="img"
         aria-label={es.monthlyChartLabel(
@@ -142,10 +195,23 @@ export function MonthlyCard({
               />
             );
           })}
+          <MonthHits months={months} onPick={setOpenMonth} />
         </BarChart>
       </div>
       {caption.length > 0 && (
         <p className="mt-3 text-sm text-gray-600">{[...caption, es.fadedMonthsNote].join(' ')}</p>
+      )}
+      {openMonth !== null && (
+        <MonthSheet
+          months={months}
+          month={openMonth}
+          custom={custom}
+          onSeeExpenses={(month) => {
+            setOpenMonth(null);
+            onMonthDrill(month);
+          }}
+          onClose={() => setOpenMonth(null)}
+        />
       )}
     </section>
   );
