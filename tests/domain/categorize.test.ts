@@ -387,6 +387,21 @@ describe('Tricount category (D-01, D-04, D-14, D-15)', () => {
     });
   });
 
+  it('matches custom text to the Spanish name of a predefined category too', () => {
+    expect(resolveOne('OTHER', ' ocio 🎉')).toMatchObject({
+      categoryId: 'ENTERTAINMENT',
+      source: 'tricount',
+    });
+    expect(resolveOne('OTHER', 'Alquiler y cargos')).toMatchObject({
+      categoryId: 'RENT_AND_UTILITIES',
+      source: 'tricount',
+    });
+    expect(resolveOne('', 'Compras')).toMatchObject({
+      categoryId: 'GROCERIES',
+      source: 'tricount',
+    });
+  });
+
   it('lets a mapped built-in type win over leftover custom text, as the Tricount app shows it (D-20)', () => {
     expect(resolveOne('GROCERIES', 'Entertainment')).toMatchObject({
       categoryId: 'GROCERIES',

@@ -241,9 +241,7 @@ describe('a confirmed write and a refresh from another proxy instance (WR-02)', 
 
     await user.click(within(screen.getAllByRole('listitem')[0] as HTMLElement).getByRole('button'));
     await user.click(screen.getByRole('radio', { name: 'Solo este' }));
-    await user.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: 'ENTERTAINMENT' }),
-    );
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Ocio' }));
     await waitFor(() =>
       expect(api.puts).toEqual([{ entryId: 'x-1', category: 'ENTERTAINMENT', categoryCustom: '' }]),
     );
@@ -253,7 +251,7 @@ describe('a confirmed write and a refresh from another proxy instance (WR-02)', 
     const first = screen.getAllByRole('listitem')[0] as HTMLElement;
     expect(
       within(first).getByRole('button', {
-        name: 'ENTERTAINMENT, confirmada. Cambiar categoría de Lorem',
+        name: 'Ocio, confirmada. Cambiar categoría de Lorem',
       }),
     ).toBeInTheDocument();
     const stored = JSON.parse(localStorage.getItem(`eb:snap:${TOKEN}`) as string) as {

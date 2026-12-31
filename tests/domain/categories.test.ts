@@ -41,7 +41,14 @@ describe('validateCategoryLabel', () => {
     },
   );
 
-  // The former Spanish labels are ordinary text now (D-22).
+  it.each(['compras', ' Comida  y bebida ', 'ALQUILER Y CARGOS', 'Shopping 🛍️', 'Otros'])(
+    'refuses %j as the Spanish name of a predefined category',
+    (label) => {
+      expect(validateCategoryLabel(label, [])).toBe('taken');
+    },
+  );
+
+  // The former Spanish labels that are no category name are ordinary text now (D-22).
   it.each(['Supermercado', 'Regalos'])('accepts %j as a custom label', (label) => {
     expect(validateCategoryLabel(label, [])).toBeNull();
   });

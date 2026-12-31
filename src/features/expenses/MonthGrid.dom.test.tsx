@@ -195,7 +195,7 @@ describe('month sheet', () => {
     await user.click(lorem()[0] as HTMLElement);
     const sheet = screen.getByRole('dialog', { name: 'Categoría de «Lorem»' });
     expect(within(sheet).getByRole('radio', { name: 'Todos "Lorem" (2)' })).toBeChecked();
-    await user.click(within(sheet).getByRole('button', { name: 'FOOD_AND_DRINK' }));
+    await user.click(within(sheet).getByRole('button', { name: 'Comida y bebida' }));
     await user.click(within(sheet).getByRole('button', { name: 'Guardar' }));
     const progress = await screen.findByRole('dialog', {
       name: 'Categoría de «Lorem» en Tricount',
@@ -206,7 +206,7 @@ describe('month sheet', () => {
     expect(api.puts.map((put) => put.entryId).sort()).toEqual(['x-1', 'x-2']);
     expect(useTagsStore.getState().byToken[TOKEN]?.nameRules ?? {}).toEqual({});
     expect(screen.getByRole('dialog', { name: 'diciembre 2026' })).toBeInTheDocument();
-    expect(within(dialog).getAllByText('FOOD_AND_DRINK')).toHaveLength(2);
+    expect(within(dialog).getAllByText('Comida y bebida')).toHaveLength(2);
 
     // Nueva categoría with Todos on a one-expense name writes that one expense as custom text.
     const ipsum = () => within(dialog).getByRole('button', { name: /Cambiar categoría de Ipsum$/ });
@@ -229,7 +229,7 @@ describe('month sheet', () => {
     await user.click(sit());
     const third = screen.getByRole('dialog', { name: 'Categoría de «Sit»' });
     await user.click(within(third).getByRole('radio', { name: 'Solo este' }));
-    await user.click(within(third).getByRole('button', { name: 'ENTERTAINMENT' }));
+    await user.click(within(third).getByRole('button', { name: 'Ocio' }));
     await waitFor(() =>
       expect(api.puts.at(-1)).toEqual({
         entryId: 'x-5',
@@ -242,10 +242,10 @@ describe('month sheet', () => {
     const row = within(dialog)
       .getAllByRole('listitem')
       .find((li) => within(li).queryByText('Sit') !== null) as HTMLElement;
-    expect(within(row).getByText('ENTERTAINMENT')).toBeInTheDocument();
+    expect(within(row).getByText('Ocio')).toBeInTheDocument();
     expect(
       within(row).getByRole('button', {
-        name: /ENTERTAINMENT, confirmada\. Cambiar categoría de Sit/,
+        name: /Ocio, confirmada\. Cambiar categoría de Sit/,
       }),
     ).toBeInTheDocument();
     expect(within(dialog).queryByText('desde Tricount')).toBeNull();

@@ -179,8 +179,8 @@ describe('filter panel (EXP-02)', () => {
     expect(labels('Categoría').slice(0, 4)).toEqual([
       'Todas las categorías',
       'Sin categoría',
-      'GROCERIES',
-      'FOOD_AND_DRINK',
+      'Compras',
+      'Comida y bebida',
     ]);
     expect(labels('Pagó')).toEqual(['Todos', 'Persona A', 'Persona B']);
     expect(labels('Período')).toEqual([

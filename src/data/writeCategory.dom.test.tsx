@@ -151,8 +151,8 @@ describe('Tricount built-in categories end to end (D-22)', () => {
     localStorage.clear();
   });
 
-  // Opens the 'Solo este' tagging sheet of one expense and taps a code chip.
-  async function tag(expense: string, code: string) {
+  // Opens the 'Solo este' tagging sheet of one expense and taps a category chip by its label.
+  async function tag(expense: string, label: string) {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('radio', { name: 'Todos' }));
     await user.click(
@@ -160,21 +160,21 @@ describe('Tricount built-in categories end to end (D-22)', () => {
     );
     const dialog = screen.getByRole('dialog');
     await user.click(within(dialog).getByRole('radio', { name: 'Solo este' }));
-    await user.click(within(dialog).getByRole('button', { name: code }));
+    await user.click(within(dialog).getByRole('button', { name: label }));
   }
 
   it('tags Café as SHOPPING: Tricount stores SHOPPING and the pill reads SHOPPING', async () => {
     const api = installTricountApi({ snapshot });
     renderApp(snapshot);
 
-    await tag('Café', 'SHOPPING');
+    await tag('Café', 'Shopping');
 
     await waitFor(() =>
       expect(api.puts).toEqual([{ entryId: 'e-12', category: 'SHOPPING', categoryCustom: '' }]),
     );
     expect(
       await screen.findByRole('button', {
-        name: 'SHOPPING, confirmada. Cambiar categoría de Café',
+        name: 'Shopping, confirmada. Cambiar categoría de Café',
       }),
     ).toBeInTheDocument();
   });
@@ -183,13 +183,13 @@ describe('Tricount built-in categories end to end (D-22)', () => {
     const api = installTricountApi({ snapshot });
     renderApp(snapshot);
 
-    await tag('Té', 'OTHER');
+    await tag('Té', 'Otros');
 
     await waitFor(() =>
       expect(api.puts).toEqual([{ entryId: 'e-13', category: 'OTHER', categoryCustom: '' }]),
     );
     expect(
-      await screen.findByRole('button', { name: 'OTHER, confirmada. Cambiar categoría de Té' }),
+      await screen.findByRole('button', { name: 'Otros, confirmada. Cambiar categoría de Té' }),
     ).toBeInTheDocument();
   });
 

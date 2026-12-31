@@ -172,7 +172,9 @@ describe('Confirming suggestions writes them to Tricount (tracer, D-05, D-17, SY
     for (const item of screen.getAllByRole('listitem')) {
       expect(item.querySelector('.border-dashed')).toBeNull();
     }
-    expect(within(rowNamed('Taxi')).getByText('TRANSPORT').parentElement).toHaveClass('bg-(--cat)');
+    expect(within(rowNamed('Taxi')).getByText('Transporte').parentElement).toHaveClass(
+      'bg-(--cat)',
+    );
   });
 });
 
@@ -198,7 +200,7 @@ describe('ReviewSheet confirm (CAT-06, D-05, D-12)', () => {
     const headings = within(dialog)
       .getAllByRole('heading', { level: 3 })
       .map((heading) => heading.textContent);
-    expect(headings).toEqual(['GROCERIES1 nombre', 'TRANSPORT1 nombre']);
+    expect(headings).toEqual(['Compras1 nombre', 'Transporte1 nombre']);
     expect(within(dialog).getByRole('checkbox', { name: /Mercadona/ })).toBeChecked();
     expect(within(dialog).getByRole('checkbox', { name: /Taxi/ })).toBeChecked();
     expect(within(dialog).getByText(/^2 × · 20,00\s€$/)).toBeInTheDocument();
@@ -218,10 +220,12 @@ describe('ReviewSheet confirm (CAT-06, D-05, D-12)', () => {
     expect(api.puts.some((put) => put.entryId === 'x-5')).toBe(false);
     expect(useTagsStore.getState().byToken[TOKEN]).toBeUndefined();
     expect(strip()).toBeNull();
-    expect(within(rowNamed('Mercadona')).getAllByText('GROCERIES')[0]?.parentElement).toHaveClass(
+    expect(within(rowNamed('Mercadona')).getAllByText('Compras')[0]?.parentElement).toHaveClass(
       'bg-(--cat)',
     );
-    expect(within(rowNamed('Taxi')).getByText('TRANSPORT').parentElement).toHaveClass('bg-(--cat)');
+    expect(within(rowNamed('Taxi')).getByText('Transporte').parentElement).toHaveClass(
+      'bg-(--cat)',
+    );
   });
 });
 
@@ -239,7 +243,7 @@ describe('ReviewSheet interactions (D-05, D-12, D-16)', () => {
 
     expect(api.puts.map((put) => put.entryId).sort()).toEqual(['x-1', 'x-2']);
     expect(strip()).toHaveTextContent('1 sugerencia pendiente · Revisar');
-    const taxi = within(rowNamed('Taxi')).getByText('TRANSPORT').parentElement as HTMLElement;
+    const taxi = within(rowNamed('Taxi')).getByText('Transporte').parentElement as HTMLElement;
     expect(taxi).toHaveClass('border-dashed');
   });
 
@@ -253,14 +257,14 @@ describe('ReviewSheet interactions (D-05, D-12, D-16)', () => {
     );
     const draft = screen.getByRole('dialog', { name: 'Categoría de «Mercadona»' });
     expect(within(draft).queryByRole('radio')).toBeNull();
-    await user.click(within(draft).getByRole('button', { name: 'RENT_AND_UTILITIES' }));
+    await user.click(within(draft).getByRole('button', { name: 'Alquiler y cargos' }));
 
     expect(screen.queryByRole('dialog', { name: 'Categoría de «Mercadona»' })).toBeNull();
     const review = screen.getByRole('dialog', { name: 'Revisar sugerencias' });
     const headings = within(review)
       .getAllByRole('heading', { level: 3 })
       .map((heading) => heading.textContent);
-    expect(headings).toEqual(['TRANSPORT1 nombre', 'RENT_AND_UTILITIES1 nombre']);
+    expect(headings).toEqual(['Transporte1 nombre', 'Alquiler y cargos1 nombre']);
     expect(within(review).getByRole('checkbox', { name: /Mercadona/ })).toBeChecked();
     expect(api.puts).toEqual([]);
 
@@ -280,7 +284,7 @@ describe('ReviewSheet interactions (D-05, D-12, D-16)', () => {
 
     await user.click(within(dialog).getByRole('button', { name: /Cambiar categoría de Taxi/ }));
     const draft = screen.getByRole('dialog', { name: 'Categoría de «Taxi»' });
-    expect(within(draft).getByRole('button', { name: 'RENT_AND_UTILITIES' })).toBeInTheDocument();
+    expect(within(draft).getByRole('button', { name: 'Alquiler y cargos' })).toBeInTheDocument();
     expect(within(draft).queryByRole('button', { name: 'Sin categoría' })).toBeNull();
     expect(api.puts).toEqual([]);
   });
@@ -312,7 +316,7 @@ describe('ReviewSheet interactions (D-05, D-12, D-16)', () => {
     );
     await user.click(
       within(screen.getByRole('dialog', { name: 'Categoría de «Mercadona»' })).getByRole('button', {
-        name: 'RENT_AND_UTILITIES',
+        name: 'Alquiler y cargos',
       }),
     );
     await user.click(
@@ -342,7 +346,9 @@ describe('ReviewSheet interactions (D-05, D-12, D-16)', () => {
     );
     expect(screen.queryByRole('dialog', { name: 'Confirmar sugerencias' })).toBeNull();
     await waitFor(() => expect(strip()).toBeNull());
-    expect(within(rowNamed('Taxi')).getByText('TRANSPORT').parentElement).toHaveClass('bg-(--cat)');
+    expect(within(rowNamed('Taxi')).getByText('Transporte').parentElement).toHaveClass(
+      'bg-(--cat)',
+    );
   });
 });
 
@@ -416,7 +422,7 @@ describe('ReviewSheet with a category Tricount cannot store (D-11, D-05)', () =>
     await user.click(within(dialog).getByRole('button', { name: /Cambiar categoría de Lorem/ }));
     const draft = screen.getByRole('dialog', { name: 'Categoría de «Lorem»' });
     expect(within(draft).getByRole('button', { name: LONG })).toBeDisabled();
-    await user.click(within(draft).getByRole('button', { name: 'RENT_AND_UTILITIES' }));
+    await user.click(within(draft).getByRole('button', { name: 'Alquiler y cargos' }));
 
     const lorem = within(dialog).getByRole('checkbox', { name: /Lorem/ });
     expect(lorem).toBeEnabled();

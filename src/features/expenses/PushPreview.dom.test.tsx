@@ -95,7 +95,7 @@ describe('PushPreview tracer (D-06)', () => {
     const lines = within(dialog)
       .getAllByRole('listitem')
       .map((item) => item.textContent);
-    expect(lines).toEqual(['FOOD_AND_DRINK2', 'ENTERTAINMENT1', 'Mascotas1']);
+    expect(lines).toEqual(['Comida y bebida2', 'Ocio1', 'Mascotas1']);
     // Nothing is sent before the confirmation.
     expect(api.puts).toEqual([]);
 

@@ -163,22 +163,22 @@ describe('CategorySheet', () => {
     const dialog = screen.getByRole('dialog', { name: 'Categoría de «Lorem»' });
     expect(chips(dialog).map((chip) => chip.textContent)).toEqual([
       'Sin categoría',
-      'GROCERIES',
-      'FOOD_AND_DRINK',
-      'TRANSPORT',
-      'TRAVEL',
-      'ENTERTAINMENT',
-      'HEALTHCARE',
-      'RENT_AND_UTILITIES',
-      'SHOPPING',
-      'INSURANCE',
-      'OTHER',
+      'Compras',
+      'Comida y bebida',
+      'Transporte',
+      'Viajes',
+      'Ocio',
+      'Salud',
+      'Alquiler y cargos',
+      'Shopping',
+      'Seguros',
+      'Otros',
     ]);
 
-    await saveAll(user, 'FOOD_AND_DRINK', '2 guardados');
+    await saveAll(user, 'Comida y bebida', '2 guardados');
 
     for (const name of ['Lorem', 'lorém']) {
-      const pill = pillOf(rowNamed(name), 'FOOD_AND_DRINK');
+      const pill = pillOf(rowNamed(name), 'Comida y bebida');
       expect(pill).toHaveClass('bg-(--cat)');
       expect(pill).toHaveAttribute('data-cat', 'orange');
     }
@@ -214,10 +214,10 @@ describe('CategorySheet', () => {
       screen.getAllByRole('button', { name: /Cambiar categoría de Lorem/ })[0] as HTMLElement,
     );
     const dialog = screen.getByRole('dialog', { name: 'Categoría de «Lorem»' });
-    await user.click(within(dialog).getByRole('button', { name: 'FOOD_AND_DRINK' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Comida y bebida' }));
 
     for (const chip of chips(dialog)) {
-      const current = chip.textContent === 'FOOD_AND_DRINK';
+      const current = chip.textContent === 'Comida y bebida';
       expect(chip).toHaveAttribute('aria-pressed', String(current));
       expect(chip.classList.contains('ring-black')).toBe(current);
       expect(chip.querySelector('svg') !== null).toBe(current);
@@ -314,7 +314,7 @@ describe('CategorySheet', () => {
 
       // A chip tap only selects: nothing is written and the sheet stays open until 'Guardar'.
       await user.click(
-        within(screen.getByRole('dialog')).getByRole('button', { name: 'FOOD_AND_DRINK' }),
+        within(screen.getByRole('dialog')).getByRole('button', { name: 'Comida y bebida' }),
       );
       expect(screen.getByRole('dialog', { name: 'Categoría de «Lorem»' })).toBeInTheDocument();
       expect(api.puts).toEqual([]);
@@ -332,9 +332,7 @@ describe('CategorySheet', () => {
       await user.click(rowButton(1));
       await user.click(screen.getByRole('radio', { name: 'Solo este' }));
       expect(screen.queryByRole('button', { name: 'Guardar' })).toBeNull();
-      await user.click(
-        within(screen.getByRole('dialog')).getByRole('button', { name: 'ENTERTAINMENT' }),
-      );
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Ocio' }));
 
       await waitFor(() =>
         expect(api.puts).toEqual([
@@ -343,18 +341,17 @@ describe('CategorySheet', () => {
       );
       // Tricount's category now decides the row: it reads as confirmed and stays editable (D-07).
       const written = screen.getAllByRole('listitem')[1] as HTMLElement;
-      expect(within(written).getByText('ENTERTAINMENT')).toBeInTheDocument();
+      expect(within(written).getByText('Ocio')).toBeInTheDocument();
       expect(
         within(written).getByRole('button', {
-          name: 'ENTERTAINMENT, confirmada. Cambiar categoría de Lorem',
+          name: 'Ocio, confirmada. Cambiar categoría de Lorem',
         }),
       ).toBeInTheDocument();
       expect(screen.queryByText('desde Tricount')).toBeNull();
-      // The other expense of the name was not written; it only shows ENTERTAINMENT as an unconfirmed
+      // The other expense of the name was not written; it only shows Ocio as an unconfirmed
       // suggestion from the name's Tricount history (D-03, D-05).
-      const sibling = within(screen.getAllByRole('listitem')[0] as HTMLElement).getByText(
-        'ENTERTAINMENT',
-      ).parentElement as HTMLElement;
+      const sibling = within(screen.getAllByRole('listitem')[0] as HTMLElement).getByText('Ocio')
+        .parentElement as HTMLElement;
       expect(sibling).toHaveClass('border-dashed');
       expect(api.puts).toHaveLength(1);
       expect(stored().nameRules).toEqual({});
@@ -382,22 +379,22 @@ describe('CategorySheet', () => {
       const api = await renderWithTricount(user, snapshotOf(entries));
       await open(user, 1);
       await user.click(screen.getByRole('radio', { name: 'Solo este' }));
-      await pick(user, 'ENTERTAINMENT');
+      await pick(user, 'Ocio');
       await waitFor(() => expect(api.puts).toHaveLength(1));
       await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(3));
       // x-2 is now locked, so the next row down is the third listitem and still a button.
       await open(user, 2);
       await user.click(screen.getByRole('radio', { name: 'Solo este' }));
-      await pick(user, 'HEALTHCARE');
+      await pick(user, 'Salud');
       await waitFor(() => expect(api.puts).toHaveLength(2));
 
       await open(user, 0);
       const dialog = screen.getByRole('dialog');
       expect(within(dialog).getByRole('radio', { name: 'Todos "Lorem" (3)' })).toBeChecked();
       // x-2 already holds ENTERTAINMENT, so choosing it leaves two expenses to write.
-      await user.click(within(dialog).getByRole('button', { name: 'ENTERTAINMENT' }));
+      await user.click(within(dialog).getByRole('button', { name: 'Ocio' }));
       expect(within(dialog).getByRole('radio', { name: 'Todos "Lorem" (2)' })).toBeChecked();
-      await saveAll(user, 'ENTERTAINMENT', '2 guardados');
+      await saveAll(user, 'Ocio', '2 guardados');
 
       expect(
         api.puts
@@ -409,7 +406,7 @@ describe('CategorySheet', () => {
         ['x-3', 'ENTERTAINMENT'],
       ]);
       for (const item of screen.getAllByRole('listitem')) {
-        expect(within(item).getByText('ENTERTAINMENT')).toBeInTheDocument();
+        expect(within(item).getByText('Ocio')).toBeInTheDocument();
       }
       expect(stored().exceptions).toEqual({});
       expect(stored().nameRules).toEqual({});
@@ -442,16 +439,16 @@ describe('CategorySheet', () => {
       const dialog = screen.getByRole('dialog');
       expect(within(dialog).getByRole('radio', { name: 'Todos "Lorem" (3)' })).toBeChecked();
       // The row already on TRANSPORT is not written when TRANSPORT is chosen.
-      await user.click(within(dialog).getByRole('button', { name: 'TRANSPORT' }));
+      await user.click(within(dialog).getByRole('button', { name: 'Transporte' }));
       expect(within(dialog).getByRole('radio', { name: 'Todos "Lorem" (2)' })).toBeChecked();
-      await user.click(within(dialog).getByRole('button', { name: 'ENTERTAINMENT' }));
+      await user.click(within(dialog).getByRole('button', { name: 'Ocio' }));
       expect(within(dialog).getByRole('radio', { name: 'Todos "Lorem" (3)' })).toBeChecked();
-      await saveAll(user, 'ENTERTAINMENT', '3 guardados');
+      await saveAll(user, 'Ocio', '3 guardados');
 
       expect(api.puts.map((put) => put.entryId).sort()).toEqual(['x-1', 'x-2', 'x-3']);
       const overwritten = screen.getAllByRole('listitem')[2] as HTMLElement;
-      expect(within(overwritten).getByText('ENTERTAINMENT')).toBeInTheDocument();
-      expect(within(overwritten).queryByText('TRANSPORT')).toBeNull();
+      expect(within(overwritten).getByText('Ocio')).toBeInTheDocument();
+      expect(within(overwritten).queryByText('Transporte')).toBeNull();
     });
 
     it('shows a markup-like name as text in the Todos segment', async () => {
@@ -503,11 +500,11 @@ describe('Solo este writes one expense to Tricount (tracer)', () => {
     await user.click(within(rowNamed('Café')).getByRole('button'));
     await user.click(screen.getByRole('radio', { name: 'Solo este' }));
     await user.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: 'RENT_AND_UTILITIES' }),
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Alquiler y cargos' }),
     );
 
     // The request is still held: the pill already reads RENT_AND_UTILITIES and Tricount has received nothing.
-    expect(await within(rowNamed('Café')).findByText('RENT_AND_UTILITIES')).toBeInTheDocument();
+    expect(await within(rowNamed('Café')).findByText('Alquiler y cargos')).toBeInTheDocument();
     expect(api.puts).toEqual([]);
 
     release();
@@ -523,7 +520,7 @@ describe('Solo este writes one expense to Tricount (tracer)', () => {
       const cafe = cached.data.snapshot.entries.find((e: { id: string }) => e.id === 'e-12');
       expect(cafe.category).toBe('RENT_AND_UTILITIES');
     });
-    expect(within(rowNamed('Café')).getByText('RENT_AND_UTILITIES')).toBeInTheDocument();
+    expect(within(rowNamed('Café')).getByText('Alquiler y cargos')).toBeInTheDocument();
 
     const blob = localStorage.getItem('eb:tags');
     expect(blob === null || !blob.includes('e-12')).toBe(true);
@@ -552,13 +549,13 @@ describe('Solo este failures and create-and-write (D-16, D-18)', () => {
     const keysBefore = Object.keys(localStorage).sort();
     const nameBefore = pillName('Café');
 
-    await tagOne(user, 'Café', 'RENT_AND_UTILITIES');
+    await tagOne(user, 'Café', 'Alquiler y cargos');
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       `No se pudo guardar en Tricount. ${REASON_503}`,
     );
     expect(pillName('Café')).toBe(nameBefore);
-    expect(within(rowNamed('Café')).queryByText('RENT_AND_UTILITIES')).toBeNull();
+    expect(within(rowNamed('Café')).queryByText('Alquiler y cargos')).toBeNull();
     expect(api.puts).toEqual([]);
     // Nothing is queued: no new storage key and no pending write in the tags store.
     expect(Object.keys(localStorage).sort()).toEqual(keysBefore);
@@ -572,7 +569,7 @@ describe('Solo este failures and create-and-write (D-16, D-18)', () => {
     api.failPuts('network');
     const nameBefore = pillName('Café');
 
-    await tagOne(user, 'Café', 'RENT_AND_UTILITIES');
+    await tagOne(user, 'Café', 'Alquiler y cargos');
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'No se pudo guardar en Tricount. Sin conexión con el servidor.',
@@ -585,14 +582,14 @@ describe('Solo este failures and create-and-write (D-16, D-18)', () => {
     const user = userEvent.setup();
     const api = await renderWithTricount(user, snapshot);
 
-    await tagOne(user, 'Café', 'RENT_AND_UTILITIES');
+    await tagOne(user, 'Café', 'Alquiler y cargos');
     await waitFor(() => expect(api.puts).toHaveLength(1));
     api.failPuts(503);
-    await tagOne(user, 'Té', 'ENTERTAINMENT');
+    await tagOne(user, 'Té', 'Ocio');
 
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(within(rowNamed('Té')).getByText('Sin categoría')).toBeInTheDocument();
-    expect(within(rowNamed('Café')).getByText('RENT_AND_UTILITIES')).toBeInTheDocument();
+    expect(within(rowNamed('Café')).getByText('Alquiler y cargos')).toBeInTheDocument();
     expect(api.puts.map((put) => put.entryId)).toEqual(['e-12']);
   });
 
@@ -602,7 +599,7 @@ describe('Solo este failures and create-and-write (D-16, D-18)', () => {
     api.failPuts(429);
     const nameBefore = pillName('Café');
 
-    await tagOne(user, 'Café', 'RENT_AND_UTILITIES');
+    await tagOne(user, 'Café', 'Alquiler y cargos');
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Tricount está limitando las peticiones.',
@@ -614,17 +611,17 @@ describe('Solo este failures and create-and-write (D-16, D-18)', () => {
     const user = userEvent.setup();
     const api = await renderWithTricount(user, snapshot);
     api.failPuts(503);
-    await tagOne(user, 'Café', 'RENT_AND_UTILITIES');
+    await tagOne(user, 'Café', 'Alquiler y cargos');
     const alert = await screen.findByRole('alert');
 
     await user.click(within(alert).getByRole('button', { name: 'Cerrar' }));
     expect(screen.queryByRole('alert')).toBeNull();
 
-    await tagOne(user, 'Café', 'RENT_AND_UTILITIES');
+    await tagOne(user, 'Café', 'Alquiler y cargos');
     expect(await screen.findByRole('alert')).toBeInTheDocument();
 
     api.succeedPuts();
-    await tagOne(user, 'Café', 'RENT_AND_UTILITIES');
+    await tagOne(user, 'Café', 'Alquiler y cargos');
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     expect(api.puts).toEqual([
       { entryId: 'e-12', category: 'RENT_AND_UTILITIES', categoryCustom: '' },
@@ -675,7 +672,7 @@ describe('Todos writes every expense of a name to Tricount (tracer)', () => {
     expect(within(dialog).getByRole('radio', { name: 'Todos "Café" (3)' })).toBeChecked();
     expect(save).toBeDisabled();
 
-    await user.click(within(dialog).getByRole('button', { name: 'GROCERIES' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Compras' }));
     expect(within(dialog).getByRole('radio', { name: 'Todos "Café" (2)' })).toBeChecked();
     expect(save).toBeEnabled();
     expect(api.puts).toEqual([]);
@@ -684,7 +681,7 @@ describe('Todos writes every expense of a name to Tricount (tracer)', () => {
     expect(within(dialog).getByRole('radio', { name: 'Todos "Café" (1)' })).toBeChecked();
     expect(api.puts).toEqual([]);
 
-    await user.click(within(dialog).getByRole('button', { name: 'GROCERIES' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Compras' }));
     expect(within(dialog).getByRole('radio', { name: 'Todos "Café" (2)' })).toBeChecked();
     await user.click(save);
 
@@ -708,7 +705,7 @@ describe('Todos writes every expense of a name to Tricount (tracer)', () => {
     await user.click(buttons[buttons.length - 1] as HTMLElement);
     await waitFor(() => {
       for (const item of screen.getAllByRole('listitem')) {
-        expect(within(item).getByText('GROCERIES')).toBeInTheDocument();
+        expect(within(item).getByText('Compras')).toBeInTheDocument();
       }
     });
     const blob = localStorage.getItem('eb:tags');
@@ -747,7 +744,7 @@ describe('Todos count, failure, pause, cancel and retry (D-02, D-17, D-18)', () 
     await user.click(within(screen.getAllByRole('listitem')[0] as HTMLElement).getByRole('button'));
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByRole('radio', { name: 'Todos "Lorem" (3)' })).toBeChecked();
-    await user.click(within(dialog).getByRole('button', { name: 'GROCERIES' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Compras' }));
     expect(within(dialog).getByRole('radio', { name: 'Todos "Lorem" (1)' })).toBeChecked();
     await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
     await waitFor(() =>
@@ -771,7 +768,7 @@ describe('Todos count, failure, pause, cancel and retry (D-02, D-17, D-18)', () 
     );
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByRole('radio', { name: 'Todos "Lorem" (3)' })).toBeChecked();
-    await user.click(within(dialog).getByRole('button', { name: 'GROCERIES' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Compras' }));
     expect(within(dialog).getByRole('radio', { name: 'Todos "Lorem" (0)' })).toBeChecked();
     expect(within(dialog).getByRole('button', { name: 'Guardar' })).toBeDisabled();
   });
@@ -781,7 +778,7 @@ describe('Todos count, failure, pause, cancel and retry (D-02, D-17, D-18)', () 
     const api = await renderWithTricount(user, snapshotOf(lorems()));
     await user.click(within(screen.getAllByRole('listitem')[0] as HTMLElement).getByRole('button'));
     const dialog = screen.getByRole('dialog');
-    await user.click(within(dialog).getByRole('button', { name: 'FOOD_AND_DRINK' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Comida y bebida' }));
     expect(within(dialog).getByRole('radio', { name: 'Todos "Lorem" (3)' })).toBeChecked();
     await user.click(within(dialog).getByRole('button', { name: 'Nueva categoría' }));
     expect(within(dialog).getByRole('radio', { name: 'Todos "Lorem" (3)' })).toBeChecked();
@@ -804,7 +801,7 @@ describe('Todos count, failure, pause, cancel and retry (D-02, D-17, D-18)', () 
       gaps += 1;
       api.failPuts(503);
     });
-    await startSave(user, 'GROCERIES');
+    await startSave(user, 'Compras');
 
     expect(await screen.findByText('1 guardado, 1 falló')).toBeInTheDocument();
     expect(gaps).toBe(1);
@@ -827,7 +824,7 @@ describe('Todos count, failure, pause, cancel and retry (D-02, D-17, D-18)', () 
       gaps += 1;
       api.failPuts(429);
     });
-    await startSave(user, 'GROCERIES');
+    await startSave(user, 'Compras');
 
     expect(
       await screen.findByText(
@@ -845,7 +842,7 @@ describe('Todos count, failure, pause, cancel and retry (D-02, D-17, D-18)', () 
     const user = userEvent.setup();
     const api = await renderWithTricount(user, snapshotOf(lorems()));
     const release = holdWrites();
-    await startSave(user, 'GROCERIES');
+    await startSave(user, 'Compras');
     expect(await screen.findByRole('progressbar')).toHaveAttribute(
       'aria-valuetext',
       'Guardando 1 de 3…',
@@ -865,7 +862,7 @@ describe('Todos count, failure, pause, cancel and retry (D-02, D-17, D-18)', () 
     const written = api.puts[0]?.entryId;
     const items = screen.getAllByRole('listitem');
     const withCategory = items.filter((item) => {
-      const pill = within(item).queryByText('GROCERIES')?.parentElement;
+      const pill = within(item).queryByText('Compras')?.parentElement;
       return pill != null && !pill.classList.contains('border-dashed');
     });
     expect(withCategory).toHaveLength(1);
@@ -881,7 +878,7 @@ describe('Todos count, failure, pause, cancel and retry (D-02, D-17, D-18)', () 
       if ((init?.method ?? 'GET') === 'GET') reads += 1;
       return real(input, init);
     });
-    await startSave(user, 'GROCERIES');
+    await startSave(user, 'Compras');
     expect(await screen.findByText('3 guardados')).toBeInTheDocument();
     await waitFor(() => expect(reads).toBe(1));
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -902,21 +899,21 @@ describe('Editing a category Tricount already stores (D-07, CAT-04)', () => {
     const api = await renderWithTricount(user, snapshotOf(storedPair()));
 
     const pill = within(screen.getAllByRole('listitem')[0] as HTMLElement).getByRole('button', {
-      name: 'GROCERIES, confirmada. Cambiar categoría de Lorem',
+      name: 'Compras, confirmada. Cambiar categoría de Lorem',
     });
     await user.click(pill);
     const dialog = screen.getByRole('dialog', { name: 'Categoría de «Lorem»' });
-    expect(within(dialog).getByRole('button', { name: 'GROCERIES' })).toHaveAttribute(
+    expect(within(dialog).getByRole('button', { name: 'Compras' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-    expect(within(dialog).getByRole('button', { name: 'ENTERTAINMENT' })).toHaveAttribute(
+    expect(within(dialog).getByRole('button', { name: 'Ocio' })).toHaveAttribute(
       'aria-pressed',
       'false',
     );
 
     await user.click(within(dialog).getByRole('radio', { name: 'Solo este' }));
-    await user.click(within(dialog).getByRole('button', { name: 'ENTERTAINMENT' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Ocio' }));
 
     await waitFor(() =>
       expect(api.puts).toEqual([{ entryId: 's-1', category: 'ENTERTAINMENT', categoryCustom: '' }]),
@@ -924,13 +921,13 @@ describe('Editing a category Tricount already stores (D-07, CAT-04)', () => {
     const first = screen.getAllByRole('listitem')[0] as HTMLElement;
     expect(
       await within(first).findByRole('button', {
-        name: 'ENTERTAINMENT, confirmada. Cambiar categoría de Lorem',
+        name: 'Ocio, confirmada. Cambiar categoría de Lorem',
       }),
     ).toBeInTheDocument();
     // The other expense keeps the category Tricount stores for it.
     expect(
       within(screen.getAllByRole('listitem')[1] as HTMLElement).getByRole('button', {
-        name: 'GROCERIES, confirmada. Cambiar categoría de Lorem',
+        name: 'Compras, confirmada. Cambiar categoría de Lorem',
       }),
     ).toBeInTheDocument();
     expect(screen.queryByText('desde Tricount')).toBeNull();
@@ -971,7 +968,7 @@ describe('a category Tricount cannot store is not assignable (D-11)', () => {
     expect(chip).toHaveAccessibleDescription(HINT);
     expect(within(dialog).getByText(HINT)).toBeVisible();
     // The assignable chips stay enabled.
-    expect(within(dialog).getByRole('button', { name: 'RENT_AND_UTILITIES' })).toBeEnabled();
+    expect(within(dialog).getByRole('button', { name: 'Alquiler y cargos' })).toBeEnabled();
 
     await user.click(within(dialog).getByRole('radio', { name: 'Solo este' }));
     await user.click(chip);
@@ -1016,7 +1013,7 @@ describe('CategorySheet otherBlocked (D-22 answer 1)', () => {
       />,
     );
     const dialog = screen.getByRole('dialog');
-    const other = within(dialog).getByRole('button', { name: 'OTHER' });
+    const other = within(dialog).getByRole('button', { name: 'Otros' });
     expect(other).toBeDisabled();
     expect(other).toHaveAccessibleDescription(es.otherBlockedHint);
     expect(within(dialog).getByText(es.otherBlockedHint)).toBeVisible();
@@ -1040,7 +1037,7 @@ describe('CategorySheet otherBlocked (D-22 answer 1)', () => {
       />,
     );
     const dialog = screen.getByRole('dialog');
-    const other = () => within(dialog).getByRole('button', { name: 'OTHER' });
+    const other = () => within(dialog).getByRole('button', { name: 'Otros' });
     expect(other()).toBeDisabled();
     expect(other()).toHaveAttribute('aria-pressed', 'true');
     expect(within(dialog).getByRole('button', { name: 'Guardar' })).toBeDisabled();

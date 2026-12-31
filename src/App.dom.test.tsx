@@ -130,11 +130,11 @@ describe('paste box to proxy to UI', () => {
 
     await user.click(screen.getByRole('button', { name: 'Categorías' }));
     const dialog = await screen.findByRole('dialog', { name: 'Categorías' });
-    for (const label of ['TRANSPORT', 'OTHER']) {
+    for (const label of ['Transporte', 'Otros']) {
       expect(within(dialog).getByText(label)).toBeInTheDocument();
     }
-    // The synthetic GROCERIES entry is locked to GROCERIES by Tricount.
-    const grocery = within(dialog).getByText('GROCERIES').closest('li');
+    // The synthetic GROCERIES entry is locked to GROCERIES (Compras) by Tricount.
+    const grocery = within(dialog).getByText('Compras').closest('li');
     expect(grocery).toHaveTextContent('1 movimiento');
 
     await user.click(within(dialog).getByRole('button', { name: 'Cerrar' }));

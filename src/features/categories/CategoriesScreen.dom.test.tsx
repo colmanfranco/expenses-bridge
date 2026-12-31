@@ -78,14 +78,14 @@ describe('CategoriesScreen', () => {
   });
 
   it('counts the expenses of a category, whatever the source', () => {
-    // GROCERIES and TRANSPORT are stored in Tricount; Alquiler shows the keyword suggestion RENT_AND_UTILITIES.
+    // Compras and Transporte are stored in Tricount; Alquiler shows the keyword suggestion Alquiler y cargos.
     renderScreen(ledgerWith({ 'e-12': { category: 'TRANSPORT' } }));
     const predefined = section('Predefinidas');
     const row = (label: string) => within(predefined).getByText(label).closest('li');
-    expect(row('TRANSPORT')).toHaveTextContent('1 movimiento');
-    expect(row('RENT_AND_UTILITIES')).toHaveTextContent('1 movimiento');
-    expect(row('GROCERIES')).toHaveTextContent('1 movimiento');
-    expect(row('INSURANCE')).toHaveTextContent('Sin movimientos');
+    expect(row('Transporte')).toHaveTextContent('1 movimiento');
+    expect(row('Alquiler y cargos')).toHaveTextContent('1 movimiento');
+    expect(row('Compras')).toHaveTextContent('1 movimiento');
+    expect(row('Seguros')).toHaveTextContent('Sin movimientos');
   });
 
   it('shows the empty message while there are no custom categories', () => {
@@ -216,7 +216,7 @@ describe('CategoriesScreen', () => {
       renderScreen();
       await user.click(screen.getByRole('button', { name: 'Editar categoría «Plantas»' }));
       await user.clear(screen.getByLabelText('Nombre de la categoría'));
-      await user.type(screen.getByLabelText('Nombre de la categoría'), 'ENTERTAINMENT');
+      await user.type(screen.getByLabelText('Nombre de la categoría'), 'Ocio');
       await user.click(screen.getByRole('button', { name: 'Guardar nombre' }));
       expect(screen.getByText('Ya existe una categoría con ese nombre.')).toBeVisible();
       expect(useTagsStore.getState().byToken[TOKEN]?.customCategories[0]?.label).toBe('Plantas');
@@ -310,16 +310,16 @@ describe('CategoriesScreen', () => {
       renderDialog(3);
       const select = within(screen.getByRole('dialog')).getByLabelText('Mover a');
       expect(within(select).getAllByRole('option')[0]).toHaveTextContent('Sin categoría');
-      expect(within(select).getByRole('option', { name: 'GROCERIES' })).toBeInTheDocument();
-      expect(within(select).getByRole('option', { name: 'SHOPPING' })).toBeInTheDocument();
-      expect(within(select).queryByRole('option', { name: 'OTHER' })).not.toBeInTheDocument();
+      expect(within(select).getByRole('option', { name: 'Compras' })).toBeInTheDocument();
+      expect(within(select).getByRole('option', { name: 'Shopping' })).toBeInTheDocument();
+      expect(within(select).queryByRole('option', { name: 'Otros' })).not.toBeInTheDocument();
     });
 
     it('lists a category whose text Tricount refuses as a disabled option (D-11)', () => {
       renderDialog(2);
       const select = within(screen.getByRole('dialog')).getByLabelText('Mover a');
       expect(within(select).getByRole('option', { name: LONG.label })).toBeDisabled();
-      expect(within(select).getByRole('option', { name: 'RENT_AND_UTILITIES' })).toBeEnabled();
+      expect(within(select).getByRole('option', { name: 'Alquiler y cargos' })).toBeEnabled();
     });
 
     it('uses the singular copy for one expense, and says how many Tricount rewrites', () => {

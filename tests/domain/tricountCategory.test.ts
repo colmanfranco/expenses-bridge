@@ -411,8 +411,9 @@ describe('rewriteForCategory', () => {
   });
 });
 
-// D-22: the app's predefined categories are Tricount's own built-in categories. The id and the label
-// are the code, so reading and writing are the identity and no table translates between the two.
+// D-22: the app's predefined categories are Tricount's own built-in categories. The id is the code,
+// so reading and writing are the identity and no table translates between the two; the label is only
+// the Spanish name the UI shows.
 describe('Tricount built-in categories, 1-to-1 (D-22)', () => {
   const CODES = [
     'GROCERIES',
@@ -425,6 +426,18 @@ describe('Tricount built-in categories, 1-to-1 (D-22)', () => {
     'SHOPPING',
     'INSURANCE',
     'OTHER',
+  ];
+  const LABELS = [
+    'Compras',
+    'Comida y bebida',
+    'Transporte',
+    'Viajes',
+    'Ocio',
+    'Salud',
+    'Alquiler y cargos',
+    'Shopping',
+    'Seguros',
+    'Otros',
   ];
   const COLORS = [
     'green',
@@ -441,9 +454,9 @@ describe('Tricount built-in categories, 1-to-1 (D-22)', () => {
   const read = (standard: string, custom: string, context = byLabel) =>
     tricountCategoryId({ standard, custom }, context);
 
-  it('has ids and labels that both equal the ten codes in catalog order, with distinct colors', () => {
+  it('has the ten codes as ids and readable Spanish names as labels, in catalog order, with distinct colors', () => {
     expect(PREDEFINED_CATEGORIES.map((c) => c.id)).toEqual(CODES);
-    expect(PREDEFINED_CATEGORIES.map((c) => c.label)).toEqual(CODES);
+    expect(PREDEFINED_CATEGORIES.map((c) => c.label)).toEqual(LABELS);
     expect(PREDEFINED_CATEGORIES.map((c) => c.color)).toEqual(COLORS);
     expect(new Set(COLORS).size).toBe(10);
   });
@@ -454,9 +467,10 @@ describe('Tricount built-in categories, 1-to-1 (D-22)', () => {
     expect(ids).toHaveLength(WRITABLE_CATEGORIES.length);
   });
 
-  it('isPredefinedId holds for the ten codes and for nothing else', () => {
+  it('isPredefinedId holds for the ten codes and for nothing else, labels included', () => {
     for (const code of CODES) expect(isPredefinedId(code)).toBe(true);
     for (const other of [
+      ...LABELS,
       'UNCATEGORIZED',
       'none',
       'cus:x',
@@ -510,12 +524,45 @@ describe('Tricount built-in categories, 1-to-1 (D-22)', () => {
     expect(validateCategoryLabel('Rent and utilities', [])).toBe('taken');
   });
 
-  it('turns the former Spanish labels into ordinary custom categories', () => {
+  // The name shown in the UI and the code both spell the category: text written by the previous build
+  // (the raw code) and text typed with the Spanish name read as the same category.
+  it.each(CODES.map((code, index) => [code, LABELS[index] as string]))(
+    'custom text spelling %s or its name %s reads as that category and is refused as a custom label',
+    (code, label) => {
+      for (const text of [code, label, ` ${label.toUpperCase()} 🎉`]) {
+        const rows = rowsOf([entry1({ category: 'OTHER', categoryCustom: text })]);
+        expect(deriveCustomCategories(rows)).toEqual([]);
+        const [row] = categorizeRows(rows, { customCategories: [] });
+        expect(row).toMatchObject({ categoryId: code, source: 'tricount' });
+        expect(validateCategoryLabel(text, [])).toBe('taken');
+      }
+    },
+  );
+
+  it('writes a predefined category as its code whatever label is passed', () => {
+    PREDEFINED_CATEGORIES.forEach((category, index) => {
+      expect(toTricount(category.id, LABELS[index] as string)).toEqual({
+        category: category.id,
+        categoryCustom: '',
+      });
+      expect(readBack(category.id, category.label)).toBe(category.id);
+    });
+  });
+
+  it('hides a device-only category whose label is the Spanish name of a built-in', () => {
+    expect(mergeCustomCategories([], [{ id: 'cus:y', label: 'Compras', color: 'teal' }])).toEqual(
+      [],
+    );
+  });
+
+  it('turns the former Spanish labels that are not a name now into ordinary custom categories', () => {
     const derived = deriveCustomCategories(
       rowsOf([typed('a', 'Supermercado'), typed('b', 'Regalos'), typed('c', 'Otros')]),
     );
-    expect(derived.map((c) => c.label).sort()).toEqual(['Otros', 'Regalos', 'Supermercado']);
+    // 'Otros' is the name of OTHER now, so it is no custom category.
+    expect(derived.map((c) => c.label).sort()).toEqual(['Regalos', 'Supermercado']);
     expect(validateCategoryLabel('Regalos', [])).toBeNull();
+    expect(validateCategoryLabel('Otros', [])).toBe('taken');
   });
 
   it.each(CODES)('writes %s as itself with empty custom text and reads it back', (code) => {

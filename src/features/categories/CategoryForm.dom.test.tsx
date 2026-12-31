@@ -162,7 +162,7 @@ describe('CategoryForm in the tagging sheet', () => {
       .getAllByRole('button')
       .filter((button) => button.hasAttribute('aria-pressed'))
       .map((button) => button.textContent);
-    expect(labels.slice(-3)).toEqual(['OTHER', 'Mascotas 🐶', 'Plantas']);
+    expect(labels.slice(-3)).toEqual(['Otros', 'Mascotas 🐶', 'Plantas']);
 
     // Survives a reload.
     await useTagsStore.persist.rehydrate();

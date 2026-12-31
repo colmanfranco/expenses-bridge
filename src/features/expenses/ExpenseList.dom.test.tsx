@@ -215,7 +215,7 @@ describe('ExpenseList', () => {
       />,
     );
     for (const name of ['Lorem', 'lorém']) {
-      const pill = within(rowNamed(name)).getByText('FOOD_AND_DRINK').parentElement as HTMLElement;
+      const pill = within(rowNamed(name)).getByText('Comida y bebida').parentElement as HTMLElement;
       expect(pill).toHaveClass('bg-(--cat)');
       expect(pill).toHaveAttribute('data-cat', 'orange');
     }
@@ -254,10 +254,9 @@ describe('ExpenseList', () => {
           token={TOKEN}
         />,
       );
-      const first = within(rowNamed('Lorem')).getByText('FOOD_AND_DRINK')
+      const first = within(rowNamed('Lorem')).getByText('Comida y bebida')
         .parentElement as HTMLElement;
-      const second = within(rowNamed('lorem')).getByText('ENTERTAINMENT')
-        .parentElement as HTMLElement;
+      const second = within(rowNamed('lorem')).getByText('Ocio').parentElement as HTMLElement;
       expect(first).toHaveAttribute('data-cat', 'orange');
       expect(second).toHaveAttribute('data-cat', 'purple');
       expect(second.querySelector('.bg-white')).toBeNull();
@@ -282,11 +281,11 @@ describe('ExpenseList', () => {
       const pill = row.querySelector('[data-cat]') as HTMLElement;
       expect(pill).toHaveAttribute('data-cat', 'green');
       expect(pill).toHaveClass('bg-(--cat)');
-      expect(pill.textContent).toBe('GROCERIES');
+      expect(pill.textContent).toBe('Compras');
       expect(pill.querySelector('svg')).toBeNull();
       expect(
         within(row).getByRole('button', {
-          name: 'GROCERIES, confirmada. Cambiar categoría de Supermercado',
+          name: 'Compras, confirmada. Cambiar categoría de Supermercado',
         }),
       ).toBeInTheDocument();
       // Nothing on screen says a category is locked or where it came from.
@@ -329,7 +328,7 @@ describe('keyword suggestion pill (CAT-05, D-13)', () => {
     await user.click(await screen.findByRole('radio', { name: 'Todos' }));
     const row = rowNamed('Mercadona');
     const button = within(row).getByRole('button', { name: /sugerida sin confirmar/ });
-    const pill = within(button).getByText('GROCERIES').parentElement as HTMLElement;
+    const pill = within(button).getByText('Compras').parentElement as HTMLElement;
     expect(pill).toHaveClass('border-dashed');
     expect(pill).toHaveAttribute('data-cat', 'green');
     expect(pill).not.toHaveClass('bg-(--cat)');
@@ -344,13 +343,13 @@ describe('keyword suggestion pill (CAT-05, D-13)', () => {
     expect(chips.filter((chip) => chip.getAttribute('aria-pressed') === 'true')).toHaveLength(0);
 
     // 'Todos' on a name with one expense is one write, sent after 'Guardar' (D-02).
-    await user.click(within(dialog).getByRole('button', { name: 'GROCERIES' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Compras' }));
     await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
     await waitFor(() =>
       expect(api.puts).toEqual([{ entryId: 'x-1', category: 'GROCERIES', categoryCustom: '' }]),
     );
     expect(useTagsStore.getState().byToken[TOKEN]?.nameRules ?? {}).toEqual({});
-    const after = within(rowNamed('Mercadona')).getByText('GROCERIES').parentElement as HTMLElement;
+    const after = within(rowNamed('Mercadona')).getByText('Compras').parentElement as HTMLElement;
     expect(after).not.toHaveClass('border-dashed');
     expect(after).toHaveClass('bg-(--cat)');
     expect(within(after).queryByText('?')).toBeNull();
@@ -381,7 +380,7 @@ describe('Tricount-history suggestion (D-03, D-04, D-05, SYNC-03)', () => {
     await user.click(await screen.findByRole('radio', { name: 'Todos' }));
 
     const button = await screen.findByRole('button', { name: /sugerida sin confirmar/ });
-    const pill = within(button).getByText('FOOD_AND_DRINK').parentElement as HTMLElement;
+    const pill = within(button).getByText('Comida y bebida').parentElement as HTMLElement;
     expect(pill).toHaveClass('border-dashed');
     expect(pill).toHaveAttribute('data-cat', 'orange');
     expect(
@@ -401,7 +400,7 @@ describe('Tricount-history suggestion (D-03, D-04, D-05, SYNC-03)', () => {
     renderApp(seed);
     await user.click(await screen.findByRole('radio', { name: 'Todos' }));
     const button = await screen.findByRole('button', { name: /sugerida sin confirmar/ });
-    expect(within(button).getByText('TRANSPORT')).toBeInTheDocument();
+    expect(within(button).getByText('Transporte')).toBeInTheDocument();
   });
 });
 
@@ -476,10 +475,10 @@ describe('OTHER over custom text (D-22 answer 1)', () => {
     );
     await user.click(within(dialog).getByRole('radio', { name: 'Solo este' }));
 
-    const other = within(dialog).getByRole('button', { name: 'OTHER' });
+    const other = within(dialog).getByRole('button', { name: 'Otros' });
     expect(other).toBeDisabled();
     expect(other).toHaveAccessibleDescription(es.otherBlockedHint);
-    await user.click(within(dialog).getByRole('button', { name: 'SHOPPING' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Shopping' }));
     await waitFor(() =>
       expect(api.puts).toEqual([{ entryId: 'k-1', category: 'SHOPPING', categoryCustom: '' }]),
     );
@@ -491,12 +490,12 @@ describe('OTHER over custom text (D-22 answer 1)', () => {
     renderApp(seed());
     const dialog = await openPill(
       user,
-      /^OTHER, sugerida sin confirmar\. Cambiar categoría de Regalo cumple$/,
+      /^Otros, sugerida sin confirmar\. Cambiar categoría de Regalo cumple$/,
     );
     await user.click(within(dialog).getByRole('radio', { name: 'Solo este' }));
 
-    expect(within(dialog).getByRole('button', { name: 'OTHER' })).toBeEnabled();
-    await user.click(within(dialog).getByRole('button', { name: 'OTHER' }));
+    expect(within(dialog).getByRole('button', { name: 'Otros' })).toBeEnabled();
+    await user.click(within(dialog).getByRole('button', { name: 'Otros' }));
     await waitFor(() =>
       expect(api.puts).toEqual([{ entryId: 'k-3', category: 'OTHER', categoryCustom: '' }]),
     );
@@ -506,9 +505,9 @@ describe('OTHER over custom text (D-22 answer 1)', () => {
     const user = userEvent.setup();
     const api = installTricountApi({ snapshot: seed() });
     renderApp(seed());
-    const dialog = await openPill(user, /^OTHER, confirmada\. Cambiar categoría de Regalo cumple$/);
+    const dialog = await openPill(user, /^Otros, confirmada\. Cambiar categoría de Regalo cumple$/);
 
-    expect(within(dialog).getByRole('button', { name: 'OTHER' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Otros' })).toBeDisabled();
     expect(within(dialog).getByRole('button', { name: 'Guardar' })).toBeDisabled();
     expect(api.puts).toEqual([]);
   });
@@ -532,7 +531,7 @@ describe('OTHER over custom text (D-22 answer 1)', () => {
     const review = screen.getByRole('dialog', { name: 'Revisar sugerencias' });
     await user.click(within(review).getByRole('button', { name: /Cambiar categoría de Café/ }));
     const draft = screen.getByRole('dialog', { name: 'Categoría de «Café»' });
-    await user.click(within(draft).getByRole('button', { name: 'OTHER' }));
+    await user.click(within(draft).getByRole('button', { name: 'Otros' }));
     await user.click(within(review).getByRole('button', { name: 'Confirmar seleccionadas' }));
 
     await waitFor(() =>
