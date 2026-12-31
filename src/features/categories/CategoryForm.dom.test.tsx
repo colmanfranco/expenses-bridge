@@ -12,6 +12,7 @@ import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
+import { bulkTiming } from '../../data/bulkWrite.ts';
 import { MAX_CUSTOM_CATEGORIES } from '../../domain/categories.ts';
 import { type Ledger, normalize } from '../../domain/normalize.ts';
 import { tagsFor, useTagsStore } from '../../state/tagsStore.ts';
@@ -21,6 +22,8 @@ import { ExpenseList } from '../expenses/ExpenseList.tsx';
 const TOKEN = 'tSYNTH12345';
 
 beforeEach(() => {
+  // The real wait between bulk writes is 1.5 s.
+  vi.spyOn(bulkTiming, 'sleep').mockResolvedValue(undefined);
   useTagsStore.setState({ byToken: {} });
   // After the setState: persist writes the emptied state, and a first visit has no key at all.
   localStorage.clear();
@@ -29,6 +32,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 // The list opens on Por mes; these tests read the full list, so they switch to Todos first.
@@ -61,6 +65,14 @@ function entry(id: string, description: string, date: string): Snapshot['entries
     category: 'UNCATEGORIZED',
     categoryCustom: '',
   };
+}
+
+// Renders the real App over the in-memory Tricount and opens the Todos list.
+async function renderWithTricount(user: ReturnType<typeof userEvent.setup>, seed: Snapshot) {
+  const api = installTricountApi({ snapshot: seed });
+  renderApp(seed);
+  await user.click(await screen.findByRole('radio', { name: 'Todos' }));
+  return api;
 }
 
 // Invented names that must never match a keyword suggestion (02-07).
@@ -105,9 +117,9 @@ async function openNewCategoryForm(user: ReturnType<typeof userEvent.setup>, row
 }
 
 describe('CategoryForm in the tagging sheet', () => {
-  it('creates a custom category from a row, applies it to the name, stores it and offers it next time', async () => {
+  it('creates a custom category from a row, writes it to the name, stores it and offers it next time', async () => {
     const user = userEvent.setup();
-    renderAll(<ExpenseList ledger={ledger} token={TOKEN} />);
+    const api = await renderWithTricount(user, snapshot);
     const dialog = await openNewCategoryForm(user, 'Alquiler');
 
     const input = within(dialog).getByRole('textbox', { name: 'Nombre de la categoría' });
@@ -134,15 +146,21 @@ describe('CategoryForm in the tagging sheet', () => {
     const created = stored.customCategories[0];
     expect(created).toMatchObject({ label: 'Mascotas', color: 'indigo' });
     expect(created?.id).toMatch(/^cus:[0-9a-f-]{36}$/);
-    expect(stored.nameRules.alquiler).toBe(created?.id);
+    // Todos writes the category to the expense in Tricount and stores no name rule (D-01).
+    expect(stored.nameRules).toEqual({});
+    await waitFor(() =>
+      expect(api.puts).toEqual([
+        { entryId: 'e-02', category: 'OTHER', categoryCustom: 'Mascotas' },
+      ]),
+    );
 
     // Tricount's custom text 'Mascotas 🐶' now matches the live label and locks that entry (D-04).
     const locked = rowNamed('Con adjunto');
     expect(within(locked).getByText('Mascotas')).toBeInTheDocument();
     expect(within(locked).getByText('desde Tricount')).toBeInTheDocument();
 
-    // Offered next time, after the predefined ones.
-    await user.click(pillOf(rowNamed('Alquiler')));
+    // Offered next time, after the predefined ones (Alquiler is locked now, so another row opens it).
+    await user.click(pillOf(rowNamed('Café')));
     const reopened = screen.getByRole('dialog');
     const labels = within(reopened)
       .getAllByRole('button')
@@ -155,7 +173,6 @@ describe('CategoryForm in the tagging sheet', () => {
     await useTagsStore.persist.rehydrate();
     const reloaded = tagsFor(useTagsStore.getState().byToken, TOKEN);
     expect(reloaded.customCategories).toEqual([created]);
-    expect(reloaded.nameRules.alquiler).toBe(created?.id);
   });
 });
 
@@ -251,7 +268,7 @@ describe('CategoryForm validation and scope', () => {
 
   it('keeps one category when the same label is submitted again', async () => {
     const user = userEvent.setup();
-    renderAll(<ExpenseList ledger={ledger} token={TOKEN} />);
+    const api = await renderWithTricount(user, snapshot);
     let dialog = await openNewCategoryForm(user, 'Alquiler');
     await user.type(
       within(dialog).getByRole('textbox', { name: 'Nombre de la categoría' }),
@@ -259,8 +276,10 @@ describe('CategoryForm validation and scope', () => {
     );
     await submit(user, dialog);
     expect(customCount()).toBe(1);
+    await waitFor(() => expect(api.puts).toHaveLength(1));
 
-    dialog = await openNewCategoryForm(user, 'Alquiler');
+    // Alquiler is written to Tricount and locked now, so another row opens the form again.
+    dialog = await openNewCategoryForm(user, 'Café');
     await user.type(
       within(dialog).getByRole('textbox', { name: 'Nombre de la categoría' }),
       'Mascotas',
@@ -268,6 +287,7 @@ describe('CategoryForm validation and scope', () => {
     await submit(user, dialog);
     expect(within(dialog).getByText('Ya existe una categoría con ese nombre.')).toBeInTheDocument();
     expect(customCount()).toBe(1);
+    expect(api.puts).toHaveLength(1);
   });
 
   it('with Solo este keeps the category on this device and writes it to that row only', async () => {

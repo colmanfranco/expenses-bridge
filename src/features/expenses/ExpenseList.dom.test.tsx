@@ -5,16 +5,18 @@ import {
   type RenderResult,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
 import { type Ledger, normalize } from '../../domain/normalize.ts';
 import { EMPTY_TAGS, type TagsData } from '../../domain/tags.ts';
 import { useTags, useTagsStore } from '../../state/tagsStore.ts';
+import { installTricountApi, renderApp } from '../../test-utils/tricountApi.tsx';
 import { ExpenseList } from './ExpenseList.tsx';
 
 const TOKEN = 'tSYNTH12345';
@@ -25,7 +27,10 @@ beforeEach(() => {
   localStorage.clear();
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 // The list opens on Por mes; these tests read the full list, so they switch to Todos first.
 function renderAll(ui: ReactElement): RenderResult {
@@ -302,12 +307,15 @@ describe('ExpenseList', () => {
 describe('keyword suggestion pill (CAT-05, D-13)', () => {
   it('shows an untagged keyword name as a dashed pill and turns it solid when a category is picked', async () => {
     const user = userEvent.setup();
-    renderAll(
-      <ExpenseList
-        ledger={inline([entry('x-1', 'Mercadona', '2026-12-01 10:00:00.000000')])}
-        token={TOKEN}
-      />,
-    );
+    const entries = [entry('x-1', 'Mercadona', '2026-12-01 10:00:00.000000')];
+    const seed: Snapshot = {
+      ...snapshot,
+      entries,
+      diagnostics: { dropped: 0, totalUpstreamEntries: entries.length },
+    };
+    const api = installTricountApi({ snapshot: seed });
+    renderApp(seed);
+    await user.click(await screen.findByRole('radio', { name: 'Todos' }));
     const row = rowNamed('Mercadona');
     const button = within(row).getByRole('button', { name: /sugerida sin confirmar/ });
     const pill = within(button).getByText('Supermercado').parentElement as HTMLElement;
@@ -324,10 +332,13 @@ describe('keyword suggestion pill (CAT-05, D-13)', () => {
     expect(chips.length).toBeGreaterThan(0);
     expect(chips.filter((chip) => chip.getAttribute('aria-pressed') === 'true')).toHaveLength(0);
 
+    // 'Todos' on a name with one expense is one write, sent after 'Guardar' (D-02).
     await user.click(within(dialog).getByRole('button', { name: 'Supermercado' }));
-    expect(useTagsStore.getState().byToken[TOKEN]?.nameRules).toEqual({
-      mercadona: 'std:supermercado',
-    });
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+    await waitFor(() =>
+      expect(api.puts).toEqual([{ entryId: 'x-1', category: 'GROCERIES', categoryCustom: '' }]),
+    );
+    expect(useTagsStore.getState().byToken[TOKEN]?.nameRules ?? {}).toEqual({});
     const after = within(rowNamed('Mercadona')).getByText('Supermercado')
       .parentElement as HTMLElement;
     expect(after).not.toHaveClass('border-dashed');

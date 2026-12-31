@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
+import { bulkTiming } from '../../data/bulkWrite.ts';
 import { type Ledger, normalize } from '../../domain/normalize.ts';
 import { useTagsStore } from '../../state/tagsStore.ts';
 import { installTricountApi, renderApp } from '../../test-utils/tricountApi.tsx';
@@ -11,6 +12,8 @@ import { ExpenseList } from './ExpenseList.tsx';
 const TOKEN = 'tSYNTH12345';
 
 beforeEach(() => {
+  // The real wait between bulk writes is 1.5 s.
+  vi.spyOn(bulkTiming, 'sleep').mockResolvedValue(undefined);
   useTagsStore.setState({ byToken: {} });
   // After the setState: persist writes the emptied state, and a first visit has no key at all.
   localStorage.clear();
@@ -19,6 +22,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 const snapshot = snapshotSchema.parse(syntheticSnapshot);
@@ -174,28 +178,37 @@ describe('month sheet', () => {
 
   it('tags from the sheet with Todos, Nueva categoría and Solo este while it stays open', async () => {
     const user = userEvent.setup();
+    const entries = [...monthEntries, entry('x-5', 'Sit', '2026-12-04 10:00:00.000000')];
     const seed: Snapshot = {
       ...snapshot,
-      entries: monthEntries,
-      diagnostics: { dropped: 0, totalUpstreamEntries: monthEntries.length },
+      entries,
+      diagnostics: { dropped: 0, totalUpstreamEntries: entries.length },
     };
     const api = installTricountApi({ snapshot: seed });
     renderApp(seed);
     await user.click(await screen.findByRole('button', { name: /^diciembre / }));
     const dialog = screen.getByRole('dialog', { name: 'diciembre 2026' });
 
-    const pills = () =>
+    // Todos: a chip selects, Guardar writes both Lorem expenses in a progress sheet.
+    const lorem = () =>
       within(dialog).getAllByRole('button', { name: /Cambiar categoría de Lorem$/ });
-    await user.click(pills()[0] as HTMLElement);
+    await user.click(lorem()[0] as HTMLElement);
     const sheet = screen.getByRole('dialog', { name: 'Categoría de «Lorem»' });
     expect(within(sheet).getByRole('radio', { name: 'Todos "Lorem" (2)' })).toBeChecked();
     await user.click(within(sheet).getByRole('button', { name: 'Restaurantes' }));
-    expect(stored().nameRules.lorem).toBe('std:restaurantes');
+    await user.click(within(sheet).getByRole('button', { name: 'Guardar' }));
+    const progress = await screen.findByRole('dialog', {
+      name: 'Categoría de «Lorem» en Tricount',
+    });
+    expect(await within(progress).findByText('2 guardados')).toBeInTheDocument();
+    const closeButtons = within(progress).getAllByRole('button', { name: 'Cerrar' });
+    await user.click(closeButtons[closeButtons.length - 1] as HTMLElement);
+    expect(api.puts.map((put) => put.entryId).sort()).toEqual(['x-1', 'x-2']);
+    expect(useTagsStore.getState().byToken[TOKEN]?.nameRules ?? {}).toEqual({});
     expect(screen.getByRole('dialog', { name: 'diciembre 2026' })).toBeInTheDocument();
-    for (const pill of pills()) {
-      expect(pill).toHaveAccessibleName(/^Restaurantes, confirmada/);
-    }
+    expect(within(dialog).getAllByText('Restaurantes')).toHaveLength(2);
 
+    // Nueva categoría with Todos on a one-expense name writes that one expense as custom text.
     const ipsum = () => within(dialog).getByRole('button', { name: /Cambiar categoría de Ipsum$/ });
     await user.click(ipsum());
     const second = screen.getByRole('dialog', { name: 'Categoría de «Ipsum»' });
@@ -203,21 +216,32 @@ describe('month sheet', () => {
     await user.type(within(second).getByLabelText('Nombre de la categoría'), 'Mascotas');
     await user.click(within(second).getByRole('button', { name: 'Crear y asignar categoría' }));
     expect(stored().customCategories.map((c) => c.label)).toContain('Mascotas');
-    expect(ipsum()).toHaveAccessibleName(/^Mascotas/);
-    expect(api.puts).toEqual([]);
+    await waitFor(() =>
+      expect(api.puts.at(-1)).toEqual({
+        entryId: 'x-3',
+        category: 'OTHER',
+        categoryCustom: 'Mascotas',
+      }),
+    );
 
-    await user.click(ipsum());
-    const third = screen.getByRole('dialog', { name: 'Categoría de «Ipsum»' });
+    // Solo este still writes on the chip tap, and the month sheet stays open.
+    const sit = () => within(dialog).getByRole('button', { name: /Cambiar categoría de Sit$/ });
+    await user.click(sit());
+    const third = screen.getByRole('dialog', { name: 'Categoría de «Sit»' });
     await user.click(within(third).getByRole('radio', { name: 'Solo este' }));
     await user.click(within(third).getByRole('button', { name: 'Ocio' }));
     await waitFor(() =>
-      expect(api.puts).toEqual([{ entryId: 'x-3', category: 'ENTERTAINMENT', categoryCustom: '' }]),
+      expect(api.puts.at(-1)).toEqual({
+        entryId: 'x-5',
+        category: 'ENTERTAINMENT',
+        categoryCustom: '',
+      }),
     );
     expect(stored().exceptions).toEqual({});
     expect(screen.getByRole('dialog', { name: 'diciembre 2026' })).toBeInTheDocument();
     const row = within(dialog)
       .getAllByRole('listitem')
-      .find((li) => within(li).queryByText('Ipsum') !== null) as HTMLElement;
+      .find((li) => within(li).queryByText('Sit') !== null) as HTMLElement;
     expect(within(row).getByText('Ocio')).toBeInTheDocument();
     expect(within(row).getByText('desde Tricount')).toBeInTheDocument();
   });
