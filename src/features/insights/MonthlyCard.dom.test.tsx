@@ -41,7 +41,17 @@ const entry = (
 });
 
 function page(ledger: Ledger, filters: InsightFilters = EMPTY_INSIGHT_FILTERS) {
-  return <InsightsPage ledger={ledger} token={TOKEN} filters={filters} today={TODAY} />;
+  return (
+    <InsightsPage
+      ledger={ledger}
+      token={TOKEN}
+      draft={filters}
+      applied={filters}
+      onDraft={() => {}}
+      onApply={() => {}}
+      today={TODAY}
+    />
+  );
 }
 
 const rectsOf = (container: HTMLElement, month: string) =>

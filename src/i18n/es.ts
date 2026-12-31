@@ -213,6 +213,7 @@ export const es = {
   monthlyTitle: 'Gasto por mes',
   monthlyChartLabel: (n: number, first: string, last: string, total: string) =>
     `Gasto por mes: ${n === 1 ? '1 mes' : `${n} meses`}, de ${first} a ${last}, ${total}`,
+  summaryFiltersLegend: 'Filtros del resumen',
   nothingToSummarize: 'Todavía no hay gastos que resumir en este tricount.',
   monthRunning: (month: string) => `${month} está en curso.`,
   monthCut: (month: string) => `${month} queda recortado por las fechas elegidas.`,
