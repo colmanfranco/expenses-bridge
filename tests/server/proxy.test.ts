@@ -52,7 +52,11 @@ function upstream(handlers: { login?: Handler; registry?: Handler } = {}) {
   const stub = (async (input: RequestInfo | URL, init?: RequestInit) => {
     calls.push({ url: String(input), init });
     await Promise.resolve();
-    const kind = init?.method === 'POST' ? 'login' : 'registry';
+    // Routed by URL and method: a login is a POST to session-registry-installation, the registry a GET.
+    const kind =
+      init?.method === 'POST' && String(input).includes('session-registry-installation')
+        ? 'login'
+        : 'registry';
     const handler =
       (kind === 'login' ? handlers.login : handlers.registry) ?? loginOrRegistry(kind);
     const answer = handler(counts[kind]++);
