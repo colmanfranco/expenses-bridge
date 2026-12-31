@@ -93,7 +93,7 @@ describe('filterRows: category (EXP-02, D-11)', () => {
     row('sin', { categoryId: 'none', source: 'none' }),
     row('sugerida', { categoryId: 'std:supermercado', source: 'suggestion' }),
     row('tricount', { categoryId: 'std:supermercado', source: 'tricount' }),
-    row('ocio', { categoryId: 'std:ocio', source: 'rule' }),
+    row('ocio', { categoryId: 'std:ocio', source: 'tricount' }),
     row('ingreso', { kind: 'income', categoryId: 'none', source: 'none' }),
     row('liquidacion', { kind: 'transfer', categoryId: 'none', source: 'none' }),
   ];

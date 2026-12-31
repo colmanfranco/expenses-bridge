@@ -91,8 +91,6 @@ export const es = {
   writeFailed: (reason: string) => `No se pudo guardar en Tricount. ${reason}`,
   pillState: {
     suggestion: 'sugerida sin confirmar',
-    rule: 'confirmada',
-    exception: 'solo este movimiento',
     none: 'sin categoría',
     tricount: 'desde Tricount',
   } satisfies Record<Source, string>,
@@ -203,10 +201,6 @@ export const es = {
       ? '1 movimiento usa esta categoría. Se moverá a:'
       : `${n} movimientos usan esta categoría. Se moverán a:`,
   deleteNone: 'Ningún movimiento usa esta categoría.',
-  deleteTricount: (m: number) =>
-    m === 1
-      ? '1 movimiento tiene esta categoría en Tricount; al eliminarla aquí dejará de mostrarla.'
-      : `${m} movimientos tienen esta categoría en Tricount; al eliminarla aquí dejarán de mostrarla.`,
   moveTo: 'Mover a',
   keepCategory: 'Mantener categoría',
   confirmDelete: 'Eliminar categoría',

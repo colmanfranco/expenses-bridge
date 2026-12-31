@@ -3,9 +3,8 @@ import type { Resolved } from '../../domain/categorize.ts';
 import { es } from '../../i18n/es.ts';
 import { LockIcon } from '../../ui/icons.tsx';
 
-// D-13 looks: a rule is a solid pill, an exception adds a white dot, a suggestion is a dashed
-// outline in the category color with a dot and a trailing '?'. `category` is null for no category and for an explicit 'none' (D-16), also when the
-// 'none' comes from an exception. The label is untrusted text for a custom category: a React text
+// D-13 looks: a category is a solid pill, a suggestion is a dashed outline in the category color with
+// a dot and a trailing '?'. `category` is null for no category and for an explicit 'none' (D-16). The label is untrusted text for a custom category: a React text
 // node only, and the color comes from the literal class bg-(--cat) plus data-cat, never from a
 // class name built out of data. With `onPress` the pill is a button whose accessible name states
 // the source (D-13); a Tricount pill is never a button and shows a lock (D-03).
@@ -42,9 +41,6 @@ export function CategoryPill({
       >
         {suggested && (
           <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-(--cat)" />
-        )}
-        {resolved.source === 'exception' && (
-          <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-white" />
         )}
         {locked && <LockIcon className="shrink-0" />}
         <span className="truncate">{category.label}</span>

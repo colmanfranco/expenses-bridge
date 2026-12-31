@@ -114,8 +114,9 @@ export function PushPreview({
                 {lines.map(({ category, count }) => (
                   <li key={category.id} className="flex items-center justify-between gap-3">
                     <span className="min-w-0">
+                      {/* A plain solid pill: only 'tricount' (lock) and 'suggestion' (dashed) change the look. */}
                       <CategoryPill
-                        resolved={{ categoryId: category.id, source: 'rule' }}
+                        resolved={{ categoryId: category.id, source: 'none' }}
                         category={category}
                         name={category.label}
                       />

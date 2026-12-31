@@ -18,15 +18,13 @@ import { CategoryForm } from './CategoryForm.tsx';
 function DeleteDialog({
   category,
   custom,
-  assigned,
-  tricount,
+  count,
   onConfirm,
   onClose,
 }: {
   category: Category;
   custom: readonly Category[];
-  assigned: number;
-  tricount: number;
+  count: number;
   onConfirm(targetId: string): void;
   onClose(): void;
 }) {
@@ -48,7 +46,7 @@ function DeleteDialog({
           </button>
           <button
             type="button"
-            onClick={() => onConfirm(assigned === 0 ? UNCATEGORIZED_ID : target)}
+            onClick={() => onConfirm(count === 0 ? UNCATEGORIZED_ID : target)}
             className="min-h-11 rounded bg-red-700 px-4 font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
           >
             {es.confirmDelete}
@@ -57,9 +55,8 @@ function DeleteDialog({
       }
     >
       <div className="space-y-3">
-        <p>{assigned === 0 ? es.deleteNone : es.deleteBody(assigned)}</p>
-        {tricount > 0 && <p>{es.deleteTricount(tricount)}</p>}
-        {assigned > 0 && (
+        <p>{count === 0 ? es.deleteNone : es.deleteBody(count)}</p>
+        {count > 0 && (
           <div className="space-y-1">
             <label htmlFor={selectId} className="block text-sm font-medium">
               {es.moveTo}
@@ -141,7 +138,7 @@ export function CategoriesScreen({
           />
           <span className="min-w-0 flex-1 truncate">{category.label}</span>
           <span className="shrink-0 text-sm text-gray-600">
-            {es.usage(usage.get(category.id)?.total ?? 0)}
+            {es.usage(usage.get(category.id) ?? 0)}
           </span>
         </div>
         {manage && (
@@ -215,8 +212,7 @@ export function CategoriesScreen({
         <DeleteDialog
           category={deleting}
           custom={tags.customCategories}
-          assigned={usage.get(deleting.id)?.assigned ?? 0}
-          tricount={usage.get(deleting.id)?.tricount ?? 0}
+          count={usage.get(deleting.id) ?? 0}
           onConfirm={(targetId) => {
             deleteCategory(token, deleting.id, targetId);
             setDeletingId(null);

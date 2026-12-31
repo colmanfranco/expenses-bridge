@@ -5,15 +5,17 @@ import type { LedgerRow } from './normalize.ts';
 import { suggestCategory } from './suggest.ts';
 import type { TagsData } from './tags.ts';
 
-// The whole D-02 order: tricount, exception, rule, suggestion, none.
-export type Source = 'tricount' | 'exception' | 'rule' | 'suggestion' | 'none';
+// Where an expense's category comes from (D-01, D-03, D-04, D-07): the category Tricount stores, a
+// suggestion derived from Tricount data (history first, keyword table second), or no category.
+export type Source = 'tricount' | 'suggestion' | 'none';
 
 export type Resolved = { categoryId: string; source: Source };
 
 export type CategorizedRow = LedgerRow & Resolved;
 
-// `known`: ids a rule or exception may point to. `byLabel`: labelKey of each category label -> id,
-// derived from the live categories on every resolve and never stored (D-04).
+// `known`: every category id that exists (the filter drops a chosen id that is gone). `byLabel`:
+// labelKey of each category label -> id, derived from the live categories on every resolve and never
+// stored (D-04).
 export type ResolveContext = {
   known: ReadonlySet<string>;
   byLabel: ReadonlyMap<string, string>;
@@ -43,64 +45,82 @@ export const TRICOUNT_MAP: Readonly<Record<string, string>> = Object.freeze({
   RENT_AND_UTILITIES: 'std:hogar',
 });
 
-// Custom text is tried first, for every entry (A2); text matching no label falls back to the enum.
-// The enum is read through Object.hasOwn because it is untrusted upstream text.
+// The read mapping of Tricount's own category (D-04), the exact inverse of the write mapping. A mapped
+// built-in type wins over any custom text: the upstream API cannot clear `category_custom`, so an
+// entry re-categorized from a custom text to a built-in type keeps the old text, and the Tricount app
+// hides that text while the category is a built-in type (02.1-SPIKE.md "App display", D-20). For any
+// other value (OTHER, UNCATEGORIZED, an unmapped or unknown type, '') the custom text is tried first
+// (A2). The enum is read through Object.hasOwn because it is untrusted upstream text.
 export function tricountCategoryId(
   tricount: { standard: string; custom: string },
   byLabel: ReadonlyMap<string, string>,
 ): string | null {
-  const custom = labelKey(tricount.custom);
-  if (custom !== '') {
-    const byText = byLabel.get(custom);
-    if (byText !== undefined) return byText;
-  }
   if (Object.hasOwn(TRICOUNT_MAP, tricount.standard))
     return TRICOUNT_MAP[tricount.standard] ?? null;
-  return null;
+  const custom = labelKey(tricount.custom);
+  if (custom === '') return null;
+  return byLabel.get(custom) ?? null;
 }
 
 const NO_CATEGORY: Resolved = Object.freeze({ categoryId: UNCATEGORIZED_ID, source: 'none' });
 
-// A rule to UNCATEGORIZED_ID is an explicit 'Sin categoría' (D-16) and keeps source 'rule'. Rule
-// ids come from storage, so lookups use Object.hasOwn (a name 'constructor'
-// must not resolve through an inherited property) and a dangling id degrades instead of throwing.
-// Below a rule comes the keyword suggestion (CAT-05, D-02): derived on every call and never stored.
-export function resolveNameLevel(
-  nameKey: string,
-  tags: TagsData,
-  known: ReadonlySet<string>,
-): Resolved {
-  if (Object.hasOwn(tags.nameRules, nameKey)) {
-    const categoryId = tags.nameRules[nameKey];
-    if (categoryId !== undefined && known.has(categoryId)) return { categoryId, source: 'rule' };
+// D-03: the most used Tricount category among the expenses with the same normalized name, for every
+// name that has one. Only expense rows with a stored category count; income and settle-up rows, and
+// rows Tricount has no category for, are left out. Derived on every call and never stored (D-05).
+export function historySuggestions(
+  rows: readonly LedgerRow[],
+  byLabel: ReadonlyMap<string, string>,
+): ReadonlyMap<string, string> {
+  const counts = new Map<string, Map<string, number>>();
+  for (const row of rows) {
+    if (row.kind !== 'expense') continue;
+    const categoryId = tricountCategoryId(row.tricount, byLabel);
+    if (categoryId === null) continue;
+    const byCategory = counts.get(row.nameKey) ?? new Map<string, number>();
+    byCategory.set(categoryId, (byCategory.get(categoryId) ?? 0) + 1);
+    counts.set(row.nameKey, byCategory);
   }
-  const suggested = suggestCategory(nameKey);
-  if (suggested !== null) return { categoryId: suggested, source: 'suggestion' };
+  const history = new Map<string, string>();
+  for (const [nameKey, byCategory] of counts) {
+    let best: string | null = null;
+    let bestCount = 0;
+    for (const [categoryId, count] of byCategory) {
+      if (count > bestCount) {
+        best = categoryId;
+        bestCount = count;
+      }
+    }
+    if (best !== null) history.set(nameKey, best);
+  }
+  return history;
+}
+
+// D-01, D-03, D-04, D-07: the category Tricount stores is the category. Without one the suggestion is
+// the name's history in Tricount, then the keyword table, then none. Rows resolved to 'suggestion'
+// are never written until the user confirms (D-05).
+function resolveCategory(
+  row: LedgerRow,
+  ctx: ResolveContext,
+  history: ReadonlyMap<string, string>,
+): Resolved {
+  const stored = tricountCategoryId(row.tricount, ctx.byLabel);
+  if (stored !== null) return { categoryId: stored, source: 'tricount' };
+  const fromHistory = history.get(row.nameKey);
+  if (fromHistory !== undefined) return { categoryId: fromHistory, source: 'suggestion' };
+  const fromKeyword = suggestCategory(row.nameKey);
+  if (fromKeyword !== null) return { categoryId: fromKeyword, source: 'suggestion' };
   return NO_CATEGORY;
 }
 
-// D-02, D-03: Tricount's category comes first and no app level can change such a row. Then a
-// per-expense exception beats the name rule. An exception to 'none' is an explicit
-// 'Sin categoría' (D-16); a dangling exception id falls through to the name level.
-export function resolveCategory(row: LedgerRow, tags: TagsData, ctx: ResolveContext): Resolved {
-  const tricountId = tricountCategoryId(row.tricount, ctx.byLabel);
-  if (tricountId !== null) return { categoryId: tricountId, source: 'tricount' };
-  if (Object.hasOwn(tags.exceptions, row.id)) {
-    const categoryId = tags.exceptions[row.id];
-    if (categoryId !== undefined && ctx.known.has(categoryId)) {
-      return { categoryId, source: 'exception' };
-    }
-  }
-  return resolveNameLevel(row.nameKey, tags, ctx.known);
-}
-
 // Only expense rows resolve, whatever their status or `counts` (D-17: SETTLED rows are taggable);
-// income, settle-up and unknown rows always resolve to none (D-11). Never mutates its input.
+// income, settle-up and unknown rows always resolve to none (D-11). Never mutates its input. The tags
+// only supply the custom categories whose labels Tricount's custom text can match (D-11).
 export function categorizeRows(rows: readonly LedgerRow[], tags: TagsData): CategorizedRow[] {
   const ctx = resolveContext(tags.customCategories);
+  const history = historySuggestions(rows, ctx.byLabel);
   return rows.map((row) => ({
     ...row,
-    ...(row.kind === 'expense' ? resolveCategory(row, tags, ctx) : NO_CATEGORY),
+    ...(row.kind === 'expense' ? resolveCategory(row, ctx, history) : NO_CATEGORY),
   }));
 }
 
@@ -122,10 +142,10 @@ export type PendingName = {
 
 const collator = new Intl.Collator('es');
 
-// One entry per name with at least one expense row currently showing a suggestion. A name whose
-// rows are all Tricount-locked, or that has a rule, has none and is never pending (D-03, RESEARCH
-// Pitfall 4). `count` is the name's expense rows; `totalMinor` sums the rows that count, so a
-// SETTLED row is in `count` but not in `totalMinor` (D-17). Largest total first, ties by label.
+// One entry per name with at least one expense row currently showing a suggestion; a name whose
+// expenses all have a Tricount category is never pending (D-03, RESEARCH Pitfall 4). `count` is the
+// name's expense rows; `totalMinor` sums the rows that count, so a SETTLED row is in `count` but not
+// in `totalMinor` (D-17). Largest total first, ties by label.
 export function pendingSuggestions(rows: readonly CategorizedRow[]): PendingName[] {
   const byName = new Map<string, CategorizedRow[]>();
   for (const row of rows) {
@@ -149,28 +169,20 @@ export function pendingSuggestions(rows: readonly CategorizedRow[]): PendingName
   return pending.sort((a, b) => b.totalMinor - a.totalMinor || collator.compare(a.label, b.label));
 }
 
-// How many expense rows each category holds, for the Categorías screen and the delete dialog.
-// `total`: every row resolved to the id, whatever the source. `assigned`: the rows an app rule or
-// exception put there. `tricount`: the rows Tricount's own category locks there, which a delete
-// leaves where they are (D-03). SETTLED rows count (D-17); income and rows resolved to none, even an
-// explicit 'Sin categoría', do not.
-export type CategoryUsage = { total: number; assigned: number; tricount: number };
-
-export function categoryUsage(rows: readonly CategorizedRow[]): ReadonlyMap<string, CategoryUsage> {
-  const usage = new Map<string, CategoryUsage>();
+// How many expense rows each category holds, for the Categorías screen and the delete dialog: every
+// row resolved to the id, whatever the source. SETTLED rows count (D-17); income and rows resolved to
+// none do not.
+export function categoryUsage(rows: readonly CategorizedRow[]): ReadonlyMap<string, number> {
+  const usage = new Map<string, number>();
   for (const row of rows) {
     if (row.kind !== 'expense' || row.categoryId === UNCATEGORIZED_ID) continue;
-    const current = usage.get(row.categoryId) ?? { total: 0, assigned: 0, tricount: 0 };
-    current.total += 1;
-    if (row.source === 'rule' || row.source === 'exception') current.assigned += 1;
-    if (row.source === 'tricount') current.tricount += 1;
-    usage.set(row.categoryId, current);
+    usage.set(row.categoryId, (usage.get(row.categoryId) ?? 0) + 1);
   }
   return usage;
 }
 
-// The category Tricount itself stores for an expense row, or null when it stores none. Rows whose
-// category comes from a local rule, exception or suggestion are not in Tricount yet.
+// The category Tricount itself stores for an expense row, or null when it stores none. A row showing
+// a suggestion is not in Tricount yet.
 export function storedCategoryId(row: CategorizedRow): string | null {
   return row.source === 'tricount' ? row.categoryId : null;
 }

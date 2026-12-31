@@ -164,9 +164,7 @@ export function ExpenseList({
         <CategorySheet
           key={target.id}
           name={target.name}
-          currentId={
-            target.source === 'rule' || target.source === 'exception' ? target.categoryId : null
-          }
+          currentId={target.source === 'tricount' ? target.categoryId : null}
           custom={tags.customCategories}
           countFor={(targetId) =>
             targetId === null

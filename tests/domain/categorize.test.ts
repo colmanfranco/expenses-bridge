@@ -542,7 +542,7 @@ describe('categoryUsage', () => {
   it('counts a SETTLED expense', () => {
     const rows = rowsOf([entry({ id: 'a', description: 'Lorem', status: 'SETTLED' })]);
     const tags = assignName(EMPTY_TAGS, nameKey('Lorem'), 'std:hogar');
-    expect(categoryUsage(categorizeRows(rows, tags)).get('std:hogar')?.total).toBe(1);
+    expect(categoryUsage(categorizeRows(rows, tags)).get('std:hogar')).toBe(1);
   });
 });
 
