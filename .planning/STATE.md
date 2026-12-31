@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 current_phase: "02.1"
 current_phase_name: Sync tags to Tricount
 status: executing
-stopped_at: Completed 02.1-12-PLAN.md
-last_updated: "2026-12-31T09:51:32.434Z"
+stopped_at: Completed 02.1-13-PLAN.md
+last_updated: "2026-12-31T09:56:43.916Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 02.1 execution started
-state_head: 85244730adf1c54c7cec7c80bfaf9f144814dd57
+state_head: 5a0f6443078b4ca0260a3032d7b67aa144e59583
 progress:
   total_phases: 4
   completed_phases: 1
   total_plans: 40
-  completed_plans: 38
-  percent: 72
+  completed_plans: 39
+  percent: 74
 ---
 
 # Project State
@@ -28,11 +28,11 @@ See: .planning/PROJECT.md (updated 2026-12-30)
 ## Current Position
 
 Phase: 02.1 (Sync tags to Tricount) — EXECUTING
-Plan: 14 of 17 (next open in wave order; 02.1-16 and 02.1-17 already done)
+Plan: 15 of 17 (next open in wave order; 02.1-16 and 02.1-17 already done)
 Status: In progress
 Last activity: 2026-12-30 — Phase 02.1 execution started
 
-Progress: [███████░░░] 72%
+Progress: [███████░░░] 74%
 Also planned: Phase 02.1 (Sync tags to Tricount) — 17 plans
 
 ## Performance Metrics
@@ -95,6 +95,7 @@ Also planned: Phase 02.1 (Sync tags to Tricount) — 17 plans
 | Phase 02.1 P10 | 5 min | 2 tasks | 12 files |
 | Phase 02.1 P11 | 12 min | 3 tasks | 16 files |
 | Phase 02.1 P12 | 5 min | 2 tasks | 9 files |
+| Phase 02.1 P13 | 15 min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -161,6 +162,7 @@ Recent decisions affecting current work:
 - [Phase 02.1]: 02.1-11: custom text is read only when the category is OTHER or empty (showsCustomText); the derivation and push plan share the predicate
 - [Phase 02.1]: 02.1-11: derived custom categories are recomputed from the snapshot (id cus:+labelKey), colored by fnv1a of the label, never stored; a category Tricount cannot store is shown but not assignable
 - [Phase 02.1]: 02.1-12: category form is name-only; a custom category's color is always paletteFor(labelKey(label)) (create and rename); schema v1 still stores that color
+- [Phase 02.1]: 02.1-13: DeleteDialog counts the expenses Tricount stores as the category (stored), not usage, so the shown count equals the writes; a device-only copy with the same labelKey is renamed or deleted with the derived category
 
 ### Pending Todos
 
@@ -199,6 +201,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-31T09:51:32.290Z
-Stopped at: Completed 02.1-12-PLAN.md
+Last session: 2026-12-31T09:56:43.784Z
+Stopped at: Completed 02.1-13-PLAN.md
 Resume file: None

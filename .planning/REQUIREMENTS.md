@@ -43,8 +43,8 @@
 - [ ] **SYNC-02**: "Solo este" writes one expense; "Todos con este nombre" writes every expense with that normalized name now (overwriting existing categories); there are no stored name rules or exceptions
 - [x] **SYNC-03**: An expense with no category is suggested the most used Tricount category among expenses with the same normalized name, then the keyword suggestion, then Sin categoría; suggestions are never written without confirmation
 - [x] **SYNC-04**: The user can push their existing local tags (confirmed name rules and exceptions) to Tricount once, after a preview and confirmation; after success the local rules and exceptions are removed
-- [ ] **SYNC-05**: Custom categories are derived from `category_custom` text on Tricount expenses; their color is chosen from the palette by label; renaming or deleting one rewrites every expense that uses it after showing the count
-- [ ] **SYNC-06**: A single write is optimistic with rollback and a Spanish error; bulk writes run in a progress sheet paced under Tricount's rate limit with a final result and retry; there is no offline queue
+- [x] **SYNC-05**: Custom categories are derived from `category_custom` text on Tricount expenses; their color is chosen from the palette by label; renaming or deleting one rewrites every expense that uses it after showing the count
+- [x] **SYNC-06**: A single write is optimistic with rollback and a Spanish error; bulk writes run in a progress sheet paced under Tricount's rate limit with a final result and retry; there is no offline queue
 - [x] **SYNC-07**: The proxy write path accepts only category changes on existing expenses of an allowlisted tricount and forwards no arbitrary path, method or field
 
 ### Persistence
@@ -115,16 +115,16 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CAT-04 | Phase 2, revised in 02.1 | Complete |
 | CAT-05 | Phase 2 | Complete |
 | CAT-06 | Phase 2 | Complete |
-| CAT-07 | Phase 2, revised in 02.1 | Pending (02.1) |
-| CAT-08 | Phase 2, revised in 02.1 | Pending (02.1) |
+| CAT-07 | Phase 2, revised in 02.1 | Complete |
+| CAT-08 | Phase 2, revised in 02.1 | Complete |
 | STOR-01 | Phase 2, revised in 02.1 | Pending (02.1) |
 | STOR-02 | Phase 2 | Dropped (quick 261230-olv) |
 | SYNC-01 | Phase 02.1 | Complete |
 | SYNC-02 | Phase 02.1 | Pending |
 | SYNC-03 | Phase 02.1 | Complete |
 | SYNC-04 | Phase 02.1 | Complete |
-| SYNC-05 | Phase 02.1 | Pending |
-| SYNC-06 | Phase 02.1 | Pending |
+| SYNC-05 | Phase 02.1 | Complete |
+| SYNC-06 | Phase 02.1 | Complete |
 | SYNC-07 | Phase 02.1 | Complete |
 | INS-01 | Phase 3 | Pending |
 | INS-02 | Phase 3 | Pending |
