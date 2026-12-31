@@ -74,8 +74,9 @@ describe('toTricount is the exact inverse of the read mapping (D-09, D-10)', () 
 
 // The upstream API cannot clear `category_custom` (02.1-SPIKE.md): a write with '' keeps whatever text
 // was there, and the Tricount app hides that leftover while the category is a built-in type. The read
-// mapping must therefore let a mapped built-in type win over any custom text (D-20).
-describe('a built-in type wins over leftover custom text (SPIKE App display, D-20)', () => {
+// mapping must therefore let a mapped built-in type win over any custom text (D-20), and the app
+// shows custom text only when the category is OTHER, so every other type hides it too.
+describe('custom text is read only under OTHER or an empty type (SPIKE App display, D-20)', () => {
   const read = (standard: string, custom: string) =>
     tricountCategoryId({ standard, custom }, byLabel);
 
@@ -89,17 +90,22 @@ describe('a built-in type wins over leftover custom text (SPIKE App display, D-2
     expect(read('GROCERIES', 'Ocio 🎉')).toBe('std:supermercado');
   });
 
-  it('keeps reading the custom text of OTHER, and of the unmapped and unknown values', () => {
+  it('keeps reading the custom text of OTHER and of an empty type (the custom-text shape)', () => {
     expect(read('OTHER', 'Regalos')).toBe('std:regalos');
     expect(read('OTHER', 'Mascotas')).toBe(MASCOTAS.id);
-    expect(read('SHOPPING', 'Regalos')).toBe('std:regalos');
-    expect(read('WEIRD', 'Regalos')).toBe('std:regalos');
     expect(read('', 'Regalos')).toBe('std:regalos');
   });
 
-  it('keeps the custom-text-first reading for UNCATEGORIZED plus text (the app was not observed there)', () => {
-    expect(read('UNCATEGORIZED', 'Regalos')).toBe('std:regalos');
+  it('ignores leftover custom text under UNCATEGORIZED, as the Tricount app shows no category there', () => {
+    expect(read('UNCATEGORIZED', 'Regalos')).toBeNull();
+    expect(read('UNCATEGORIZED', 'Mascotas')).toBeNull();
     expect(read('UNCATEGORIZED', 'PRUEBA-1')).toBeNull();
+  });
+
+  it('ignores custom text under the built-in types TRICOUNT_MAP leaves unmapped, and under unknown types', () => {
+    expect(read('SHOPPING', 'Regalos')).toBeNull();
+    expect(read('INSURANCE', 'Mascotas')).toBeNull();
+    expect(read('WEIRD', 'Regalos')).toBeNull();
   });
 
   // What upstream stores after a write over an entry that already carried `leftover` custom text:
