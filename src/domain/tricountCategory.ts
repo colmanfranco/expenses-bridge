@@ -4,6 +4,7 @@ import {
   isPredefinedId,
   PALETTE_IDS,
   type PaletteId,
+  PREDEFINED_CATEGORIES,
   PREDEFINED_NAME_KEYS,
   UNCATEGORIZED_ID,
   UNCATEGORIZED_LABEL,
@@ -41,10 +42,19 @@ export function toTricount(categoryId: string, label: string): TricountCategory 
   return { category: 'OTHER', categoryCustom: label.trim() };
 }
 
+// The colors a custom category can have: the palette minus every color a predefined category wears,
+// derived from the catalog so the two cannot drift. A pill's color then says which kind it is.
+const PREDEFINED_COLORS: ReadonlySet<PaletteId> = new Set(
+  PREDEFINED_CATEGORIES.map((category) => category.color),
+);
+export const CUSTOM_PALETTE: readonly PaletteId[] = PALETTE_IDS.filter(
+  (id) => !PREDEFINED_COLORS.has(id),
+);
+
 // The color of a custom category comes from its label alone (D-12), so both phones show the same one
-// whoever created the category and whatever color was stored for it.
+// whoever created the category and whatever color was stored for it. Always a CUSTOM_PALETTE color.
 export function paletteFor(key: string): PaletteId {
-  return PALETTE_IDS[fnv1a(key) % PALETTE_IDS.length] as PaletteId;
+  return CUSTOM_PALETTE[fnv1a(key) % CUSTOM_PALETTE.length] as PaletteId;
 }
 
 const collator = new Intl.Collator('es');

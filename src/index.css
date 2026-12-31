@@ -39,6 +39,35 @@
   --cat: #57534e;
 }
 
+/* Colors only custom categories get (CUSTOM_PALETTE), apart from lime and teal above, so none looks
+   like a predefined category. Contrast of white text on each: navy 10.36, fuchsia 8.24, brown 9.37,
+   olive 8.73, maroon 9.65, charcoal 14.89, ocean 9.46, violet 10.95 (all at least 4.5:1). Distance to
+   every other palette color in CIELAB, 19.2 at the least (the original twelve: 12.6). */
+[data-cat="navy"] {
+  --cat: #1e3a8a;
+}
+[data-cat="fuchsia"] {
+  --cat: #86198f;
+}
+[data-cat="brown"] {
+  --cat: #7c2d12;
+}
+[data-cat="olive"] {
+  --cat: #365314;
+}
+[data-cat="maroon"] {
+  --cat: #831843;
+}
+[data-cat="charcoal"] {
+  --cat: #27272a;
+}
+[data-cat="ocean"] {
+  --cat: #0c4a6e;
+}
+[data-cat="violet"] {
+  --cat: #4c1d95;
+}
+
 /* The category sheet (02-04) slides up from the bottom edge. */
 @keyframes sheet-up {
   from {

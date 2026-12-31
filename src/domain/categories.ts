@@ -6,7 +6,10 @@ import { labelKey } from './names.ts';
 // translates between the two. The label is only the Spanish name the UI shows. Colors are code
 // constants; custom categories (02-11) share the same `Category` type with a `cus:` id.
 
-// Order of the color picker in the UI-SPEC.
+// Every color a category can have. The first twelve are the original palette; the last eight were
+// added for custom categories only, so that, with lime and teal, a custom category never needs a color
+// a predefined one wears (CUSTOM_PALETTE in tricountCategory.ts is the palette minus those). Each is
+// white text on its color at the contrast ratio in index.css.
 export const PALETTE_IDS = [
   'red',
   'orange',
@@ -20,6 +23,14 @@ export const PALETTE_IDS = [
   'purple',
   'pink',
   'stone',
+  'navy',
+  'fuchsia',
+  'brown',
+  'olive',
+  'maroon',
+  'charcoal',
+  'ocean',
+  'violet',
 ] as const;
 
 export type PaletteId = (typeof PALETTE_IDS)[number];
