@@ -357,3 +357,81 @@ describe('ReviewSheet with an empty list', () => {
     expect(within(dialog).queryByRole('button', { name: 'Confirmar seleccionadas' })).toBeNull();
   });
 });
+
+// D-11, D-05: a suggestion of a category Tricount cannot store is counted and listed, but cannot be
+// confirmed until another category is drafted for it. 'Lorem' has two expenses stored with a 41-code-
+// point text and a third with none (its history suggestion is that long category); 'Taxi' has two
+// untagged expenses (keyword suggestion Transporte).
+describe('ReviewSheet with a category Tricount cannot store (D-11, D-05)', () => {
+  const LONG = 'L'.padEnd(41, 'x');
+  const seed = () =>
+    snapshotOf([
+      {
+        ...entry('l-1', 'Lorem', '2026-12-06 10:00:00.000000', 'OTHER'),
+        categoryCustom: LONG,
+      },
+      {
+        ...entry('l-2', 'Lorem', '2026-12-05 10:00:00.000000', 'OTHER'),
+        categoryCustom: LONG,
+      },
+      entry('l-3', 'Lorem', '2026-12-04 10:00:00.000000'),
+      entry('t-1', 'Taxi', '2026-12-03 10:00:00.000000'),
+      entry('t-2', 'Taxi', '2026-12-02 10:00:00.000000'),
+    ]);
+  const ROW_HINT = 'Tricount no admite este nombre de categoría (más de 40 caracteres).';
+
+  it('lists the name unticked with its checkbox disabled and the reason, and still counts it', async () => {
+    const user = userEvent.setup();
+    const api = await renderWithTricount(user, seed());
+    expect(strip()).toHaveTextContent('2 sugerencias pendientes · Revisar');
+    const dialog = await openReview(user);
+
+    const lorem = within(dialog).getByRole('checkbox', { name: /Lorem/ });
+    expect(lorem).toBeDisabled();
+    expect(lorem).not.toBeChecked();
+    expect(lorem).toHaveAccessibleDescription(ROW_HINT);
+    expect(within(dialog).getByText(ROW_HINT)).toBeVisible();
+    expect(within(dialog).getByRole('checkbox', { name: /Taxi/ })).toBeChecked();
+    // Honest count: both pending names, one of them selected.
+    expect(within(dialog).getByText('1 de 2 seleccionadas')).toBeInTheDocument();
+
+    // 'Marcar todas' skips it, whichever way the button is toggled.
+    await user.click(within(dialog).getByRole('button', { name: 'Desmarcar todas' }));
+    expect(within(dialog).getByText('0 de 2 seleccionadas')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Marcar todas' }));
+    expect(within(dialog).getByText('1 de 2 seleccionadas')).toBeInTheDocument();
+    expect(within(dialog).getByRole('checkbox', { name: /Lorem/ })).not.toBeChecked();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmar seleccionadas' }));
+    await closeProgress(user, '2 guardados');
+    expect(api.puts.map((put) => put.entryId).sort()).toEqual(['t-1', 't-2']);
+    // No write carried the long text, and its suggestion is still pending.
+    expect(api.puts.some((put) => put.categoryCustom === LONG)).toBe(false);
+    expect(strip()).toHaveTextContent('1 sugerencia pendiente · Revisar');
+  });
+
+  it('enables and ticks the name once an assignable category is drafted for it, and confirms that one', async () => {
+    const user = userEvent.setup();
+    const api = await renderWithTricount(user, seed());
+    const dialog = await openReview(user);
+
+    await user.click(within(dialog).getByRole('button', { name: /Cambiar categoría de Lorem/ }));
+    const draft = screen.getByRole('dialog', { name: 'Categoría de «Lorem»' });
+    expect(within(draft).getByRole('button', { name: LONG })).toBeDisabled();
+    await user.click(within(draft).getByRole('button', { name: 'Hogar' }));
+
+    const lorem = within(dialog).getByRole('checkbox', { name: /Lorem/ });
+    expect(lorem).toBeEnabled();
+    expect(lorem).toBeChecked();
+    expect(within(dialog).queryByText(ROW_HINT)).toBeNull();
+    expect(within(dialog).getByText('2 de 2 seleccionadas')).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('checkbox', { name: /Taxi/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmar seleccionadas' }));
+    await waitFor(() =>
+      expect(api.puts).toEqual([
+        { entryId: 'l-3', category: 'RENT_AND_UTILITIES', categoryCustom: '' },
+      ]),
+    );
+  });
+});

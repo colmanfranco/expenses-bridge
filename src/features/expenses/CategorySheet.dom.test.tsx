@@ -926,3 +926,67 @@ describe('Editing a category Tricount already stores (D-07, CAT-04)', () => {
     expect(screen.queryByText('desde Tricount')).toBeNull();
   });
 });
+
+// D-11: a category Tricount stores but cannot take as a write target (its text is over 40 code points)
+// is shown, never offered. Two 'Lorem' expenses carry the long text, 'Ipsum' has no category.
+describe('a category Tricount cannot store is not assignable (D-11)', () => {
+  const LONG = 'L'.padEnd(41, 'x');
+  const seed = () =>
+    snapshotOf([
+      { ...entry('l-1', 'Lorem', '2026-12-03'), category: 'OTHER', categoryCustom: LONG },
+      { ...entry('l-2', 'Lorem', '2026-12-02'), category: 'OTHER', categoryCustom: LONG },
+      entry('i-1', 'Ipsum', '2026-12-01'),
+    ]);
+  const HINT =
+    'Las categorías atenuadas tienen un nombre que Tricount no admite (más de 40 caracteres), así que no se pueden asignar.';
+
+  it('shows the long label on the expenses that carry it', async () => {
+    const user = userEvent.setup();
+    await renderWithTricount(user, seed());
+    expect(
+      within(rowNamed('Lorem')).getByRole('button', {
+        name: `${LONG}, confirmada. Cambiar categoría de Lorem`,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('disables its chip with the hint, and a tap sends nothing in Solo este', async () => {
+    const user = userEvent.setup();
+    const api = await renderWithTricount(user, seed());
+    await user.click(within(rowNamed('Ipsum')).getByRole('button'));
+    const dialog = screen.getByRole('dialog');
+    const chip = within(dialog).getByRole('button', { name: LONG });
+    expect(chip).toBeDisabled();
+    expect(chip).toHaveAccessibleDescription(HINT);
+    expect(within(dialog).getByText(HINT)).toBeVisible();
+    // The assignable chips stay enabled.
+    expect(within(dialog).getByRole('button', { name: 'Hogar' })).toBeEnabled();
+
+    await user.click(within(dialog).getByRole('radio', { name: 'Solo este' }));
+    await user.click(chip);
+    expect(api.puts).toEqual([]);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('does not change the selection or the count in Todos', async () => {
+    const user = userEvent.setup();
+    const api = await renderWithTricount(user, seed());
+    await user.click(within(rowNamed('Ipsum')).getByRole('button'));
+    const dialog = screen.getByRole('dialog');
+    const all = within(dialog).getByRole('radio', { name: 'Todos "Ipsum" (1)' });
+    expect(all).toBeChecked();
+    await user.click(within(dialog).getByRole('button', { name: LONG }));
+    expect(within(dialog).getByRole('radio', { name: 'Todos "Ipsum" (1)' })).toBeChecked();
+    expect(chips(dialog).filter((chip) => chip.getAttribute('aria-pressed') === 'true')).toEqual(
+      [],
+    );
+    expect(api.puts).toEqual([]);
+  });
+
+  it('shows no hint while every category is assignable', async () => {
+    const user = userEvent.setup();
+    await renderWithTricount(user, snapshotOf([entry('i-1', 'Ipsum', '2026-12-01')]));
+    await user.click(within(rowNamed('Ipsum')).getByRole('button'));
+    expect(screen.queryByText(/Las categorías atenuadas/)).toBeNull();
+  });
+});
