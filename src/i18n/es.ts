@@ -212,6 +212,8 @@ export const es = {
   tabSummary: 'Resumen',
   monthlyTitle: 'Gasto por mes',
   categoryTitle: 'Gasto por categoría',
+  categoryRowLabel: (label: string, amount: string, share: string) =>
+    `${label}: ${amount}, ${share}. Ver gastos`,
   monthlyChartLabel: (n: number, first: string, last: string, total: string) =>
     `Gasto por mes: ${n === 1 ? '1 mes' : `${n} meses`}, de ${first} a ${last}, ${total}`,
   summaryFiltersLegend: 'Filtros del resumen',

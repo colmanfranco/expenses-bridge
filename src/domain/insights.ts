@@ -134,6 +134,12 @@ export function categoryTotals(
     );
 }
 
+// A part's share of a total, 0 to 1; null when the total is 0 (nothing to divide). The counted rows
+// are spending only (D-18), so neither argument is negative and there is no rule for a negative part.
+export function share(part: number, total: number): number | null {
+  return total === 0 ? null : part / total;
+}
+
 // The Gastos filters a category row in Resumen opens (INS-09, D-04): that category plus the applied
 // Desde / Hasta and an empty search. A new object, so it overwrites whatever Gastos had and never
 // aliases the Resumen state; the caller passes the applied filters, never a draft.

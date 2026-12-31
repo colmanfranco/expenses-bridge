@@ -115,3 +115,13 @@ export function shortMonth(yearMonth: string, withYear: boolean): string {
     .toLocaleString('es-ES', withYear ? { month: 'short', year: '2-digit' } : { month: 'short' })
     .replace('.', '');
 }
+
+// A share of a total as es-ES text ('58 %'; the non-breaking space comes from Intl). Strictly between
+// 0 and 1 % it reads '<1 %' so a small category is never shown as 0 %; null (a Total of 0) is '—'.
+const sharePercent = new Intl.NumberFormat('es-ES', { style: 'percent' });
+
+export function formatShare(value: number | null): string {
+  if (value === null) return '—';
+  if (value > 0 && value < 0.01) return `<${sharePercent.format(0.01)}`;
+  return sharePercent.format(value);
+}
