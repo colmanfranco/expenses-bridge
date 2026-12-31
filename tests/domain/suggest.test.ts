@@ -16,9 +16,16 @@ describe('suggestCategory: one hit per category from the seed list', () => {
     ['Alquiler', 'std:hogar'],
     ['Pizza', 'std:restaurantes'],
     ['Lidl', 'std:supermercado'],
-    ['Amazon', 'std:otros'],
+    ['Amazon', 'SHOPPING'],
   ])('%s -> %s', (name, categoryId) => {
     expect(suggest(name)).toBe(categoryId);
+  });
+});
+
+// D-22: Regalos and Deporte are not categories any more, so their keywords suggest nothing.
+describe('suggestCategory: removed categories (D-22)', () => {
+  it.each(['Regalo', 'Cumpleaños', 'Padel', 'Gym', 'Decathlon'])('%s -> null', (name) => {
+    expect(suggest(name)).toBeNull();
   });
 });
 

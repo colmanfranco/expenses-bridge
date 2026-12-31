@@ -3,11 +3,18 @@ import { categoryWriteSchema, WRITABLE_CATEGORIES } from '../../shared/categoryW
 import { type Snapshot, snapshotSchema } from '../../shared/snapshot.ts';
 import {
   type Category,
+  isPredefinedId,
   PALETTE_IDS,
   PREDEFINED_CATEGORIES,
   UNCATEGORIZED_ID,
+  validateCategoryLabel,
 } from '../../src/domain/categories.ts';
-import { resolveContext, TRICOUNT_MAP, tricountCategoryId } from '../../src/domain/categorize.ts';
+import {
+  categorizeRows,
+  resolveContext,
+  TRICOUNT_MAP,
+  tricountCategoryId,
+} from '../../src/domain/categorize.ts';
 import { fnv1a } from '../../src/domain/hash.ts';
 import { normalize } from '../../src/domain/normalize.ts';
 import {
@@ -412,5 +419,124 @@ describe('rewriteForCategory', () => {
     expect(
       rewrite([entry({ id: 'a', category: 'GROCERIES' })], 'cus:mascotas', 'Mascotas'),
     ).toEqual([]);
+  });
+});
+
+// D-22: the app's predefined categories are Tricount's own built-in categories. The id and the label
+// are the code, so reading and writing are the identity and no table translates between the two.
+describe('Tricount built-in categories, 1-to-1 (D-22)', () => {
+  const CODES = [
+    'GROCERIES',
+    'FOOD_AND_DRINK',
+    'TRANSPORT',
+    'TRAVEL',
+    'ENTERTAINMENT',
+    'HEALTHCARE',
+    'RENT_AND_UTILITIES',
+    'SHOPPING',
+    'INSURANCE',
+    'OTHER',
+  ];
+  const COLORS = [
+    'green',
+    'orange',
+    'blue',
+    'cyan',
+    'purple',
+    'red',
+    'amber',
+    'pink',
+    'indigo',
+    'stone',
+  ];
+  const read = (standard: string, custom: string, context = byLabel) =>
+    tricountCategoryId({ standard, custom }, context);
+
+  it('has ids and labels that both equal the ten codes in catalog order, with distinct colors', () => {
+    expect(PREDEFINED_CATEGORIES.map((c) => c.id)).toEqual(CODES);
+    expect(PREDEFINED_CATEGORIES.map((c) => c.label)).toEqual(CODES);
+    expect(PREDEFINED_CATEGORIES.map((c) => c.color)).toEqual(COLORS);
+    expect(new Set(COLORS).size).toBe(10);
+  });
+
+  it('is exactly what the proxy accepts, plus UNCATEGORIZED', () => {
+    const ids = [...PREDEFINED_CATEGORIES.map((c) => c.id), 'UNCATEGORIZED'];
+    expect(new Set(ids)).toEqual(new Set(WRITABLE_CATEGORIES));
+    expect(ids).toHaveLength(WRITABLE_CATEGORIES.length);
+  });
+
+  it('isPredefinedId holds for the ten codes and for nothing else', () => {
+    for (const code of CODES) expect(isPredefinedId(code)).toBe(true);
+    for (const other of [
+      'UNCATEGORIZED',
+      'none',
+      'cus:x',
+      'std:supermercado',
+      'constructor',
+      '__proto__',
+    ]) {
+      expect(isPredefinedId(other)).toBe(false);
+    }
+  });
+
+  it.each(CODES)('reads %s with no text as itself', (code) => {
+    expect(read(code, '')).toBe(code);
+  });
+
+  it.each(CODES.filter((code) => code !== 'OTHER'))(
+    'reads %s over leftover text as itself',
+    (code) => {
+      expect(read(code, 'PRUEBA-1')).toBe(code);
+    },
+  );
+
+  it('reads OTHER with blank text as OTHER', () => {
+    expect(read('OTHER', '   ')).toBe('OTHER');
+  });
+
+  it.each(['UNCATEGORIZED', 'WEIRD', '', 'constructor', '__proto__'])(
+    'reads %j with no text as no category',
+    (standard) => {
+      expect(read(standard, '')).toBeNull();
+    },
+  );
+
+  const entry1 = (overrides: Partial<Entry>) => entry({ id: 'k-1', ...overrides });
+
+  it.each([
+    ['OTHER', 'GROCERIES', 'GROCERIES'],
+    ['OTHER', ' groceries ', 'GROCERIES'],
+    ['OTHER', 'Food and drink', 'FOOD_AND_DRINK'],
+    ['', 'SHOPPING', 'SHOPPING'],
+    ['OTHER', 'other', 'OTHER'],
+  ])('custom text spelling a code reads as that code: %s + %j', (category, text, expected) => {
+    const rows = rowsOf([entry1({ category, categoryCustom: text })]);
+    expect(deriveCustomCategories(rows)).toEqual([]);
+    const [row] = categorizeRows(rows, { customCategories: [] });
+    expect(row).toMatchObject({ categoryId: expected, source: 'tricount' });
+  });
+
+  it('refuses a custom label that spells a code', () => {
+    expect(validateCategoryLabel('groceries', [])).toBe('taken');
+    expect(validateCategoryLabel('Rent and utilities', [])).toBe('taken');
+  });
+
+  it('turns the former Spanish labels into ordinary custom categories', () => {
+    const derived = deriveCustomCategories(
+      rowsOf([typed('a', 'Supermercado'), typed('b', 'Regalos'), typed('c', 'Otros')]),
+    );
+    expect(derived.map((c) => c.label).sort()).toEqual(['Otros', 'Regalos', 'Supermercado']);
+    expect(validateCategoryLabel('Regalos', [])).toBeNull();
+  });
+
+  it.each(CODES)('writes %s as itself with empty custom text and reads it back', (code) => {
+    expect(toTricount(code, code)).toEqual({ category: code, categoryCustom: '' });
+    expect(readBack(code, code)).toBe(code);
+  });
+
+  it('hides a device-only category whose label spells a code', () => {
+    expect(mergeCustomCategories([], [{ id: 'cus:x', label: 'Shopping', color: 'teal' }])).toEqual(
+      [],
+    );
   });
 });

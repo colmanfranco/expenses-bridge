@@ -1,9 +1,10 @@
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../shared/snapshot.ts';
 import syntheticSnapshot from '../../tests/fixtures/synthetic-snapshot.json';
-import { toTricount } from '../domain/tricountCategory.ts';
+import { normalize } from '../domain/normalize.ts';
+import { categorizeWithDerived, toTricount } from '../domain/tricountCategory.ts';
 import { useAppStore } from '../state/appStore.ts';
 import { installTricountApi, renderApp, TOKEN } from '../test-utils/tricountApi.tsx';
 import { ApiError, fetchSnapshot } from './fetchSnapshot.ts';
@@ -128,6 +129,76 @@ describe('category write through the real proxy over an in-memory Tricount', () 
       expect(api.puts).toEqual([
         { entryId: 'e-12', category: 'RENT_AND_UTILITIES', categoryCustom: '' },
       ]);
+    });
+  });
+});
+
+// D-22: the built-in codes of Tricount are the app's categories, written and read with no mapping.
+describe('Tricount built-in categories end to end (D-22)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    useAppStore.setState({ activeToken: null });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
+
+  // Opens the 'Solo este' tagging sheet of one expense and taps a code chip.
+  async function tag(expense: string, code: string) {
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('radio', { name: 'Todos' }));
+    await user.click(
+      await screen.findByRole('button', { name: new RegExp(`Cambiar categoría de ${expense}$`) }),
+    );
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('radio', { name: 'Solo este' }));
+    await user.click(within(dialog).getByRole('button', { name: code }));
+  }
+
+  it('tags Café as SHOPPING: Tricount stores SHOPPING and the pill reads SHOPPING', async () => {
+    const api = installTricountApi({ snapshot });
+    renderApp(snapshot);
+
+    await tag('Café', 'SHOPPING');
+
+    await waitFor(() =>
+      expect(api.puts).toEqual([{ entryId: 'e-12', category: 'SHOPPING', categoryCustom: '' }]),
+    );
+    expect(
+      await screen.findByRole('button', {
+        name: 'SHOPPING, confirmada. Cambiar categoría de Café',
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('tags Té as OTHER: Tricount stores OTHER with no text and the pill reads OTHER', async () => {
+    const api = installTricountApi({ snapshot });
+    renderApp(snapshot);
+
+    await tag('Té', 'OTHER');
+
+    await waitFor(() =>
+      expect(api.puts).toEqual([{ entryId: 'e-13', category: 'OTHER', categoryCustom: '' }]),
+    );
+    expect(
+      await screen.findByRole('button', { name: 'OTHER, confirmada. Cambiar categoría de Té' }),
+    ).toBeInTheDocument();
+  });
+
+  it('reads an INSURANCE write back as that category, stored in Tricount', async () => {
+    installTricountApi({ snapshot });
+
+    await postCategoryWrite(TOKEN, { entryId: 'e-12', ...toTricount('INSURANCE', 'INSURANCE') });
+
+    const rows = categorizeWithDerived(normalize(await fetchSnapshot(TOKEN)).rows, []);
+    expect(rows.find((row) => row.id === 'e-12')).toMatchObject({
+      categoryId: 'INSURANCE',
+      source: 'tricount',
     });
   });
 });

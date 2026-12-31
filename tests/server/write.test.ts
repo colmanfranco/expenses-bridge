@@ -263,6 +263,32 @@ describe('category write hardening', () => {
       expect(entry.categoryCustom).toBe('Regalos');
     });
 
+    // D-22: SHOPPING, INSURANCE and OTHER with no text are the built-in categories of Tricount.
+    it.each(['SHOPPING', 'INSURANCE', 'OTHER'])(
+      'writes %s with empty text as exactly one category-only PUT',
+      async (category) => {
+        const s = setup();
+        const response = await s.post(write('e-12', category));
+        expect(response.status).toBe(200);
+        expect(s.puts()).toHaveLength(1);
+        expect(JSON.parse(String(s.puts()[0]?.init?.body))).toEqual({
+          category,
+          category_custom: '',
+        });
+      },
+    );
+
+    it.each([
+      ['SHOPPING with custom text', write('e-12', 'SHOPPING', 'x')],
+      ['an unknown category', write('e-12', 'WEIRD')],
+    ])('answers %s with 400 INVALID_REQUEST and zero upstream calls (D-22)', async (_l, body) => {
+      const s = setup();
+      const response = await s.post(body);
+      expect(response.status).toBe(400);
+      expect(await code(response)).toBe('INVALID_REQUEST');
+      expect(s.calls).toHaveLength(0);
+    });
+
     it('still refuses OTHER with a whitespace-only label', async () => {
       const s = setup();
       const response = await s.post(write('e-12', 'OTHER', '   '));
