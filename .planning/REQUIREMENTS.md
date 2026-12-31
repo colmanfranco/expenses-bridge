@@ -45,7 +45,7 @@
 - [ ] **SYNC-04**: The user can push their existing local tags (confirmed name rules and exceptions) to Tricount once, after a preview and confirmation; after success the local rules and exceptions are removed
 - [ ] **SYNC-05**: Custom categories are derived from `category_custom` text on Tricount expenses; their color is chosen from the palette by label; renaming or deleting one rewrites every expense that uses it after showing the count
 - [ ] **SYNC-06**: A single write is optimistic with rollback and a Spanish error; bulk writes run in a progress sheet paced under Tricount's rate limit with a final result and retry; there is no offline queue
-- [ ] **SYNC-07**: The proxy write path accepts only category changes on existing expenses of an allowlisted tricount and forwards no arbitrary path, method or field
+- [x] **SYNC-07**: The proxy write path accepts only category changes on existing expenses of an allowlisted tricount and forwards no arbitrary path, method or field
 
 ### Persistence
 
@@ -125,7 +125,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | SYNC-04 | Phase 02.1 | Pending |
 | SYNC-05 | Phase 02.1 | Pending |
 | SYNC-06 | Phase 02.1 | Pending |
-| SYNC-07 | Phase 02.1 | Pending |
+| SYNC-07 | Phase 02.1 | Complete |
 | INS-01 | Phase 3 | Pending |
 | INS-02 | Phase 3 | Pending |
 | INS-03 | Phase 3 | Pending |
