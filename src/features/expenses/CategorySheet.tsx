@@ -57,8 +57,10 @@ export function CategorySheet({
   const pick = (categoryId: string) =>
     selecting ? setSelected(categoryId) : onPick(categoryId, effectiveScope);
   const chip =
-    'inline-flex min-h-9 max-w-full items-center gap-1 rounded-full px-3 py-1 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black';
-  const current = 'ring-2 ring-black ring-offset-2';
+    'inline-flex min-h-9 max-w-full items-center gap-1 rounded-full px-3 py-1 text-sm font-semibold enabled:cursor-pointer motion-safe:transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+  // Filled chips darken on hover and again while pressed; a disabled one stays still (U3).
+  const filled = 'enabled:hover:brightness-90 enabled:active:brightness-75';
+  const current = 'ring-2 ring-accent ring-offset-2 ring-offset-surface';
   const otherOff = otherBlocked?.(effectiveScope) ?? false;
   const categories = allCategories(custom);
   // A category whose text Tricount refuses stays visible but cannot be picked or selected (D-11).
@@ -75,7 +77,7 @@ export function CategorySheet({
               selected === null || countFor(selected) === 0 || (selected === 'OTHER' && otherOff)
             }
             onClick={() => selected !== null && onPick(selected, 'all')}
-            className="min-h-11 rounded bg-black px-4 font-semibold text-white disabled:opacity-40"
+            className="min-h-11 cursor-pointer rounded bg-accent px-4 font-semibold text-on-accent motion-safe:transition-colors enabled:hover:bg-gray-700 enabled:active:bg-gray-600 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             {es.saveScope}
           </button>
@@ -110,7 +112,7 @@ export function CategorySheet({
                 type="button"
                 aria-pressed={marked === UNCATEGORIZED_ID}
                 onClick={() => pick(UNCATEGORIZED_ID)}
-                className={`${chip} border border-gray-300 bg-gray-100 text-gray-900 ${marked === UNCATEGORIZED_ID ? current : ''}`}
+                className={`${chip} border border-gray-300 bg-gray-100 text-gray-900 ${filled} ${marked === UNCATEGORIZED_ID ? current : ''}`}
               >
                 <span className="truncate">{es.uncategorized}</span>
                 {marked === UNCATEGORIZED_ID && <CheckIcon className="shrink-0" />}
@@ -128,7 +130,7 @@ export function CategorySheet({
                   disabled={blocked || otherChipOff}
                   aria-describedby={blocked ? hintId : otherChipOff ? otherHintId : undefined}
                   onClick={() => pick(category.id)}
-                  className={`${chip} bg-(--cat) text-white disabled:opacity-60 ${marked === category.id ? current : ''}`}
+                  className={`${chip} bg-(--cat) text-white ${filled} disabled:opacity-60 ${marked === category.id ? current : ''}`}
                 >
                   <span className="truncate">{category.label}</span>
                   {marked === category.id && <CheckIcon className="shrink-0" />}
@@ -139,7 +141,7 @@ export function CategorySheet({
               <button
                 type="button"
                 onClick={() => setCreating(true)}
-                className={`${chip} border border-dashed border-gray-500 text-gray-900`}
+                className={`${chip} border border-dashed border-gray-500 text-gray-900 hover:bg-gray-100 active:bg-gray-200`}
               >
                 <PlusIcon className="shrink-0" />
                 <span className="truncate">{es.newCategory}</span>

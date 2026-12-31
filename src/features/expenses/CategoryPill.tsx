@@ -18,17 +18,18 @@ export function CategoryPill({
   name: string;
   onPress?: () => void;
 }) {
-  // Only the pill that is a button reads as clickable: pointer, darker on hover, smaller while
-  // pressed (the button carries `group`).
-  const press =
-    onPress === undefined
-      ? ''
-      : ' motion-safe:transition group-hover:brightness-90 group-hover:shadow-sm group-active:scale-95';
-  const base = `inline-flex h-7 max-w-full items-center gap-1 rounded-full px-3 text-sm font-semibold${press}`;
+  // Only the pill that is a button reads as clickable: color is the only thing that moves (U3). A
+  // solid fill darkens on hover and again while pressed; a dashed or neutral pill takes the Surface
+  // or Filled recipe (the button carries `group`, the hit area around the pill stays unpainted).
+  const interactive = onPress !== undefined;
+  const base = `inline-flex h-7 max-w-full items-center gap-1 rounded-full px-3 text-sm font-semibold${interactive ? ' motion-safe:transition' : ''}`;
+  const solidPress = interactive ? ' group-hover:brightness-90 group-active:brightness-75' : '';
+  const dashedPress = interactive ? ' group-hover:bg-gray-100 group-active:bg-gray-200' : '';
+  const neutralPress = interactive ? ' group-hover:bg-gray-200 group-active:bg-gray-300' : '';
   const suggested = resolved.source === 'suggestion';
   const chip =
     category === null ? (
-      <span className={`${base} border border-gray-300 bg-gray-100 text-gray-700`}>
+      <span className={`${base} border border-gray-300 bg-gray-100 text-gray-700${neutralPress}`}>
         <span className="truncate">{es.uncategorized}</span>
       </span>
     ) : (
@@ -36,12 +37,12 @@ export function CategoryPill({
         data-cat={category.color}
         className={
           suggested
-            ? `${base} border-2 border-dashed border-(--cat) text-gray-900`
-            : `${base} bg-(--cat) text-white`
+            ? `${base} border-2 border-dashed border-(--cat-chart) text-gray-900${dashedPress}`
+            : `${base} bg-(--cat) text-white${solidPress}`
         }
       >
         {suggested && (
-          <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-(--cat)" />
+          <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-(--cat-chart)" />
         )}
         <span className="truncate">{category.label}</span>
         {suggested && (
@@ -61,7 +62,7 @@ export function CategoryPill({
         es.pillState[resolved.source],
         name,
       )}
-      className="group -my-2 inline-flex max-w-full cursor-pointer py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+      className="group -my-2 inline-flex max-w-full cursor-pointer py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
     >
       {chip}
     </button>

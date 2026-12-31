@@ -219,7 +219,7 @@ describe('CategorySheet', () => {
     for (const chip of chips(dialog)) {
       const current = chip.textContent === 'Comida y bebida';
       expect(chip).toHaveAttribute('aria-pressed', String(current));
-      expect(chip.classList.contains('ring-black')).toBe(current);
+      expect(chip.classList.contains('ring-accent')).toBe(current);
       expect(chip.querySelector('svg') !== null).toBe(current);
     }
   });
@@ -236,7 +236,7 @@ describe('CategorySheet', () => {
 
     expect(
       within(dialog).getByRole('button', { name: 'Sin categoría', pressed: true }),
-    ).toHaveClass('ring-2', 'ring-black');
+    ).toHaveClass('ring-2', 'ring-accent');
     expect(
       chips(dialog).filter((chip) => chip.getAttribute('aria-pressed') === 'true'),
     ).toHaveLength(1);

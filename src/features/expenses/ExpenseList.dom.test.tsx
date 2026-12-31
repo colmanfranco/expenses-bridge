@@ -238,7 +238,7 @@ describe('ExpenseList', () => {
       const second = within(rowNamed('lorem')).getByText('Ocio').parentElement as HTMLElement;
       expect(first).toHaveAttribute('data-cat', 'orange');
       expect(second).toHaveAttribute('data-cat', 'purple');
-      expect(second.querySelector('.bg-white')).toBeNull();
+      expect(second.querySelector('.bg-surface')).toBeNull();
     });
 
     it('shows the neutral Sin categoría pill for an expense Tricount has no category for', () => {
@@ -302,8 +302,9 @@ describe('the clickable category pill (quick 261231-qjx)', () => {
     expect(button).toHaveClass('cursor-pointer');
     expect(button.firstElementChild).toHaveClass(
       'group-hover:brightness-90',
-      'group-active:scale-95',
+      'group-active:brightness-75',
     );
+    expect(button.firstElementChild?.className).not.toContain('scale');
   });
 
   it('leaves a pill without onPress as a plain chip', () => {
