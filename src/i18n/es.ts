@@ -129,6 +129,7 @@ export const es = {
   reviewAction: 'Revisar',
   reviewLabel: 'Revisar sugerencias pendientes',
   reviewTitle: 'Revisar sugerencias',
+  reviewTitleBulk: 'Confirmar sugerencias',
   reviewHint: 'Desmarca las que no quieras confirmar o toca la categoría para elegir otra.',
   selectedCount: (k: number, n: number) => `${k} de ${n} seleccionadas`,
   selectAll: 'Marcar todas',

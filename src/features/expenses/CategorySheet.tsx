@@ -20,7 +20,8 @@ export type Scope = 'one' | 'all';
 // still picks (the review's draft sheet). With `onCreate` the chips end in 'Nueva categoría', which
 // swaps them for the creation form; the review's draft sheet passes none (D-12). The scope toggle
 // stays above the form, so a new category follows the same scope as a pick, and while the form is open
-// the toggle counts every expense of the name (`countFor(null)`).
+// the toggle counts every expense of the name (`countFor(null)`). `allowNone={false}` leaves the
+// 'Sin categoría' chip out, for a caller where writing it would change nothing (the review's draft).
 // The name and the labels are untrusted text: React text nodes only. Color goes through the literal
 // class bg-(--cat) plus data-cat, never a class name built from data.
 export function CategorySheet({
@@ -30,6 +31,7 @@ export function CategorySheet({
   countFor,
   onPick,
   onCreate,
+  allowNone = true,
   onClose,
 }: {
   name: string;
@@ -38,6 +40,7 @@ export function CategorySheet({
   countFor?(targetId: string | null): number;
   onPick(categoryId: string, scope: Scope): void;
   onCreate?(label: string, color: PaletteId, scope: Scope): void;
+  allowNone?: boolean;
   onClose(): void;
 }) {
   const [scope, setScope] = useState<Scope>('all');
@@ -92,15 +95,17 @@ export function CategorySheet({
         />
       ) : (
         <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            aria-pressed={marked === UNCATEGORIZED_ID}
-            onClick={() => pick(UNCATEGORIZED_ID)}
-            className={`${chip} bg-gray-100 text-gray-900 ${marked === UNCATEGORIZED_ID ? current : ''}`}
-          >
-            <span className="line-clamp-2">{es.uncategorized}</span>
-            {marked === UNCATEGORIZED_ID && <CheckIcon className="shrink-0" />}
-          </button>
+          {allowNone && (
+            <button
+              type="button"
+              aria-pressed={marked === UNCATEGORIZED_ID}
+              onClick={() => pick(UNCATEGORIZED_ID)}
+              className={`${chip} bg-gray-100 text-gray-900 ${marked === UNCATEGORIZED_ID ? current : ''}`}
+            >
+              <span className="line-clamp-2">{es.uncategorized}</span>
+              {marked === UNCATEGORIZED_ID && <CheckIcon className="shrink-0" />}
+            </button>
+          )}
           {allCategories(custom).map((category) => (
             <button
               key={category.id}

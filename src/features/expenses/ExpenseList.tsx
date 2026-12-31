@@ -54,7 +54,6 @@ export function ExpenseList({
   const [openMonth, setOpenMonth] = useState<string | null>(null);
   const [todayValue] = useState(() => today ?? todayIso());
   const tags = useTags(token);
-  const confirmSuggestions = useTagsStore((s) => s.confirmSuggestions);
   const createCategory = useTagsStore((s) => s.createCategory);
   const { writeOne, startBulk } = useCategoryWrites();
   const [reviewOpen, setReviewOpen] = useState(false);
@@ -90,6 +89,38 @@ export function ExpenseList({
           row.nameKey,
           categoryId,
         ).map((member) => ({ entryId: member.id, ...toTricount(categoryId, label) })),
+    });
+  };
+
+  // The review's confirm (D-05): the rows of each ticked name that still show a suggestion, written
+  // with the chosen category. A single expense is one optimistic write; more run as a paced bulk
+  // (D-17), whose 'Reintentar' plans again from freshly loaded data, so a row that gained a Tricount
+  // category meanwhile drops out. Unticked names and stored categories are never in the set (D-05).
+  const confirmReview = (choices: { nameKey: string; categoryId: string }[]) => {
+    setReviewOpen(false);
+    const suggestionWrites = (all: readonly CategorizedRow[]) =>
+      choices.flatMap(({ nameKey, categoryId }) => {
+        const label = categoryById(categoryId, tags.customCategories)?.label ?? es.uncategorized;
+        return all
+          .filter(
+            (row) =>
+              row.kind === 'expense' && row.nameKey === nameKey && row.source === 'suggestion',
+          )
+          .map((row) => ({ id: row.id, categoryId, label }));
+      });
+    const [only, ...rest] = suggestionWrites(rows);
+    if (only === undefined) return;
+    if (rest.length === 0) {
+      writeOne(only.id, only.categoryId, only.label);
+      return;
+    }
+    startBulk({
+      title: es.reviewTitleBulk,
+      plan: (snapshot) =>
+        suggestionWrites(categorizeRows(normalize(snapshot).rows, tags)).map((write) => ({
+          entryId: write.id,
+          ...toTricount(write.categoryId, write.label),
+        })),
     });
   };
 
@@ -153,10 +184,7 @@ export function ExpenseList({
         <ReviewSheet
           pending={pending}
           custom={tags.customCategories}
-          onConfirm={(choices) => {
-            confirmSuggestions(token, choices);
-            setReviewOpen(false);
-          }}
+          onConfirm={confirmReview}
           onClose={() => setReviewOpen(false)}
         />
       )}

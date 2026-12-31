@@ -69,14 +69,15 @@ function entry(
   };
 }
 
-// Mercadona x2 (Supermercado), Taxi x1 (Transporte), Lorem (no keyword), Bolt (Tricount Ocio, locked).
-const ledger = inline([
+// Mercadona x2 (Supermercado), Taxi x1 (Transporte), Lorem (no keyword), Bolt (Tricount Ocio).
+const ledgerEntries = (): Snapshot['entries'] => [
   entry('x-1', 'Mercadona', '2026-12-05 10:00:00.000000'),
   entry('x-2', 'Mercadona', '2026-12-04 10:00:00.000000'),
   entry('x-3', 'Taxi', '2026-12-03 10:00:00.000000'),
   entry('x-4', 'Lorem', '2026-12-02 10:00:00.000000'),
   entry('x-5', 'Bolt', '2026-12-01 10:00:00.000000', 'ENTERTAINMENT'),
-]);
+];
+const ledger = inline(ledgerEntries());
 
 function rowNamed(name: string): HTMLElement {
   const item = screen
@@ -143,6 +144,9 @@ describe('Confirming suggestions writes them to Tricount (tracer, D-05, D-17, SY
 
     const dialog = await openReview(user);
     expect(within(dialog).getByText('2 de 2 seleccionadas')).toBeInTheDocument();
+    // Each name shows how many expenses will be written: the untagged ones only (SYNC-03).
+    expect(within(dialog).getByText(/^1 × ·/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/^2 × ·/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Confirmar seleccionadas' }));
 
     const progress = await screen.findByRole('dialog', { name: 'Confirmar sugerencias' });
@@ -158,7 +162,8 @@ describe('Confirming suggestions writes them to Tricount (tracer, D-05, D-17, SY
     expect(byId['t-1']).toMatchObject({ category: 'TRANSPORT', categoryCustom: '' });
     expect(byId['t-2']).toMatchObject({ category: 'TRANSPORT', categoryCustom: '' });
 
-    await user.click(within(progress).getByRole('button', { name: 'Cerrar' }));
+    const closers = within(progress).getAllByRole('button', { name: 'Cerrar' });
+    await user.click(closers[closers.length - 1] as HTMLElement);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.queryByRole('button', { name: 'Revisar sugerencias pendientes' })).toBeNull();
     for (const item of screen.getAllByRole('listitem')) {
@@ -170,13 +175,23 @@ describe('Confirming suggestions writes them to Tricount (tracer, D-05, D-17, SY
   });
 });
 
-describe('ReviewSheet tracer (CAT-06, D-12)', () => {
-  it('counts pending names, lists them by category and confirms them as name rules in one action', async () => {
-    const user = userEvent.setup();
-    renderAll(<ExpenseList ledger={ledger} token={TOKEN} />);
+// Waits for the progress sheet's result and closes it, leaving the list as Tricount now holds it.
+async function closeProgress(user: ReturnType<typeof userEvent.setup>, saved: string) {
+  const progress = await screen.findByRole('dialog', { name: 'Confirmar sugerencias' });
+  expect(await within(progress).findByText(saved)).toBeInTheDocument();
+  const closers = within(progress).getAllByRole('button', { name: 'Cerrar' });
+  await user.click(closers[closers.length - 1] as HTMLElement);
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+}
 
-    const strip = screen.getByRole('button', { name: 'Revisar sugerencias pendientes' });
-    expect(strip).toHaveTextContent('2 sugerencias pendientes · Revisar');
+const strip = () => screen.queryByRole('button', { name: 'Revisar sugerencias pendientes' });
+
+describe('ReviewSheet confirm (CAT-06, D-05, D-12)', () => {
+  it('counts pending names, lists them by category and confirms them to Tricount in one action', async () => {
+    const user = userEvent.setup();
+    const api = await renderWithTricount(user, snapshotOf(ledgerEntries()));
+
+    expect(strip()).toHaveTextContent('2 sugerencias pendientes · Revisar');
 
     const dialog = await openReview(user);
     const headings = within(dialog)
@@ -188,46 +203,50 @@ describe('ReviewSheet tracer (CAT-06, D-12)', () => {
     expect(within(dialog).getByText(/^2 × · 20,00\s€$/)).toBeInTheDocument();
     expect(within(dialog).getByText('2 de 2 seleccionadas')).toBeInTheDocument();
     // Nothing is written before the explicit confirm.
-    expect(useTagsStore.getState().byToken[TOKEN]).toBeUndefined();
+    expect(api.puts).toEqual([]);
 
     await user.click(within(dialog).getByRole('button', { name: 'Confirmar seleccionadas' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(useTagsStore.getState().byToken[TOKEN]?.nameRules).toEqual({
-      mercadona: 'std:supermercado',
-      taxi: 'std:transporte',
-    });
-    // 02.1-09: a local name rule no longer decides what a row shows, so the strip and the pills only
-    // change once the confirm writes to Tricount (02.1-10 restores those assertions as PUTs).
+    await closeProgress(user, '3 guardados');
 
-    // The Tricount-locked row is untouched.
-    const locked = within(rowNamed('Bolt')).getByText('Ocio').parentElement as HTMLElement;
-    expect(locked).toHaveTextContent('desde Tricount');
-    expect(Object.hasOwn(useTagsStore.getState().byToken[TOKEN]?.nameRules ?? {}, 'bolt')).toBe(
-      false,
+    expect(api.puts.map((put) => [put.entryId, put.category]).sort()).toEqual([
+      ['x-1', 'GROCERIES'],
+      ['x-2', 'GROCERIES'],
+      ['x-3', 'TRANSPORT'],
+    ]);
+    // The Tricount-categorized row is untouched, and no local rule is stored (D-01).
+    expect(api.puts.some((put) => put.entryId === 'x-5')).toBe(false);
+    expect(useTagsStore.getState().byToken[TOKEN]).toBeUndefined();
+    expect(strip()).toBeNull();
+    expect(
+      within(rowNamed('Mercadona')).getAllByText('Supermercado')[0]?.parentElement,
+    ).toHaveClass('bg-(--cat)');
+    expect(within(rowNamed('Taxi')).getByText('Transporte').parentElement).toHaveClass(
+      'bg-(--cat)',
     );
   });
 });
 
-describe('ReviewSheet interactions (D-12, D-16)', () => {
-  it('leaves an unticked name pending and counts the selection', async () => {
+describe('ReviewSheet interactions (D-05, D-12, D-16)', () => {
+  it('leaves an unticked name pending and writes only the ticked one', async () => {
     const user = userEvent.setup();
-    renderAll(<ExpenseList ledger={ledger} token={TOKEN} />);
+    const api = await renderWithTricount(user, snapshotOf(ledgerEntries()));
     const dialog = await openReview(user);
 
     await user.click(within(dialog).getByRole('checkbox', { name: /Taxi/ }));
     expect(within(dialog).getByText('1 de 2 seleccionadas')).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole('button', { name: 'Confirmar seleccionadas' }));
-    // The unticked name is not stored. (The strip drops with the written names once the confirm
-    // writes to Tricount, 02.1-10; a local rule no longer decides what a row shows.)
-    expect(useTagsStore.getState().byToken[TOKEN]?.nameRules).toEqual({
-      mercadona: 'std:supermercado',
-    });
+    await closeProgress(user, '2 guardados');
+
+    expect(api.puts.map((put) => put.entryId).sort()).toEqual(['x-1', 'x-2']);
+    expect(strip()).toHaveTextContent('1 sugerencia pendiente · Revisar');
+    const taxi = within(rowNamed('Taxi')).getByText('Transporte').parentElement as HTMLElement;
+    expect(taxi).toHaveClass('border-dashed');
   });
 
   it('retargets a name in a draft sheet without a scope toggle and writes nothing until confirm', async () => {
     const user = userEvent.setup();
-    renderAll(<ExpenseList ledger={ledger} token={TOKEN} />);
+    const api = await renderWithTricount(user, snapshotOf(ledgerEntries()));
     const dialog = await openReview(user);
 
     await user.click(
@@ -244,34 +263,27 @@ describe('ReviewSheet interactions (D-12, D-16)', () => {
       .map((heading) => heading.textContent);
     expect(headings).toEqual(['Transporte1 nombre', 'Hogar1 nombre']);
     expect(within(review).getByRole('checkbox', { name: /Mercadona/ })).toBeChecked();
-    expect(useTagsStore.getState().byToken[TOKEN]).toBeUndefined();
+    expect(api.puts).toEqual([]);
 
     await user.click(within(review).getByRole('button', { name: 'Confirmar seleccionadas' }));
-    expect(useTagsStore.getState().byToken[TOKEN]?.nameRules).toEqual({
-      mercadona: 'std:hogar',
-      taxi: 'std:transporte',
-    });
+    await closeProgress(user, '3 guardados');
+    expect(api.puts.map((put) => [put.entryId, put.category]).sort()).toEqual([
+      ['x-1', 'RENT_AND_UTILITIES'],
+      ['x-2', 'RENT_AND_UTILITIES'],
+      ['x-3', 'TRANSPORT'],
+    ]);
   });
 
-  it('confirms an explicit none for a name drafted to Sin categoría', async () => {
+  it('offers no Sin categoría chip in the draft sheet (Pitfall 7)', async () => {
     const user = userEvent.setup();
-    renderAll(<ExpenseList ledger={ledger} token={TOKEN} />);
+    const api = await renderWithTricount(user, snapshotOf(ledgerEntries()));
     const dialog = await openReview(user);
 
     await user.click(within(dialog).getByRole('button', { name: /Cambiar categoría de Taxi/ }));
     const draft = screen.getByRole('dialog', { name: 'Categoría de «Taxi»' });
-    await user.click(within(draft).getByRole('button', { name: 'Sin categoría' }));
-
-    const review = screen.getByRole('dialog', { name: 'Revisar sugerencias' });
-    const headings = within(review)
-      .getAllByRole('heading', { level: 3 })
-      .map((heading) => heading.textContent);
-    expect(headings).toEqual(['Supermercado1 nombre', 'Sin categoría1 nombre']);
-    await user.click(within(review).getByRole('button', { name: 'Confirmar seleccionadas' }));
-    expect(useTagsStore.getState().byToken[TOKEN]?.nameRules).toEqual({
-      mercadona: 'std:supermercado',
-      taxi: 'none',
-    });
+    expect(within(draft).getByRole('button', { name: 'Hogar' })).toBeInTheDocument();
+    expect(within(draft).queryByRole('button', { name: 'Sin categoría' })).toBeNull();
+    expect(api.puts).toEqual([]);
   });
 
   it('toggles every tick with Desmarcar todas and Marcar todas and disables confirm at zero', async () => {
@@ -292,7 +304,7 @@ describe('ReviewSheet interactions (D-12, D-16)', () => {
 
   it('writes nothing when the review is closed after unticking and retargeting', async () => {
     const user = userEvent.setup();
-    renderAll(<ExpenseList ledger={ledger} token={TOKEN} />);
+    const api = await renderWithTricount(user, snapshotOf(ledgerEntries()));
     const dialog = await openReview(user);
 
     await user.click(within(dialog).getByRole('checkbox', { name: /Taxi/ }));
@@ -311,25 +323,29 @@ describe('ReviewSheet interactions (D-12, D-16)', () => {
     );
 
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(useTagsStore.getState().byToken[TOKEN]).toBeUndefined();
+    expect(api.puts).toEqual([]);
     expect(localStorage.getItem('eb:tags')).toBeNull();
-    expect(
-      screen.getByRole('button', { name: 'Revisar sugerencias pendientes' }),
-    ).toHaveTextContent('2 sugerencias pendientes · Revisar');
+    expect(strip()).toHaveTextContent('2 sugerencias pendientes · Revisar');
   });
 
-  it('confirms the only pending name in one action', async () => {
+  it('writes a single suggested expense with the optimistic write and no progress sheet', async () => {
     const user = userEvent.setup();
-    renderAll(
-      <ExpenseList
-        ledger={inline([entry('x-1', 'Taxi', '2026-12-03 10:00:00.000000')])}
-        token={TOKEN}
-      />,
+    const api = await renderWithTricount(
+      user,
+      snapshotOf([entry('x-1', 'Taxi', '2026-12-03 10:00:00.000000')]),
     );
     const dialog = await openReview(user);
     await user.click(within(dialog).getByRole('button', { name: 'Confirmar seleccionadas' }));
+
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(useTagsStore.getState().byToken[TOKEN]?.nameRules).toEqual({ taxi: 'std:transporte' });
+    await waitFor(() =>
+      expect(api.puts).toEqual([{ entryId: 'x-1', category: 'TRANSPORT', categoryCustom: '' }]),
+    );
+    expect(screen.queryByRole('dialog', { name: 'Confirmar sugerencias' })).toBeNull();
+    await waitFor(() => expect(strip()).toBeNull());
+    expect(within(rowNamed('Taxi')).getByText('Transporte').parentElement).toHaveClass(
+      'bg-(--cat)',
+    );
   });
 });
 

@@ -11,7 +11,8 @@ type Choice = { nameKey: string; categoryId: string };
 
 // D-12: pending suggestions grouped by suggested category in catalog order, every name ticked by
 // default. Nothing is written before the footer button: a retarget lives in `drafts` (a Map, so a
-// name such as 'constructor' is safe) until then. The parent mounts this sheet only while it is
+// name such as 'constructor' is safe) until then. The draft sheet offers no 'Sin categoría': writing it
+// to an untagged expense changes nothing and the suggestion would return. The parent mounts this sheet only while it is
 // open, so ticks and drafts start fresh each time without an effect. Names and labels are untrusted
 // text: React text nodes only, and color goes through the literal class bg-(--cat) plus data-cat.
 export function ReviewSheet({
@@ -164,6 +165,7 @@ export function ReviewSheet({
           name={draftTarget.label}
           currentId={drafts.get(draftTarget.nameKey) ?? null}
           custom={custom}
+          allowNone={false}
           onPick={(categoryId) => {
             setDrafts(new Map(drafts).set(draftTarget.nameKey, categoryId));
             setTicked(new Set(ticked).add(draftTarget.nameKey));
