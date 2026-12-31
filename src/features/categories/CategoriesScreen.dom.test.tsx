@@ -61,7 +61,8 @@ function section(name: string): HTMLElement {
 
 describe('CategoriesScreen', () => {
   it('lists the 10 predefined categories without any control, and not Sin categoría', () => {
-    renderScreen();
+    // No custom category, so the only controls are the sheet's and the create button.
+    renderScreen(plainLedger);
     const predefined = section('Predefinidas');
     expect(within(predefined).getAllByRole('listitem')).toHaveLength(10);
     for (const category of PREDEFINED_CATEGORIES) {
@@ -253,7 +254,7 @@ describe('CategoriesScreen', () => {
     });
 
     it('never offers Editar or Eliminar on a predefined row', () => {
-      renderScreen();
+      renderScreen(plainLedger);
       expect(screen.queryByRole('button', { name: /^Editar categoría/ })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /^Eliminar categoría/ })).not.toBeInTheDocument();
     });

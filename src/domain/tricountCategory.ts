@@ -11,6 +11,7 @@ import {
   type CategorizedRow,
   categorizeRows,
   showsCustomText,
+  storedCategoryId,
   TRICOUNT_MAP,
 } from './categorize.ts';
 import { fnv1a } from './hash.ts';
@@ -128,4 +129,25 @@ export function categorizeWithDerived(
 export function isAssignable(category: Pick<Category, 'id' | 'label'>): boolean {
   const text = toTricount(category.id, category.label).categoryCustom.trim();
   return [...text].length <= MAX_CUSTOM_TEXT && !/\p{Cc}/u.test(text);
+}
+
+// The writes of renaming or deleting a category (D-13): every row Tricount stores as `fromId` gets the
+// pair of the target, in input order. Suggestions and rows stored as anything else are never in the
+// set (D-03), and a row that already carries the exact target pair is skipped (D-17), so the count is
+// the number of real writes. A rename passes the same id as source and target with the new label; a
+// delete passes the move target (the label of 'none' is irrelevant).
+export function rewriteForCategory(
+  rows: readonly CategorizedRow[],
+  fromId: string,
+  toId: string,
+  toLabel: string,
+): (TricountCategory & { entryId: string })[] {
+  const pair = toTricount(toId, toLabel);
+  return rows
+    .filter(
+      (row) =>
+        storedCategoryId(row) === fromId &&
+        !(row.tricount.standard === pair.category && row.tricount.custom === pair.categoryCustom),
+    )
+    .map((row) => ({ entryId: row.id, ...pair }));
 }

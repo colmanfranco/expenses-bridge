@@ -190,4 +190,10 @@ export const es = {
   moveTo: 'Mover a',
   keepCategory: 'Mantener categoría',
   confirmDelete: 'Eliminar categoría',
+  // Rename and delete rewrite the expenses that use the category (D-13).
+  tricountUpdates: (n: number) =>
+    n === 1 ? 'Se actualizará 1 gasto en Tricount.' : `Se actualizarán ${n} gastos en Tricount.`,
+  renameTitle: (name: string) => `Cambiar el nombre a «${name}»`,
+  confirmRename: 'Cambiar nombre',
+  keepName: 'Mantener nombre',
 };

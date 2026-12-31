@@ -1,4 +1,5 @@
 import { useId, useMemo, useState } from 'react';
+import type { Snapshot } from '../../../shared/snapshot.ts';
 import {
   allCategories,
   type Category,
@@ -7,16 +8,19 @@ import {
 } from '../../domain/categories.ts';
 import { categorizeRows, categoryUsage } from '../../domain/categorize.ts';
 import { labelKey } from '../../domain/names.ts';
-import type { Ledger } from '../../domain/normalize.ts';
+import { type Ledger, normalize } from '../../domain/normalize.ts';
 import {
+  categorizeWithDerived,
   deriveCustomCategories,
   isAssignable,
   mergeCustomCategories,
   paletteFor,
+  rewriteForCategory,
 } from '../../domain/tricountCategory.ts';
 import { es } from '../../i18n/es.ts';
-import { useTags, useTagsStore } from '../../state/tagsStore.ts';
+import { tagsFor, useTags, useTagsStore } from '../../state/tagsStore.ts';
 import { Sheet } from '../../ui/Sheet.tsx';
+import { useCategoryWrites } from '../writes/CategoryWrites.tsx';
 import { CategoryForm } from './CategoryForm.tsx';
 
 // Where the expenses of a custom category go when it is deleted (CAT-08). Mounted only while the
@@ -92,6 +96,48 @@ export function DeleteDialog({
   );
 }
 
+// The count of a rename, before anything is written (D-13). Mounted only while open. 'Mantener
+// nombre' and Escape only close it: the edit form stays with the typed name, and nothing is written.
+function RenameDialog({
+  label,
+  count,
+  onConfirm,
+  onClose,
+}: {
+  label: string;
+  count: number;
+  onConfirm(): void;
+  onClose(): void;
+}) {
+  return (
+    <Sheet
+      title={es.renameTitle(label)}
+      variant="dialog"
+      onClose={onClose}
+      footer={
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-11 rounded border border-gray-300 px-4 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+          >
+            {es.keepName}
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            className="min-h-11 rounded bg-black px-4 font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+          >
+            {es.confirmRename}
+          </button>
+        </div>
+      }
+    >
+      <p>{es.tricountUpdates(count)}</p>
+    </Sheet>
+  );
+}
+
 // Every category with how many expenses use it (CAT-07). The labels are untrusted text: React text
 // nodes only. The color goes through the literal class bg-(--cat) plus data-cat, never a class name
 // built from data.
@@ -109,23 +155,48 @@ export function CategoriesScreen({
   const deleteCategory = useTagsStore((s) => s.deleteCategory);
   const updateCategory = useTagsStore((s) => s.updateCategory);
   const [creating, setCreating] = useState(false);
+  const { startBulk } = useCategoryWrites();
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<{
+    category: Category;
+    label: string;
+    count: number;
+  } | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   // Tricount's own custom text first, then the categories only this device knows (D-11).
   const custom = useMemo(
     () => mergeCustomCategories(deriveCustomCategories(ledger.rows), tags.customCategories),
     [ledger.rows, tags.customCategories],
   );
-  // Editar and Eliminar act on the stored categories only; derived ones get them in 02.1-13.
+  // Eliminar still acts on the stored categories only; the delete rewrite follows.
   const stored = useMemo(
     () => new Set(tags.customCategories.map((category) => category.id)),
     [tags.customCategories],
   );
   const deleting = custom.find((category) => category.id === deletingId) ?? null;
-  const usage = useMemo(
-    () => categoryUsage(categorizeRows(ledger.rows, { customCategories: custom })),
+  const rows = useMemo(
+    () => categorizeRows(ledger.rows, { customCategories: custom }),
     [ledger.rows, custom],
   );
+  const usage = useMemo(() => categoryUsage(rows), [rows]);
+
+  // The rows as Tricount holds them now, for a plan that starts or retries a rewrite: the device-only
+  // categories are read at call time so 'Reintentar' plans against fresh data.
+  function rowsOf(snapshot: Snapshot) {
+    const local = tagsFor(useTagsStore.getState().byToken, token).customCategories;
+    return categorizeWithDerived(normalize(snapshot).rows, local);
+  }
+
+  // Renames the device-only categories that are this one: itself when it is device-only, or a hidden
+  // copy of a derived one, so the copy does not come back under the old name.
+  function renameLocal(category: Category, label: string) {
+    const key = labelKey(category.label);
+    for (const local of tags.customCategories) {
+      if (labelKey(local.label) === key) {
+        updateCategory(token, local.id, { label, color: paletteFor(labelKey(label)) });
+      }
+    }
+  }
 
   function row(category: Category, manage = false) {
     if (manage && category.id === editingId) {
@@ -140,8 +211,13 @@ export function CategoriesScreen({
             cancelLabel={es.discardChanges}
             // A rename may change the color: it is the new label's (D-12).
             onSubmit={(label) => {
-              updateCategory(token, category.id, { label, color: paletteFor(labelKey(label)) });
-              setEditingId(null);
+              const { length } = rewriteForCategory(rows, category.id, category.id, label);
+              if (length === 0) {
+                renameLocal(category, label);
+                setEditingId(null);
+              } else {
+                setRenaming({ category, label, count: length });
+              }
             }}
             onCancel={() => setEditingId(null)}
           />
@@ -161,7 +237,7 @@ export function CategoriesScreen({
             {es.usage(usage.get(category.id) ?? 0)}
           </span>
         </div>
-        {manage && stored.has(category.id) && (
+        {manage && (
           <div className="mt-1 flex justify-end">
             <button
               type="button"
@@ -171,14 +247,16 @@ export function CategoriesScreen({
             >
               {es.edit}
             </button>
-            <button
-              type="button"
-              aria-label={es.removeLabel(category.label)}
-              onClick={() => setDeletingId(category.id)}
-              className="min-h-11 px-3 font-semibold text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
-            >
-              {es.remove}
-            </button>
+            {stored.has(category.id) && (
+              <button
+                type="button"
+                aria-label={es.removeLabel(category.label)}
+                onClick={() => setDeletingId(category.id)}
+                className="min-h-11 px-3 font-semibold text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+              >
+                {es.remove}
+              </button>
+            )}
           </div>
         )}
       </li>
@@ -232,6 +310,24 @@ export function CategoriesScreen({
             )}
           </section>
         </div>
+      )}
+      {renaming !== null && (
+        <RenameDialog
+          label={renaming.label}
+          count={renaming.count}
+          onConfirm={() => {
+            const { category, label } = renaming;
+            renameLocal(category, label);
+            startBulk({
+              title: es.renameTitle(label),
+              plan: (snapshot) =>
+                rewriteForCategory(rowsOf(snapshot), category.id, category.id, label),
+            });
+            setRenaming(null);
+            setEditingId(null);
+          }}
+          onClose={() => setRenaming(null)}
+        />
       )}
       {deleting !== null && (
         <DeleteDialog
