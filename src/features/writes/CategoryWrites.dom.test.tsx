@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
 import { type BulkResult, bulkTiming } from '../../data/bulkWrite.ts';
+import { useSnapshot } from '../../data/useSnapshot.ts';
 import { useTagsStore } from '../../state/tagsStore.ts';
 import { installTricountApi, renderApp, TOKEN } from '../../test-utils/tricountApi.tsx';
 import { CategoryWritesProvider, useCategoryWrites } from './CategoryWrites.tsx';
@@ -254,5 +255,103 @@ describe('a confirmed write and a refresh from another proxy instance (WR-02)', 
     expect(stored.data.snapshot.entries.find((item) => item.id === 'x-1')?.category).toBe(
       'ENTERTAINMENT',
     );
+  });
+});
+
+// Mounts the snapshot query, as the app's screens do, so refreshes after writes reach a real observer.
+function SnapshotProbe() {
+  useSnapshot(TOKEN);
+  return null;
+}
+
+// One tap runs every write, in order, in the same click.
+function Writes({ writes }: { writes: [entryId: string, categoryId: string, label: string][] }) {
+  const { writeOne } = useCategoryWrites();
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        for (const [entryId, categoryId, label] of writes) writeOne(entryId, categoryId, label);
+      }}
+    >
+      Write
+    </button>
+  );
+}
+
+describe('Reintentar and queued writes against an older instance (WR-02)', () => {
+  it('Reintentar sends only the writes that did not land', async () => {
+    const user = userEvent.setup();
+    useTagsStore.setState({
+      byToken: {
+        [TOKEN]: {
+          customCategories: [],
+          nameRules: { lorem: 'std:ocio' },
+          exceptions: {},
+          excluded: [],
+        },
+      },
+    });
+    const api = installTricountApi({ snapshot: lorems });
+    const instance = readsFromOtherInstance();
+    renderApp(lorems);
+    await waitFor(() => expect(instance.reads()).toBe(1));
+    let gaps = 0;
+    vi.spyOn(bulkTiming, 'sleep').mockImplementation(async () => {
+      gaps += 1;
+      if (gaps === 1) api.failPuts(503);
+      else api.succeedPuts();
+    });
+
+    const region = await screen.findByRole('region', { name: /aún no están en Tricount/ });
+    await user.click(within(region).getByRole('button', { name: 'Revisar y escribir' }));
+    await user.click(screen.getByRole('button', { name: 'Escribir en Tricount' }));
+    expect(await screen.findByText('2 guardados, 1 falló')).toBeInTheDocument();
+    expect(api.puts.map((put) => put.entryId)).toEqual(['x-1', 'x-3']);
+
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+    expect(await screen.findByText('1 guardado')).toBeInTheDocument();
+    expect(api.puts.map((put) => put.entryId)).toEqual(['x-1', 'x-3', 'x-2']);
+    await waitFor(() => expect(useTagsStore.getState().byToken[TOKEN]?.nameRules).toEqual({}));
+  });
+
+  it('refreshes once after the last queued single write and never shows an older category in between', async () => {
+    const user = userEvent.setup();
+    const api = installTricountApi({ snapshot: lorems });
+    const instance = readsFromOtherInstance();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <SnapshotProbe />
+        <CategoryWritesProvider token={TOKEN}>
+          <Writes
+            writes={[
+              ['x-1', 'std:ocio', 'Ocio'],
+              ['x-2', 'std:ocio', 'Ocio'],
+            ]}
+          />
+        </CategoryWritesProvider>
+      </QueryClientProvider>,
+    );
+    const key = ['snapshot', TOKEN];
+    const categoryOf = (id: string) =>
+      client.getQueryData<Snapshot>(key)?.entries.find((item) => item.id === id)?.category;
+    await waitFor(() => expect(client.getQueryState(key)?.status).toBe('success'));
+    await waitFor(() => expect(instance.reads()).toBe(1));
+    const seen: (string | undefined)[] = [];
+    client.getQueryCache().subscribe(() => seen.push(categoryOf('x-2')));
+
+    await user.click(screen.getByRole('button', { name: 'Write' }));
+    await waitFor(() => expect(api.puts).toHaveLength(2));
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    await waitFor(() => expect(client.getQueryState(key)?.fetchStatus).toBe('idle'));
+    await settle();
+
+    expect(instance.reads()).toBe(2);
+    const afterOcio = seen.slice(seen.indexOf('ENTERTAINMENT'));
+    expect(afterOcio).not.toContain('UNCATEGORIZED');
+    expect(categoryOf('x-1')).toBe('ENTERTAINMENT');
+    expect(categoryOf('x-2')).toBe('ENTERTAINMENT');
   });
 });
