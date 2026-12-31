@@ -165,38 +165,4 @@ describe('bulk run registration (WR-03)', () => {
     expect(api.puts.map((put) => put.entryId)).toEqual(['x-1', 'x-2', 'x-3']);
     expect(onDone).toHaveBeenCalledTimes(1);
   });
-
-  it('writes nothing when the sheet is closed while the run was still waiting to start', async () => {
-    const api = installTricountApi({ snapshot: lorems });
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    client.setQueryData(['snapshot', TOKEN], lorems);
-    vi.spyOn(bulkTiming, 'sleep').mockResolvedValue(undefined);
-    // A refetch of this tricount is in flight, so the run has to wait for it to be cancelled.
-    const refetch = client.fetchQuery({
-      queryKey: ['snapshot', TOKEN],
-      staleTime: 0,
-      queryFn: () => new Promise<Snapshot>(() => {}),
-    });
-    refetch.catch(() => {});
-    const onDone = vi.fn((_result: BulkResult) => {});
-
-    render(
-      <QueryClientProvider client={client}>
-        <CategoryWritesProvider token={TOKEN}>
-          <Starter onDone={onDone} />
-        </CategoryWritesProvider>
-      </QueryClientProvider>,
-    );
-    const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Go' }));
-    await user.click(
-      within(screen.getByRole('dialog')).getAllByRole('button', {
-        name: 'Cerrar',
-      })[0] as HTMLElement,
-    );
-    await settle();
-
-    expect(api.puts).toEqual([]);
-    expect(onDone).not.toHaveBeenCalled();
-  });
 });

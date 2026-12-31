@@ -116,12 +116,23 @@ export function CategoryWritesProvider({
     };
   }, []);
 
+  type Run = { controller: AbortController; request: BulkRequest };
+
+  // A run is created and registered synchronously, before any await, so closing the sheet or starting
+  // another run can always find and stop it. Only one paced loop may exist: the earlier run is aborted.
+  const register = (request: BulkRequest): Run => {
+    const run = { controller: new AbortController(), request };
+    running.current?.controller.abort();
+    running.current = run;
+    return run;
+  };
+
   // One request every WRITE_GAP_MS. Each success patches only its own entry in the cached snapshot, so
   // the list stays current without a refetch per item; one refetch follows the whole run (D-08).
-  const runItems = async (items: BulkItem[], request: BulkRequest) => {
+  const runItems = async (items: BulkItem[], run: Run) => {
     await client.cancelQueries({ queryKey: snapshotKey });
-    const run = { controller: new AbortController(), request };
-    running.current = run;
+    // Stopped while it waited (sheet closed, replaced by another run, provider gone): write nothing.
+    if (run.controller.signal.aborted) return;
     const current = () => running.current === run;
     const result = await runBulk(items, {
       post: async (item) => {
@@ -145,7 +156,7 @@ export function CategoryWritesProvider({
     // The provider left while the run was in flight: its tricount is gone, so nothing is reported.
     if (!mounted.current) return;
     void client.invalidateQueries({ queryKey: snapshotKey });
-    request.onDone?.(result);
+    run.request.onDone?.(result);
   };
 
   const startBulk = (request: BulkRequest) => {
@@ -153,10 +164,9 @@ export function CategoryWritesProvider({
     if (!snapshot) return;
     const items = request.plan(snapshot);
     if (items.length === 0) return;
-    // Only one paced loop may exist: a new run stops any earlier one before it starts.
-    running.current?.controller.abort();
+    const run = register(request);
     setBulk({ title: request.title, total: items.length, processed: 0, result: null });
-    void runItems(items, request);
+    void runItems(items, run);
   };
 
   // 'Reintentar' is a user tap: it loads Tricount's data again and plans again, so a write that landed
@@ -185,7 +195,7 @@ export function CategoryWritesProvider({
       return;
     }
     setBulk((state) => state && { ...state, total: items.length });
-    void runItems(items, request);
+    void runItems(items, register(request));
   };
 
   const closeBulk = () => {
