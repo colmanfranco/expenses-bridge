@@ -2,16 +2,21 @@ import { describe, expect, it } from 'vitest';
 import type { CategorizedRow } from '../../src/domain/categorize.ts';
 import { summarize } from '../../src/domain/filter.ts';
 import {
+  biggestExpenses,
   buildMonths,
   categoryTotals,
   countedRows,
   EMPTY_INSIGHT_FILTERS,
   type InsightFilters,
   MAX_AXIS_MONTHS,
+  monthDrill,
   monthOverMonth,
   monthStats,
+  nameDrill,
   payerTotals,
   share,
+  topMonths,
+  topNames,
   yearOverYear,
 } from '../../src/domain/insights.ts';
 import { nameKey } from '../../src/domain/names.ts';
@@ -523,6 +528,148 @@ describe('yearOverYear', () => {
       sameYear: false,
       from: '2024-11',
       to: '2025-01',
+    });
+  });
+});
+
+describe('biggestExpenses (INS-08, D-11)', () => {
+  it('ranks by amount, ties newest first, then by id, and does not mutate the input', () => {
+    const rows = [
+      row('b', '2025-02-01', 500),
+      row('z', '2025-03-01', 500),
+      row('a', '2025-03-01', 500),
+      row('big', '2025-01-01', 900),
+      row('small', '2025-04-01', 100),
+    ];
+    const before = rows.map((r) => r.id);
+    expect(biggestExpenses(rows).map((r) => r.id)).toEqual(['big', 'a', 'z', 'b', 'small']);
+    expect(rows.map((r) => r.id)).toEqual(before);
+  });
+
+  it('keeps at most `limit` rows', () => {
+    const rows = Array.from({ length: 12 }, (_, i) => row(`r${i}`, '2025-01-01', 100 + i));
+    expect(biggestExpenses(rows)).toHaveLength(10);
+    expect(biggestExpenses(rows, 3).map((r) => r.id)).toEqual(['r11', 'r10', 'r9']);
+    expect(biggestExpenses([])).toEqual([]);
+  });
+});
+
+describe('topNames (INS-08)', () => {
+  const named = (id: string, name: string, amountMinor: number, date = '2025-01-10') =>
+    row(id, date, amountMinor, { name, nameKey: nameKey(name) });
+
+  it('groups names that differ only by accent or case, keeps an emoji variant apart', () => {
+    const rows = [
+      named('1', 'Café', 100, '2025-01-01'),
+      named('2', 'Café', 200, '2025-01-02'),
+      named('3', 'cafe', 300, '2025-01-03'),
+      named('4', 'CAFE', 400, '2025-01-04'),
+      named('5', 'Café ☕', 5000),
+    ];
+    const top = topNames(rows);
+    expect(top).toHaveLength(2);
+    expect(top[0]).toEqual({ nameKey: 'cafe ☕', label: 'Café ☕', count: 1, totalMinor: 5000 });
+    expect(top[1]).toEqual({ nameKey: 'cafe', label: 'Café', count: 4, totalMinor: 1000 });
+  });
+
+  it('orders equal totals by nameKey ascending and keeps at most `limit` rows', () => {
+    const rows = [named('1', 'Zeta', 100), named('2', 'Alfa', 100), named('3', 'Beta', 100)];
+    expect(topNames(rows).map((n) => n.label)).toEqual(['Alfa', 'Beta', 'Zeta']);
+    expect(topNames(rows, 2)).toHaveLength(2);
+    expect(topNames([])).toEqual([]);
+  });
+});
+
+describe('topMonths (INS-08, D-13)', () => {
+  const months = (entries: [string, number][], f = EMPTY_INSIGHT_FILTERS, today = '2025-12-20') =>
+    buildMonths(monthly(entries), f, today);
+
+  it('ranks the full months by total with the gap from the average', () => {
+    const buckets = months([
+      ['2025-01', 1000],
+      ['2025-02', 3000],
+      ['2025-03', 2000],
+    ]);
+    const average = monthStats(buckets).averageMinor;
+    expect(topMonths(buckets, average)).toEqual([
+      { month: '2025-02', totalMinor: 3000, gapMinor: 1000 },
+      { month: '2025-03', totalMinor: 2000, gapMinor: 0 },
+      { month: '2025-01', totalMinor: 1000, gapMinor: -1000 },
+    ]);
+  });
+
+  it('orders equal totals newest first', () => {
+    const buckets = months([
+      ['2025-01', 1000],
+      ['2025-02', 1000],
+      ['2025-03', 1000],
+    ]);
+    expect(topMonths(buckets, 1000).map((m) => m.month)).toEqual(['2025-03', '2025-02', '2025-01']);
+  });
+
+  it('never ranks a running or cut month, and is empty with no full month or no average', () => {
+    const buckets = months(
+      [
+        ['2025-01', 9000],
+        ['2025-02', 1000],
+        ['2025-03', 8000],
+      ],
+      filters('2025-01-15', '2025-03-31'),
+      '2025-03-10',
+    );
+    // January is cut by Desde, March is running: only February is full.
+    expect(buckets.map((b) => b.status)).toEqual(['cut', 'full', 'running']);
+    expect(topMonths(buckets, 1000).map((m) => m.month)).toEqual(['2025-02']);
+    expect(topMonths([], null)).toEqual([]);
+    expect(topMonths(buckets, null)).toEqual([]);
+    expect(
+      topMonths(
+        buckets.filter((b) => b.status !== 'full'),
+        5000,
+      ),
+    ).toEqual([]);
+  });
+
+  it('keeps at most `limit` rows', () => {
+    const buckets = months(
+      Array.from({ length: 12 }, (_, i) => [`2024-${String(i + 1).padStart(2, '0')}`, 100 + i]),
+    );
+    expect(topMonths(buckets, 100)).toHaveLength(10);
+    expect(topMonths(buckets, 100, 4)).toHaveLength(4);
+  });
+});
+
+describe('monthDrill and nameDrill (INS-09, D-04, D-05)', () => {
+  it('opens the whole month with the applied category when no dates are applied', () => {
+    expect(monthDrill(filters(null, null, 'GROCERIES'), '2025-10')).toEqual({
+      query: '',
+      categoryId: 'GROCERIES',
+      period: { from: '2025-10-01', to: '2025-10-31' },
+    });
+  });
+
+  it('narrows to the applied range', () => {
+    expect(monthDrill(filters('2025-10-15', null), '2025-10').period).toEqual({
+      from: '2025-10-15',
+      to: '2025-10-31',
+    });
+    expect(monthDrill(filters(null, '2025-10-20'), '2025-10').period).toEqual({
+      from: '2025-10-01',
+      to: '2025-10-20',
+    });
+  });
+
+  it('ends February on its last day, leap year included', () => {
+    expect(monthDrill(EMPTY_INSIGHT_FILTERS, '2024-02').period.to).toBe('2024-02-29');
+    expect(monthDrill(EMPTY_INSIGHT_FILTERS, '2025-02').period.to).toBe('2025-02-28');
+  });
+
+  it('nameDrill searches the label as plain text with the applied category and dates', () => {
+    const applied = filters('2025-01-01', '2025-06-30', 'TRANSPORT');
+    expect(nameDrill(applied, 'a.*(b')).toEqual({
+      query: 'a.*(b',
+      categoryId: 'TRANSPORT',
+      period: applied.period,
     });
   });
 });
