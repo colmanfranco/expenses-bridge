@@ -207,7 +207,7 @@ describe('long figures (held out)', () => {
 
   it('wraps a Total of 1.234.567,89 € inside its tile instead of overflowing it', () => {
     render(page(inline([entry('a', '2026-10-05', `-${(LONG_TOTAL_MINOR / 100).toFixed(2)}`)])));
-    const value = screen.getByText('1.234.567,89 €');
+    const value = tile('Total').getByText('1.234.567,89 €');
     expect(value.className).toContain('wrap-break-word');
     expect(value.className).not.toMatch(/whitespace-nowrap|truncate/);
     const tileElement = value.parentElement;

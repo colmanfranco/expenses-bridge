@@ -225,4 +225,14 @@ export const es = {
   medianOf: (k: number) => (k === 1 ? 'de 1 mes completo' : `de ${k} meses completos`),
   notAvailable: '—',
   naNoFullMonth: 'aún no hay un mes completo',
+  statMoM: 'Último mes vs anterior',
+  momVs: (a: string, b: string) => `${a} vs ${b}`,
+  statYoY: 'Año anterior',
+  yoySameYear: (year: number) => `vs mismo periodo ${year}`,
+  yoyRange: (a: string, b: string) => `vs ${a}–${b}`,
+  yoyPartial: (k: number) =>
+    ` · ${k === 1 ? 'solo 1 mes comparable' : `solo ${k} meses comparables`}`,
+  naNeedTwoMonths: 'hacen falta 2 meses completos',
+  naPreviousZero: 'sin gasto el mes anterior',
+  naNoPriorYear: 'sin datos del año anterior',
 };

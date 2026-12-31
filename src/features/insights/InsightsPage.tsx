@@ -6,7 +6,9 @@ import {
   countedRows,
   EMPTY_INSIGHT_FILTERS,
   type InsightFilters,
+  monthOverMonth,
   monthStats,
+  yearOverYear,
 } from '../../domain/insights.ts';
 import type { Ledger } from '../../domain/normalize.ts';
 import { es } from '../../i18n/es.ts';
@@ -31,6 +33,8 @@ export function InsightsPage({
   const months = useMemo(() => buildMonths(rows, filters, today), [rows, filters, today]);
   const counted = useMemo(() => countedRows(rows, filters), [rows, filters]);
   const stats = useMemo(() => monthStats(months), [months]);
+  const mom = useMemo(() => monthOverMonth(months), [months]);
+  const yoy = useMemo(() => yearOverYear(rows, filters, months), [rows, filters, months]);
   const shown = useMemo(() => summarize(counted), [counted]);
   const order = useMemo(() => categoryTotals(counted), [counted]);
   // No counted spending in the whole tricount: there is nothing to chart (the months over the empty
@@ -41,7 +45,13 @@ export function InsightsPage({
 
   return (
     <div className="space-y-4">
-      <StatsRow totalMinor={shown.totalMinor} count={shown.count} stats={stats} />
+      <StatsRow
+        totalMinor={shown.totalMinor}
+        count={shown.count}
+        stats={stats}
+        mom={mom}
+        yoy={yoy}
+      />
       <MonthlyCard months={months} order={order} custom={custom} />
     </div>
   );
