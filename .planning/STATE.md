@@ -4,16 +4,16 @@ current_phase: 3
 current_phase_name: Spending Insights
 status: planning
 stopped_at: Phase 3 context gathered
-last_updated: "2026-12-31T18:26:15.826Z"
+last_updated: "2026-12-31T18:26:40.683Z"
 last_activity: 2026-12-31
 last_activity_desc: Phase 02 complete, transitioned to Phase 3
-state_head: ea19d358525f8c5bf80ed1c3e60f56ef7de8f8d7
+state_head: 9b26de505654b07f8f8da31d07cc92d9b2601bb0
 progress:
-  total_phases: 4
+  total_phases: 5
   completed_phases: 3
   total_plans: 42
   completed_plans: 42
-  percent: 75
+  percent: 60
 ---
 
 # Project State
@@ -32,7 +32,7 @@ Plan: Not started
 Status: Ready to plan
 Last activity: 2026-12-31 - Completed quick task 261231-qjx: Gastos UI cleanup (tag pills, date-only sort, search row, Desde/Hasta range, sheet transition, pill hover)
 
-Progress: [████████░░] 75%
+Progress: [██████░░░░] 60%
 
 ## Performance Metrics
 
@@ -201,6 +201,7 @@ None yet.
 ### Roadmap Evolution
 
 - Phase 02.1 inserted after Phase 2: Sync tags to Tricount — write categories back to Tricount so tags match on every device; reverses the read-only proxy decision (URGENT)
+- Phase 4 added: Edit Expenses: edit title, amount and date of an expense from the app; spike first; widens the category-only proxy write path
 
 ## Deferred Items
 

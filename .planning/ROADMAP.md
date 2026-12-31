@@ -16,6 +16,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 2: Categorize Expenses** - Tag expenses by name with exceptions, keyword suggestions, custom categories, persistent tags and a tags export/import file (completed 2026-12-31)
 - [x] **Phase 02.1: Sync tags to Tricount** (completed 2026-12-31)
 - [ ] **Phase 3: Spending Insights** - Charts by category, month and who paid, with filters, averages, trends, drill-down and per-expense exclusion
+- [ ] **Phase 4: Edit Expenses**
 
 ## Phase Details
 
@@ -184,7 +185,7 @@ Plans:
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 2.1 → 3
+Phases execute in numeric order: 1 → 2 → 2.1 → 3 → 4
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -192,3 +193,15 @@ Phases execute in numeric order: 1 → 2 → 2.1 → 3
 | 2. Categorize Expenses | 14/14 | Complete    | 2026-12-31 |
 | 2.1. Sync tags to Tricount | 19/19 | Complete    | 2026-12-31 |
 | 3. Spending Insights | 0/TBD | Not started | - |
+| 4. Edit Expenses | 0/0 | Not started | - |
+
+### Phase 4: Edit Expenses
+
+**Goal:** As a member of our shared tricount, I want to edit an expense's title, amount and date from the app, so that I can fix mistakes without opening Tricount.
+**Notes:** Starts with a spike against a throwaway tricount, never the real one: the update request shape, how allocations (the split) must be rewritten when the amount changes, and the rate limit. Widens the proxy write path beyond category-only, which revisits D-15 / SYNC-07 and the "Writing anything to Tricount except expense categories" Out of Scope entry. The allowlist gate stays, with a field-level whitelist (title, amount, date, category).
+**Requirements**: TBD
+**Depends on:** Phase 3
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd-plan-phase 4 to break down)
