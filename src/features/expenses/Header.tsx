@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { nowMs } from '../../../shared/clock.ts';
 import { formatEur, updatedAt } from '../../domain/format.ts';
 import { es } from '../../i18n/es.ts';
@@ -40,14 +40,22 @@ export function Header({
   const readClock = clock ?? nowMs;
   const [lastRefreshAt, setLastRefreshAt] = useState<number | null>(null);
   const [tooSoon, setTooSoon] = useState(false);
+  const hintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const updated = updatedAt(fetchedAt, readClock());
 
-  // No timer: the cooldown is judged at the press, against the time of the previous accepted press.
-  // A press inside the window does not refresh and shows a hint instead.
+  // The cooldown is judged at the press, against the time of the previous accepted press. A press
+  // inside the window does not refresh and shows a hint instead; the hint is hidden by one timeout set
+  // in this handler (not an effect) that fires when the window ends, so it never outlives the cooldown.
   function refresh() {
     const now = readClock();
+    if (hintTimer.current !== null) clearTimeout(hintTimer.current);
+    hintTimer.current = null;
     if (lastRefreshAt !== null && now - lastRefreshAt < REFRESH_COOLDOWN_MS) {
       setTooSoon(true);
+      hintTimer.current = setTimeout(
+        () => setTooSoon(false),
+        REFRESH_COOLDOWN_MS - (now - lastRefreshAt),
+      );
       return;
     }
     setTooSoon(false);

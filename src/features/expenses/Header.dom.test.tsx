@@ -143,6 +143,22 @@ describe('Header', () => {
     expect(screen.queryByText('Espera unos segundos antes de volver a actualizar')).toBeNull();
   });
 
+  it('hides the cooldown hint when the 30 s window ends, without another press', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderHeader();
+
+    const button = screen.getByRole('button', { name: 'Actualizar' });
+    await user.click(button);
+    advance(5_000);
+    await user.click(button);
+    expect(
+      screen.getByText('Espera unos segundos antes de volver a actualizar'),
+    ).toBeInTheDocument();
+
+    advance(REFRESH_COOLDOWN_MS - 5_000);
+    expect(screen.queryByText('Espera unos segundos antes de volver a actualizar')).toBeNull();
+  });
+
   it('disables refresh while a fetch runs', () => {
     const { setFetching } = renderHeader({ isFetching: true });
     expect(screen.getByRole('button', { name: 'Actualizar' })).toBeDisabled();
