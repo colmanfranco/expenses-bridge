@@ -27,6 +27,78 @@ describe('suggestCategory: removed categories (D-22)', () => {
   });
 });
 
+// D-22: RENT_AND_UTILITIES keeps only the rent and bills keywords; the home-goods and cleaning ones are
+// gone, and the former Otros keywords moved to SHOPPING (D-22 answer 2). No keyword was added.
+describe('suggestCategory: RENT_AND_UTILITIES and SHOPPING (D-22)', () => {
+  it.each([
+    'Ikea',
+    'Leroy Merlin',
+    'Limpieza',
+    'Muebles',
+    'Neteja',
+    'Estanterias',
+    'Torradora',
+    'Tostadora',
+    'Deco',
+    'Ventilador',
+    'Ceramica',
+  ])('%s -> null', (name) => {
+    expect(suggest(name)).toBeNull();
+  });
+
+  it('suggests SHOPPING for Zara Home through its zara token', () => {
+    expect(suggest('Zara Home')).toBe('SHOPPING');
+  });
+
+  it.each(['Alquiler', 'Luz', 'Agua', 'Internet', 'Fibra', 'Comunidad'])(
+    '%s -> RENT_AND_UTILITIES',
+    (name) => {
+      expect(suggest(name)).toBe('RENT_AND_UTILITIES');
+    },
+  );
+
+  const keywordsOf = (categoryId: string) =>
+    SUGGESTION_RULES.find((rule) => rule.categoryId === categoryId)?.keywords;
+
+  it('holds exactly the rent and bills keywords on RENT_AND_UTILITIES', () => {
+    expect(keywordsOf('RENT_AND_UTILITIES')).toEqual([
+      'alquiler',
+      'luz',
+      'agua',
+      'internet',
+      'fibra',
+      'comunidad',
+    ]);
+  });
+
+  it('holds exactly the former Otros keywords on SHOPPING', () => {
+    expect(keywordsOf('SHOPPING')).toEqual([
+      'temu',
+      'amazon',
+      'aliexpress',
+      'zara',
+      'shein',
+      'ropa*',
+      'ropit*',
+      'mediamarkt',
+    ]);
+  });
+
+  it('orders the rules and targets neither INSURANCE nor OTHER', () => {
+    const order = SUGGESTION_RULES.map((rule) => rule.categoryId);
+    expect(order).toEqual([
+      'TRAVEL',
+      'TRANSPORT',
+      'HEALTHCARE',
+      'ENTERTAINMENT',
+      'RENT_AND_UTILITIES',
+      'FOOD_AND_DRINK',
+      'GROCERIES',
+      'SHOPPING',
+    ]);
+  });
+});
+
 describe('suggestCategory: token matching (D-10)', () => {
   it('matches whole tokens: bar hits, barcelona does not', () => {
     expect(suggest('bar')).toBe('FOOD_AND_DRINK');
