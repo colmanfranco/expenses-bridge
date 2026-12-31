@@ -29,7 +29,10 @@ describe('category write through the real proxy over an in-memory Tricount', () 
   it('writes one category-only PUT and the next read returns it without a second registry read', async () => {
     const api = installTricountApi({ snapshot });
 
-    await postCategoryWrite(TOKEN, { entryId: 'e-12', ...toTricount('std:hogar', 'Hogar') });
+    await postCategoryWrite(TOKEN, {
+      entryId: 'e-12',
+      ...toTricount('RENT_AND_UTILITIES', 'RENT_AND_UTILITIES'),
+    });
 
     expect(api.puts).toEqual([
       { entryId: 'e-12', category: 'RENT_AND_UTILITIES', categoryCustom: '' },
@@ -53,7 +56,7 @@ describe('category write through the real proxy over an in-memory Tricount', () 
   });
 
   describe('refusals and failures (D-18)', () => {
-    const write = { entryId: 'e-12', ...toTricount('std:hogar', 'Hogar') };
+    const write = { entryId: 'e-12', ...toTricount('RENT_AND_UTILITIES', 'RENT_AND_UTILITIES') };
 
     // Rejects with an ApiError of that code and leaves localStorage exactly as it was.
     async function expectRejection(code: string) {

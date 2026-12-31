@@ -91,9 +91,9 @@ describe('summarize', () => {
 describe('filterRows: category (EXP-02, D-11)', () => {
   const rows = [
     row('sin', { categoryId: 'none', source: 'none' }),
-    row('sugerida', { categoryId: 'std:supermercado', source: 'suggestion' }),
-    row('tricount', { categoryId: 'std:supermercado', source: 'tricount' }),
-    row('ocio', { categoryId: 'std:ocio', source: 'tricount' }),
+    row('sugerida', { categoryId: 'GROCERIES', source: 'suggestion' }),
+    row('tricount', { categoryId: 'GROCERIES', source: 'tricount' }),
+    row('ocio', { categoryId: 'ENTERTAINMENT', source: 'tricount' }),
     row('ingreso', { kind: 'income', categoryId: 'none', source: 'none' }),
     row('liquidacion', { kind: 'transfer', categoryId: 'none', source: 'none' }),
   ];
@@ -105,8 +105,8 @@ describe('filterRows: category (EXP-02, D-11)', () => {
   });
 
   it('matches the resolved category whatever its source', () => {
-    expect(by('std:supermercado')).toEqual(['sugerida', 'tricount']);
-    expect(by('std:ocio')).toEqual(['ocio']);
+    expect(by('GROCERIES')).toEqual(['sugerida', 'tricount']);
+    expect(by('ENTERTAINMENT')).toEqual(['ocio']);
   });
 
   it('keeps every row for no category filter', () => {

@@ -11,15 +11,15 @@ describe('deleteCategory (CAT-08)', () => {
   const used = (): TagsData => ({
     ...EMPTY_TAGS,
     customCategories: [{ id: CUS, label: 'Mascotas', color: 'teal' }],
-    nameRules: { alquiler: CUS, otro: 'std:ocio' },
-    exceptions: { 'e-12': CUS, 'e-13': 'std:salud' },
+    nameRules: { alquiler: CUS, otro: 'ENTERTAINMENT' },
+    exceptions: { 'e-12': CUS, 'e-13': 'HEALTHCARE' },
   });
 
   it('moves every rule and exception to the target and removes the category', () => {
-    const next = deleteCategory(used(), CUS, 'std:hogar');
+    const next = deleteCategory(used(), CUS, 'RENT_AND_UTILITIES');
     expect(next.customCategories).toEqual([]);
-    expect(next.nameRules).toEqual({ alquiler: 'std:hogar', otro: 'std:ocio' });
-    expect(next.exceptions).toEqual({ 'e-12': 'std:hogar', 'e-13': 'std:salud' });
+    expect(next.nameRules).toEqual({ alquiler: 'RENT_AND_UTILITIES', otro: 'ENTERTAINMENT' });
+    expect(next.exceptions).toEqual({ 'e-12': 'RENT_AND_UTILITIES', 'e-13': 'HEALTHCARE' });
   });
 
   it("stores an explicit 'none' when the target is Sin categoría", () => {
@@ -29,35 +29,35 @@ describe('deleteCategory (CAT-08)', () => {
   });
 
   it('keeps an exception that now equals its name rule', () => {
-    const tags = { ...used(), nameRules: { alquiler: 'std:hogar' } };
-    const next = deleteCategory(tags, CUS, 'std:hogar');
-    expect(next.exceptions['e-12']).toBe('std:hogar');
+    const tags = { ...used(), nameRules: { alquiler: 'RENT_AND_UTILITIES' } };
+    const next = deleteCategory(tags, CUS, 'RENT_AND_UTILITIES');
+    expect(next.exceptions['e-12']).toBe('RENT_AND_UTILITIES');
   });
 
   it('is idempotent: a second delete leaves the tags deep-equal', () => {
-    const once = deleteCategory(used(), CUS, 'std:hogar');
-    expect(deleteCategory(once, CUS, 'std:hogar')).toEqual(once);
+    const once = deleteCategory(used(), CUS, 'RENT_AND_UTILITIES');
+    expect(deleteCategory(once, CUS, 'RENT_AND_UTILITIES')).toEqual(once);
   });
 
-  it('ignores a std: id, none and an unknown id', () => {
+  it('ignores a predefined id, none and an unknown id', () => {
     const tags = used();
-    expect(deleteCategory(tags, 'std:ocio', 'std:hogar')).toEqual(used());
-    expect(deleteCategory(tags, 'none', 'std:hogar')).toEqual(used());
+    expect(deleteCategory(tags, 'ENTERTAINMENT', 'RENT_AND_UTILITIES')).toEqual(used());
+    expect(deleteCategory(tags, 'none', 'RENT_AND_UTILITIES')).toEqual(used());
   });
 
   it('leaves its input deep-equal to a copy taken before', () => {
     const tags = used();
     const before = structuredClone(tags);
-    const next = deleteCategory(tags, CUS, 'std:hogar');
+    const next = deleteCategory(tags, CUS, 'RENT_AND_UTILITIES');
     expect(next).not.toBe(tags);
     expect(tags).toEqual(before);
   });
 
   it("keeps a 'constructor' rule key an own key", () => {
     const tags = { ...used(), nameRules: { constructor: CUS } };
-    const next = deleteCategory(tags, CUS, 'std:hogar');
+    const next = deleteCategory(tags, CUS, 'RENT_AND_UTILITIES');
     expect(Object.hasOwn(next.nameRules, 'constructor')).toBe(true);
-    expect(next.nameRules.constructor).toBe('std:hogar');
+    expect(next.nameRules.constructor).toBe('RENT_AND_UTILITIES');
   });
 });
 
@@ -84,10 +84,10 @@ describe('updateCategory (CAT-07)', () => {
     expect(next.exceptions).toEqual({ 'e-12': A });
   });
 
-  it('returns deep-equal tags for a std: id, none and an unknown id', () => {
+  it('returns deep-equal tags for a predefined id, none and an unknown id', () => {
     const tags = tagsWithTwo();
     const patch = { label: 'X', color: 'red' } as const;
-    expect(updateCategory(tags, 'std:hogar', patch)).toEqual(tagsWithTwo());
+    expect(updateCategory(tags, 'RENT_AND_UTILITIES', patch)).toEqual(tagsWithTwo());
     expect(updateCategory(tags, 'none', patch)).toEqual(tagsWithTwo());
     expect(updateCategory(tags, 'cus:00000000-0000-0000-0000-0000000000ff', patch)).toEqual(
       tagsWithTwo(),

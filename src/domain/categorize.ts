@@ -1,4 +1,10 @@
-import { allCategories, type Category, knownCategoryIds, UNCATEGORIZED_ID } from './categories.ts';
+import {
+  allCategories,
+  type Category,
+  isPredefinedId,
+  knownCategoryIds,
+  UNCATEGORIZED_ID,
+} from './categories.ts';
 import { displayLabel } from './list.ts';
 import { labelKey } from './names.ts';
 import type { LedgerRow } from './normalize.ts';
@@ -31,45 +37,31 @@ export function resolveContext(custom: readonly Category[]): ResolveContext {
   return { known: knownCategoryIds(custom), byLabel };
 }
 
-// Tricount's own category enum -> app category (D-04). SHOPPING, INSURANCE and OTHER are left out
-// on purpose (D-15): a mapped value locks the row above every app level, and the user ruled to let
-// the app's own tagging decide those. Mapping one later is a one-line edit here. Together with
-// UNCATEGORIZED and unknown values they mean "no Tricount category" (OTHER and '' only through their
-// custom text), so the next level decides.
-export const TRICOUNT_MAP: Readonly<Record<string, string>> = Object.freeze({
-  GROCERIES: 'std:supermercado',
-  FOOD_AND_DRINK: 'std:restaurantes',
-  TRANSPORT: 'std:transporte',
-  TRAVEL: 'std:viajes-alojamiento',
-  ENTERTAINMENT: 'std:ocio',
-  HEALTHCARE: 'std:salud',
-  RENT_AND_UTILITIES: 'std:hogar',
-});
-
 // Whether the Tricount app shows an entry's `category_custom` as its category: only when the category
-// is OTHER, or empty (the custom-text shape). Under a built-in type, mapped or not (SHOPPING,
-// INSURANCE), and under UNCATEGORIZED the app hides the text, and the upstream API cannot clear it
+// is OTHER, or empty (the custom-text shape). Under any other built-in code and under UNCATEGORIZED
+// the app hides the text, and the upstream API cannot clear it
 // (02.1-SPIKE.md "App display", D-20). The one predicate behind both the read mapping and the
 // derived custom categories, so a leftover text can neither set a category nor keep one alive.
 export function showsCustomText(standard: string): boolean {
   return standard === 'OTHER' || standard === '';
 }
 
-// The read mapping of Tricount's own category (D-04), the exact inverse of the write mapping. A mapped
-// built-in type wins over any custom text: the upstream API cannot clear `category_custom`, so an
-// entry re-categorized from a custom text to a built-in type keeps the old text, and the Tricount app
-// hides that text unless the category is OTHER (`showsCustomText`). Any other type, UNCATEGORIZED
-// included, reads as no stored category. The enum is read through Object.hasOwn because it is
-// untrusted upstream text.
+// The read of Tricount's own category (D-22): a built-in code is the category of the same id, whatever
+// custom text is left over. The upstream API cannot clear `category_custom`, so an entry re-categorized
+// from a custom text to a built-in code keeps the old text, and the Tricount app hides that text unless
+// the category is OTHER (`showsCustomText`). Under OTHER or an empty type the text decides: no text is
+// OTHER itself (and nothing for an empty type), text that spells a category label belongs to that
+// category, any other text is a custom category. UNCATEGORIZED and unknown values read as no stored
+// category. `standard` is untrusted upstream text, so it goes through `isPredefinedId`, a Set lookup.
 export function tricountCategoryId(
   tricount: { standard: string; custom: string },
   byLabel: ReadonlyMap<string, string>,
 ): string | null {
-  if (Object.hasOwn(TRICOUNT_MAP, tricount.standard))
-    return TRICOUNT_MAP[tricount.standard] ?? null;
-  if (!showsCustomText(tricount.standard)) return null;
+  if (!showsCustomText(tricount.standard)) {
+    return isPredefinedId(tricount.standard) ? tricount.standard : null;
+  }
   const custom = labelKey(tricount.custom);
-  if (custom === '') return null;
+  if (custom === '') return tricount.standard === 'OTHER' ? 'OTHER' : null;
   return byLabel.get(custom) ?? null;
 }
 

@@ -47,8 +47,8 @@ function plan(entries: Entry[], legacy: TagsData) {
 describe('planPush precedence (D-06)', () => {
   it('lets an exception beat its name rule and applies the rule to every other expense of the name', () => {
     const legacy = withTags({
-      nameRules: { [nameKey('Lorem')]: 'std:ocio' },
-      exceptions: { b: 'std:hogar' },
+      nameRules: { [nameKey('Lorem')]: 'ENTERTAINMENT' },
+      exceptions: { b: 'RENT_AND_UTILITIES' },
     });
     expect(
       plan(
@@ -60,8 +60,8 @@ describe('planPush precedence (D-06)', () => {
         legacy,
       ),
     ).toEqual([
-      { entryId: 'a', categoryId: 'std:ocio' },
-      { entryId: 'b', categoryId: 'std:hogar' },
+      { entryId: 'a', categoryId: 'ENTERTAINMENT' },
+      { entryId: 'b', categoryId: 'RENT_AND_UTILITIES' },
     ]);
   });
 
@@ -69,7 +69,7 @@ describe('planPush precedence (D-06)', () => {
     const legacy = withTags({
       customCategories: [{ id: MASCOTAS, label: 'Mascotas', color: 'teal' }],
       nameRules: { [nameKey('Dolor')]: MASCOTAS },
-      exceptions: { c: 'std:salud' },
+      exceptions: { c: 'HEALTHCARE' },
     });
     expect(
       plan(
@@ -78,13 +78,13 @@ describe('planPush precedence (D-06)', () => {
       ),
     ).toEqual([
       { entryId: 'a', categoryId: MASCOTAS },
-      { entryId: 'c', categoryId: 'std:salud' },
+      { entryId: 'c', categoryId: 'HEALTHCARE' },
     ]);
   });
 });
 
 describe('planPush skips (D-06)', () => {
-  const rule = withTags({ nameRules: { [nameKey('Lorem')]: 'std:ocio' } });
+  const rule = withTags({ nameRules: { [nameKey('Lorem')]: 'ENTERTAINMENT' } });
 
   it('leaves out rows that already have a Tricount category', () => {
     expect(
@@ -95,7 +95,7 @@ describe('planPush skips (D-06)', () => {
         ],
         rule,
       ),
-    ).toEqual([{ entryId: 'b', categoryId: 'std:ocio' }]);
+    ).toEqual([{ entryId: 'b', categoryId: 'ENTERTAINMENT' }]);
   });
 
   it('plans a row whose only trace in Tricount is leftover custom text under Sin categoría (SPIKE App display)', () => {
@@ -107,13 +107,18 @@ describe('planPush skips (D-06)', () => {
             id: 'a',
             description: 'Lorem',
             category: 'UNCATEGORIZED',
-            categoryCustom: 'Ocio',
+            categoryCustom: 'ENTERTAINMENT',
           }),
-          entry({ id: 'b', description: 'Lorem', category: 'OTHER', categoryCustom: 'Ocio' }),
+          entry({
+            id: 'b',
+            description: 'Lorem',
+            category: 'OTHER',
+            categoryCustom: 'ENTERTAINMENT',
+          }),
         ],
         rule,
       ),
-    ).toEqual([{ entryId: 'a', categoryId: 'std:ocio' }]);
+    ).toEqual([{ entryId: 'a', categoryId: 'ENTERTAINMENT' }]);
   });
 
   it('leaves out a row whose text the partner typed in Tricount, a category of its own (D-06, D-11)', () => {
@@ -129,7 +134,7 @@ describe('planPush skips (D-06)', () => {
       }).rows,
       [],
     );
-    expect(planPush(rows, rule)).toEqual([{ entryId: 'b', categoryId: 'std:ocio' }]);
+    expect(planPush(rows, rule)).toEqual([{ entryId: 'b', categoryId: 'ENTERTAINMENT' }]);
   });
 
   it('leaves out income and settle-up rows', () => {
@@ -146,7 +151,7 @@ describe('planPush skips (D-06)', () => {
 
   it('leaves out a dangling rule id, and a dangling exception id falls back to the rule', () => {
     const legacy = withTags({
-      nameRules: { [nameKey('Lorem')]: 'std:ocio', [nameKey('Ipsum')]: 'cus:gone' },
+      nameRules: { [nameKey('Lorem')]: 'ENTERTAINMENT', [nameKey('Ipsum')]: 'cus:gone' },
       exceptions: { a: 'cus:gone' },
     });
     expect(
@@ -154,12 +159,12 @@ describe('planPush skips (D-06)', () => {
         [entry({ id: 'a', description: 'Lorem' }), entry({ id: 'b', description: 'Ipsum' })],
         legacy,
       ),
-    ).toEqual([{ entryId: 'a', categoryId: 'std:ocio' }]);
+    ).toEqual([{ entryId: 'a', categoryId: 'ENTERTAINMENT' }]);
   });
 
   it('leaves out an explicit Sin categoría, from a rule and from an exception over a rule', () => {
     const legacy = withTags({
-      nameRules: { [nameKey('Lorem')]: 'std:ocio', [nameKey('Ipsum')]: 'none' },
+      nameRules: { [nameKey('Lorem')]: 'ENTERTAINMENT', [nameKey('Ipsum')]: 'none' },
       exceptions: { a: 'none' },
     });
     expect(
@@ -171,7 +176,7 @@ describe('planPush skips (D-06)', () => {
         ],
         legacy,
       ),
-    ).toEqual([{ entryId: 'b', categoryId: 'std:ocio' }]);
+    ).toEqual([{ entryId: 'b', categoryId: 'ENTERTAINMENT' }]);
   });
 
   it('plans nothing for a name that only has a keyword suggestion', () => {
@@ -186,7 +191,7 @@ describe('planPush skips (D-06)', () => {
           entry({ id: 'b', description: 'constructor' }),
           entry({ id: 'c', description: 'toString' }),
         ],
-        withTags({ nameRules: { [nameKey('Ipsum')]: 'std:ocio' } }),
+        withTags({ nameRules: { [nameKey('Ipsum')]: 'ENTERTAINMENT' } }),
       ),
     ).toEqual([]);
   });
@@ -194,7 +199,7 @@ describe('planPush skips (D-06)', () => {
 
 describe('planPush is resumable and pure (D-06)', () => {
   it('returns only the rest once some planned rows have a Tricount category', () => {
-    const legacy = withTags({ nameRules: { [nameKey('Lorem')]: 'std:ocio' } });
+    const legacy = withTags({ nameRules: { [nameKey('Lorem')]: 'ENTERTAINMENT' } });
     const entries = [
       entry({ id: 'a', description: 'Lorem' }),
       entry({ id: 'b', description: 'Lorem' }),
@@ -207,8 +212,8 @@ describe('planPush is resumable and pure (D-06)', () => {
 
   it('never changes its inputs', () => {
     const legacy = withTags({
-      nameRules: { [nameKey('Lorem')]: 'std:ocio' },
-      exceptions: { b: 'std:hogar' },
+      nameRules: { [nameKey('Lorem')]: 'ENTERTAINMENT' },
+      exceptions: { b: 'RENT_AND_UTILITIES' },
     });
     const rows = categorizeRows(
       normalize({

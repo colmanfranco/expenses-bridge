@@ -34,7 +34,7 @@ export function createCategory(tags: TagsData, category: Category): TagsData {
 
 // Delete a custom category (CAT-08, D-16): every rule and exception that points to it moves to
 // `targetId` (the explicit 'none' for Sin categoría, so the names do not fall back to keyword
-// suggestions) and the category is removed, all in one returned value. A std: id, 'none' or an id
+// suggestions) and the category is removed, all in one returned value. A predefined id, 'none' or an id
 // already gone is not in customCategories, so the tags come back unchanged (a double tap is a
 // no-op). Exceptions stay exceptions even when they now equal their name's rule (D-06). New maps
 // are built from own entries; the input is never touched.
@@ -53,7 +53,7 @@ export function deleteCategory(tags: TagsData, id: string, targetId: string): Ta
 }
 
 // Rename or recolor one custom category (CAT-07). Rules and exceptions store ids, so every pill
-// follows at once. A std: or unknown id is not in the list and the tags come back unchanged.
+// follows at once. A predefined or unknown id is not in the list and the tags come back unchanged.
 export function updateCategory(
   tags: TagsData,
   id: string,

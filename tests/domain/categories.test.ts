@@ -34,8 +34,16 @@ describe('validateCategoryLabel', () => {
     expect(validateCategoryLabel(`${'a'.repeat(40)}🐶`, [])).toBe('too-long');
   });
 
-  it.each(['ocio', ' OCIO ', 'Ócio 🎉'])('refuses %j as the predefined Ocio', (label) => {
-    expect(validateCategoryLabel(label, [])).toBe('taken');
+  it.each(['groceries', ' GROCERIES ', 'Rent and utilities', 'Food_and_drink 🍽️'])(
+    'refuses %j as a predefined code (D-22)',
+    (label) => {
+      expect(validateCategoryLabel(label, [])).toBe('taken');
+    },
+  );
+
+  // The former Spanish labels are ordinary text now (D-22).
+  it.each(['Supermercado', 'Regalos'])('accepts %j as a custom label', (label) => {
+    expect(validateCategoryLabel(label, [])).toBeNull();
   });
 
   it.each(['sin categoria', 'Sin Categoría'])(

@@ -2,8 +2,9 @@ import { z } from 'zod';
 import type { Snapshot } from './snapshot.ts';
 import { TOKEN_PATTERN } from './token.ts';
 
-// Upstream API.md "Standard categories" minus SHOPPING and INSURANCE, which the app never writes
-// (D-14).
+// All of upstream API.md's "Standard categories" (D-22): the app's predefined categories are these
+// codes themselves, so every one is writable. OTHER with empty custom text is the built-in category
+// OTHER; OTHER with text is a custom category.
 export const WRITABLE_CATEGORIES = [
   'GROCERIES',
   'FOOD_AND_DRINK',
@@ -12,6 +13,8 @@ export const WRITABLE_CATEGORIES = [
   'ENTERTAINMENT',
   'HEALTHCARE',
   'RENT_AND_UTILITIES',
+  'SHOPPING',
+  'INSURANCE',
   'OTHER',
   'UNCATEGORIZED',
 ] as const;
@@ -50,9 +53,6 @@ export const categoryWriteSchema = z
   })
   .refine((write) => write.category === 'OTHER' || write.categoryCustom === '', {
     message: 'custom text only with OTHER',
-  })
-  .refine((write) => write.category !== 'OTHER' || write.categoryCustom !== '', {
-    message: 'OTHER needs a label',
   });
 
 export type CategoryWrite = z.infer<typeof categoryWriteSchema>;

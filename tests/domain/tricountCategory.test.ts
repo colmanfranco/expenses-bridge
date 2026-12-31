@@ -9,12 +9,7 @@ import {
   UNCATEGORIZED_ID,
   validateCategoryLabel,
 } from '../../src/domain/categories.ts';
-import {
-  categorizeRows,
-  resolveContext,
-  TRICOUNT_MAP,
-  tricountCategoryId,
-} from '../../src/domain/categorize.ts';
+import { categorizeRows, resolveContext, tricountCategoryId } from '../../src/domain/categorize.ts';
 import { fnv1a } from '../../src/domain/hash.ts';
 import { normalize } from '../../src/domain/normalize.ts';
 import {
@@ -49,20 +44,14 @@ describe('toTricount is the exact inverse of the read mapping (D-09, D-10)', () 
     expect(readBack(UNCATEGORIZED_ID, 'Sin categoría')).toBeNull();
   });
 
-  it('writes a category that has a Tricount type as that type with empty custom text', () => {
-    expect(toTricount('std:supermercado', 'Supermercado')).toEqual({
+  it('writes a predefined category as its own code with empty custom text', () => {
+    expect(toTricount('GROCERIES', 'GROCERIES')).toEqual({
       category: 'GROCERIES',
       categoryCustom: '',
     });
   });
 
-  it('writes predefined categories without a type and custom categories as OTHER with the label', () => {
-    expect(toTricount('std:regalos', 'Regalos')).toEqual({
-      category: 'OTHER',
-      categoryCustom: 'Regalos',
-    });
-    expect(toTricount('std:deporte', 'Deporte').category).toBe('OTHER');
-    expect(toTricount('std:otros', 'Otros').category).toBe('OTHER');
+  it('writes a custom category as OTHER with the label', () => {
     expect(toTricount(MASCOTAS.id, MASCOTAS.label)).toEqual({
       category: 'OTHER',
       categoryCustom: 'Mascotas',
@@ -79,15 +68,10 @@ describe('toTricount is the exact inverse of the read mapping (D-09, D-10)', () 
     }
   });
 
-  it('has no duplicate id in TRICOUNT_MAP, so the inverse is a function (Pitfall 8)', () => {
-    const ids = Object.values(TRICOUNT_MAP);
-    expect(new Set(ids).size).toBe(ids.length);
-  });
-
-  it('reads (OTHER, "Supermercado") and (GROCERIES, "") as the same category (Pitfall 8)', () => {
-    const asText = tricountCategoryId({ standard: 'OTHER', custom: 'Supermercado' }, byLabel);
+  it('reads (OTHER, "groceries") and (GROCERIES, "") as the same category (Pitfall 8)', () => {
+    const asText = tricountCategoryId({ standard: 'OTHER', custom: 'groceries' }, byLabel);
     const asType = tricountCategoryId({ standard: 'GROCERIES', custom: '' }, byLabel);
-    expect(asText).toBe('std:supermercado');
+    expect(asText).toBe('GROCERIES');
     expect(asType).toBe(asText);
   });
 });
@@ -100,31 +84,33 @@ describe('custom text is read only under OTHER or an empty type (SPIKE App displ
   const read = (standard: string, custom: string) =>
     tricountCategoryId({ standard, custom }, byLabel);
 
-  it('reads GROCERIES over the leftover custom text "PRUEBA-1" as Supermercado', () => {
-    expect(read('GROCERIES', 'PRUEBA-1')).toBe('std:supermercado');
+  it('reads GROCERIES over the leftover custom text "PRUEBA-1" as GROCERIES', () => {
+    expect(read('GROCERIES', 'PRUEBA-1')).toBe('GROCERIES');
   });
 
   it('ignores leftover text even when it matches a predefined or custom label', () => {
-    expect(read('GROCERIES', 'Regalos')).toBe('std:supermercado');
-    expect(read('TRANSPORT', 'Mascotas')).toBe('std:transporte');
-    expect(read('GROCERIES', 'Ocio 🎉')).toBe('std:supermercado');
+    expect(read('GROCERIES', 'Entertainment')).toBe('GROCERIES');
+    expect(read('TRANSPORT', 'Mascotas')).toBe('TRANSPORT');
+    expect(read('GROCERIES', 'Entertainment 🎉')).toBe('GROCERIES');
   });
 
   it('keeps reading the custom text of OTHER and of an empty type (the custom-text shape)', () => {
-    expect(read('OTHER', 'Regalos')).toBe('std:regalos');
+    expect(read('OTHER', 'Entertainment')).toBe('ENTERTAINMENT');
     expect(read('OTHER', 'Mascotas')).toBe(MASCOTAS.id);
-    expect(read('', 'Regalos')).toBe('std:regalos');
+    expect(read('', 'Entertainment')).toBe('ENTERTAINMENT');
+    // A former Spanish label is ordinary text now, so it reads as none without such a custom category.
+    expect(read('OTHER', 'Regalos')).toBeNull();
   });
 
   it('ignores leftover custom text under UNCATEGORIZED, as the Tricount app shows no category there', () => {
-    expect(read('UNCATEGORIZED', 'Regalos')).toBeNull();
+    expect(read('UNCATEGORIZED', 'Entertainment')).toBeNull();
     expect(read('UNCATEGORIZED', 'Mascotas')).toBeNull();
     expect(read('UNCATEGORIZED', 'PRUEBA-1')).toBeNull();
   });
 
-  it('ignores custom text under the built-in types TRICOUNT_MAP leaves unmapped, and under unknown types', () => {
-    expect(read('SHOPPING', 'Regalos')).toBeNull();
-    expect(read('INSURANCE', 'Mascotas')).toBeNull();
+  it('reads leftover text under SHOPPING and INSURANCE as those codes, and ignores it under unknown types', () => {
+    expect(read('SHOPPING', 'Regalos')).toBe('SHOPPING');
+    expect(read('INSURANCE', 'Mascotas')).toBe('INSURANCE');
     expect(read('WEIRD', 'Regalos')).toBeNull();
   });
 
@@ -136,10 +122,12 @@ describe('custom text is read only under OTHER or an empty type (SPIKE App displ
   };
   const leftovers = ['', 'PRUEBA-1', ...[...PREDEFINED_CATEGORIES, MASCOTAS].map((c) => c.label)];
 
+  // OTHER plus non-empty leftover text reads as that text's category (Task 4 keeps OTHER from being
+  // written over text), so OTHER is checked over no leftover only.
   it.each([...PREDEFINED_CATEGORIES, MASCOTAS])(
     'writes $label and reads it back as the same category over any leftover custom text',
     ({ id, label }) => {
-      for (const leftover of leftovers) {
+      for (const leftover of id === 'OTHER' ? [''] : leftovers) {
         expect(
           tricountCategoryId(stored(id, label, leftover), byLabel),
           `leftover ${leftover}`,
@@ -219,7 +207,7 @@ describe('deriveCustomCategories (D-11, RESEARCH Pitfall 9)', () => {
     expect(
       deriveCustomCategories(
         rowsOf([
-          typed('a', 'Supermercado'),
+          typed('a', 'GROCERIES'),
           typed('b', '🐶'),
           typed('c', 'Sin categoría'),
           typed('d', '  '),
@@ -404,11 +392,12 @@ describe('rewriteForCategory', () => {
     expect(only(UNCATEGORIZED_ID, '')).toEqual([
       { entryId: 'a', category: 'UNCATEGORIZED', categoryCustom: '' },
     ]);
-    expect(only('std:supermercado', 'Supermercado')).toEqual([
+    expect(only('GROCERIES', 'GROCERIES')).toEqual([
       { entryId: 'a', category: 'GROCERIES', categoryCustom: '' },
     ]);
-    expect(only('std:regalos', 'Regalos')).toEqual([
-      { entryId: 'a', category: 'OTHER', categoryCustom: 'Regalos' },
+    // The delete dialog never offers OTHER (D-22 answer 1); the pair is still the built-in OTHER.
+    expect(only('OTHER', 'OTHER')).toEqual([
+      { entryId: 'a', category: 'OTHER', categoryCustom: '' },
     ]);
     expect(only('cus:plantas', 'Plantas')).toEqual([
       { entryId: 'a', category: 'OTHER', categoryCustom: 'Plantas' },
@@ -471,7 +460,7 @@ describe('Tricount built-in categories, 1-to-1 (D-22)', () => {
       'UNCATEGORIZED',
       'none',
       'cus:x',
-      'std:supermercado',
+      'Supermercado',
       'constructor',
       '__proto__',
     ]) {

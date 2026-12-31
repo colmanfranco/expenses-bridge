@@ -10,7 +10,6 @@ import {
   resolveContext,
   scopeCount,
   storedCategoryId,
-  TRICOUNT_MAP,
   tricountCategoryId,
   writeSetForName,
 } from '../../src/domain/categorize.ts';
@@ -50,16 +49,16 @@ function rowsOf(entries: Entry[]): LedgerRow[] {
 describe('predefined catalog (CAT-01)', () => {
   it('ships exactly the 10 predefined ids in catalog order', () => {
     expect(PREDEFINED_CATEGORIES.map((c) => c.id)).toEqual([
-      'std:transporte',
-      'std:viajes-alojamiento',
-      'std:ocio',
-      'std:regalos',
-      'std:supermercado',
-      'std:restaurantes',
-      'std:hogar',
-      'std:deporte',
-      'std:salud',
-      'std:otros',
+      'GROCERIES',
+      'FOOD_AND_DRINK',
+      'TRANSPORT',
+      'TRAVEL',
+      'ENTERTAINMENT',
+      'HEALTHCARE',
+      'RENT_AND_UTILITIES',
+      'SHOPPING',
+      'INSURANCE',
+      'OTHER',
     ]);
   });
 });
@@ -67,8 +66,8 @@ describe('predefined catalog (CAT-01)', () => {
 // Local tags as a Phase 2 device may still hold them (they are only push input now, D-06).
 const LEGACY_TAGS: TagsData = {
   ...EMPTY_TAGS,
-  nameRules: { [nameKey('Lorem')]: 'std:ocio' },
-  exceptions: { a: 'std:salud' },
+  nameRules: { [nameKey('Lorem')]: 'ENTERTAINMENT' },
+  exceptions: { a: 'HEALTHCARE' },
 };
 
 describe('categorizeRows reads the category Tricount stores (D-01, D-07, CAT-04)', () => {
@@ -81,8 +80,8 @@ describe('categorizeRows reads the category Tricount stores (D-01, D-07, CAT-04)
   it('gives each row the category Tricount stores for it, whatever the local rules and exceptions say', () => {
     for (const tags of [EMPTY_TAGS, LEGACY_TAGS]) {
       expect(categorizeRows(rows, tags).map((r) => [r.id, r.categoryId, r.source])).toEqual([
-        ['a', 'std:transporte', 'tricount'],
-        ['b', 'std:ocio', 'tricount'],
+        ['a', 'TRANSPORT', 'tricount'],
+        ['b', 'ENTERTAINMENT', 'tricount'],
         ['c', 'none', 'none'],
       ]);
     }
@@ -99,7 +98,7 @@ describe('categorizeRows reads the category Tricount stores (D-01, D-07, CAT-04)
   it('resolves a row that only shows up in a later snapshot', () => {
     const later = rowsOf([entry({ id: 'd', description: 'LOREM', category: 'HEALTHCARE' })]);
     expect(categorizeRows(later, EMPTY_TAGS)[0]).toMatchObject({
-      categoryId: 'std:salud',
+      categoryId: 'HEALTHCARE',
       source: 'tricount',
     });
   });
@@ -130,7 +129,7 @@ describe('categorizeRows reads the category Tricount stores (D-01, D-07, CAT-04)
     expect(byId.get('e-07')?.source).not.toBe('tricount');
     const settled = rowsOf([entry({ id: 's', status: 'SETTLED', category: 'GROCERIES' })]);
     expect(categorizeRows(settled, EMPTY_TAGS)[0]).toMatchObject({
-      categoryId: 'std:supermercado',
+      categoryId: 'GROCERIES',
       source: 'tricount',
     });
   });
@@ -178,9 +177,9 @@ describe('historySuggestions (D-03, D-04, SYNC-03, RESEARCH Pitfall 13)', () => 
       ...stored('h', 'Mercadona', 'RENT_AND_UTILITIES', 3, '2026-12-09'),
       entry({ id: 'new', description: 'Mercadona', date: '2026-12-10 10:00:00.000000' }),
     ];
-    expect(suggestionOf(entries, 'Mercadona')).toBe('std:supermercado');
+    expect(suggestionOf(entries, 'Mercadona')).toBe('GROCERIES');
     const resolved = categorizeRows(rowsOf(entries), EMPTY_TAGS).find((r) => r.id === 'new');
-    expect(resolved).toMatchObject({ categoryId: 'std:supermercado', source: 'suggestion' });
+    expect(resolved).toMatchObject({ categoryId: 'GROCERIES', source: 'suggestion' });
   });
 
   it('breaks a tie by the category whose newest expense is newer', () => {
@@ -188,19 +187,20 @@ describe('historySuggestions (D-03, D-04, SYNC-03, RESEARCH Pitfall 13)', () => 
       ...stored('s', 'Lorem', 'GROCERIES', 10, '2026-12-05'),
       ...stored('h', 'Lorem', 'RENT_AND_UTILITIES', 10, '2026-12-06'),
     ];
-    expect(suggestionOf(entries)).toBe('std:hogar');
+    expect(suggestionOf(entries)).toBe('RENT_AND_UTILITIES');
     const flipped = [
       ...stored('s', 'Lorem', 'GROCERIES', 10, '2026-12-07'),
       ...stored('h', 'Lorem', 'RENT_AND_UTILITIES', 10, '2026-12-06'),
     ];
-    expect(suggestionOf(flipped)).toBe('std:supermercado');
+    expect(suggestionOf(flipped)).toBe('GROCERIES');
   });
 
   it('breaks a tie of equal newest rows by the smaller category id, whichever row comes first', () => {
     const grocery = stored('s', 'Lorem', 'GROCERIES', 2, '2026-12-05');
     const home = stored('h', 'Lorem', 'RENT_AND_UTILITIES', 2, '2026-12-05');
-    expect(suggestionOf([...grocery, ...home])).toBe('std:hogar');
-    expect(suggestionOf([...home, ...grocery])).toBe('std:hogar');
+    // Code-point order: 'GROCERIES' < 'RENT_AND_UTILITIES'.
+    expect(suggestionOf([...grocery, ...home])).toBe('GROCERIES');
+    expect(suggestionOf([...home, ...grocery])).toBe('GROCERIES');
   });
 
   it('never changes with the row order', () => {
@@ -210,7 +210,7 @@ describe('historySuggestions (D-03, D-04, SYNC-03, RESEARCH Pitfall 13)', () => 
       ...stored('t', 'Lorem', 'TRANSPORT', 3, '2026-12-04'),
     ];
     const expected = suggestionOf(entries);
-    expect(expected).toBe('std:hogar');
+    expect(expected).toBe('GROCERIES');
     // Deterministic shuffles: rotations and the reverse of the list.
     for (let shift = 0; shift < entries.length; shift++) {
       const rotated = [...entries.slice(shift), ...entries.slice(0, shift)];
@@ -219,13 +219,13 @@ describe('historySuggestions (D-03, D-04, SYNC-03, RESEARCH Pitfall 13)', () => 
     }
   });
 
-  it('counts (OTHER, "Supermercado") and (GROCERIES, "") as the same category', () => {
+  it('counts (OTHER, "groceries") and (GROCERIES, "") as the same category', () => {
     const entries = [
-      entry({ id: 'a', description: 'Lorem', category: 'OTHER', categoryCustom: 'Supermercado' }),
+      entry({ id: 'a', description: 'Lorem', category: 'OTHER', categoryCustom: 'groceries' }),
       entry({ id: 'b', description: 'Lorem', category: 'GROCERIES' }),
       entry({ id: 'c', description: 'Lorem', category: 'RENT_AND_UTILITIES' }),
     ];
-    expect(suggestionOf(entries)).toBe('std:supermercado');
+    expect(suggestionOf(entries)).toBe('GROCERIES');
   });
 
   it('matches a name ignoring case, accents and spaces, and keeps other names apart', () => {
@@ -234,8 +234,8 @@ describe('historySuggestions (D-03, D-04, SYNC-03, RESEARCH Pitfall 13)', () => 
       entry({ id: 'b', description: 'Ipsum', category: 'GROCERIES' }),
     ];
     const history = historySuggestions(rowsOf(entries), byLabel);
-    expect(history.get(nameKey('LOREM'))).toBe('std:transporte');
-    expect(history.get(nameKey('Ipsum'))).toBe('std:supermercado');
+    expect(history.get(nameKey('LOREM'))).toBe('TRANSPORT');
+    expect(history.get(nameKey('Ipsum'))).toBe('GROCERIES');
     expect(history.get(nameKey('Dolor'))).toBeUndefined();
   });
 
@@ -244,7 +244,7 @@ describe('historySuggestions (D-03, D-04, SYNC-03, RESEARCH Pitfall 13)', () => 
       entry({ id: 'a', description: 'Lorem', typeTransaction: 'INCOME', category: 'GROCERIES' }),
       entry({ id: 'b', description: 'Lorem', typeTransaction: 'BALANCE', category: 'GROCERIES' }),
       entry({ id: 'c', description: 'Lorem', category: 'UNCATEGORIZED' }),
-      entry({ id: 'd', description: 'Lorem', category: 'SHOPPING' }),
+      entry({ id: 'd', description: 'Lorem', category: 'WEIRD' }),
       entry({ id: 'e', description: 'Lorem', category: '' }),
     ];
     expect(historySuggestions(rowsOf(entries), byLabel).size).toBe(0);
@@ -254,7 +254,7 @@ describe('historySuggestions (D-03, D-04, SYNC-03, RESEARCH Pitfall 13)', () => 
     const entries = [
       entry({ id: 'a', description: 'Lorem', status: 'SETTLED', category: 'HEALTHCARE' }),
     ];
-    expect(suggestionOf(entries)).toBe('std:salud');
+    expect(suggestionOf(entries)).toBe('HEALTHCARE');
   });
 
   it('reads a custom label through the live custom categories', () => {
@@ -279,10 +279,10 @@ describe('historySuggestions (D-03, D-04, SYNC-03, RESEARCH Pitfall 13)', () => 
       EMPTY_TAGS,
     );
     expect(resolved.map((r) => [r.id, r.categoryId, r.source])).toEqual([
-      ['a', 'std:supermercado', 'tricount'],
-      ['b', 'std:supermercado', 'tricount'],
-      ['c', 'std:transporte', 'tricount'],
-      ['d', 'std:supermercado', 'suggestion'],
+      ['a', 'GROCERIES', 'tricount'],
+      ['b', 'GROCERIES', 'tricount'],
+      ['c', 'TRANSPORT', 'tricount'],
+      ['d', 'GROCERIES', 'suggestion'],
     ]);
   });
 
@@ -295,7 +295,7 @@ describe('historySuggestions (D-03, D-04, SYNC-03, RESEARCH Pitfall 13)', () => 
       ]),
       EMPTY_TAGS,
     );
-    expect(resolved[1]).toMatchObject({ categoryId: 'std:supermercado', source: 'suggestion' });
+    expect(resolved[1]).toMatchObject({ categoryId: 'GROCERIES', source: 'suggestion' });
     expect(storedCategoryId(resolved[1] as CategorizedRow)).toBeNull();
   });
 });
@@ -338,14 +338,16 @@ describe('Tricount category (D-01, D-04, D-14, D-15)', () => {
   };
 
   it.each([
-    ['GROCERIES', 'std:supermercado'],
-    ['FOOD_AND_DRINK', 'std:restaurantes'],
-    ['TRANSPORT', 'std:transporte'],
-    ['TRAVEL', 'std:viajes-alojamiento'],
-    ['ENTERTAINMENT', 'std:ocio'],
-    ['HEALTHCARE', 'std:salud'],
-    ['RENT_AND_UTILITIES', 'std:hogar'],
-  ])('maps %s to %s with source tricount, whatever the local tags say', (standard, id) => {
+    ['GROCERIES', 'GROCERIES'],
+    ['FOOD_AND_DRINK', 'FOOD_AND_DRINK'],
+    ['TRANSPORT', 'TRANSPORT'],
+    ['TRAVEL', 'TRAVEL'],
+    ['ENTERTAINMENT', 'ENTERTAINMENT'],
+    ['HEALTHCARE', 'HEALTHCARE'],
+    ['RENT_AND_UTILITIES', 'RENT_AND_UTILITIES'],
+    ['SHOPPING', 'SHOPPING'],
+    ['INSURANCE', 'INSURANCE'],
+  ])('reads %s as %s with source tricount, whatever the local tags say', (standard, id) => {
     expect(resolveOne(standard)).toMatchObject({ categoryId: id, source: 'tricount' });
     expect(resolveOne(standard, '', LEGACY_TAGS)).toMatchObject({
       categoryId: id,
@@ -353,7 +355,15 @@ describe('Tricount category (D-01, D-04, D-14, D-15)', () => {
     });
   });
 
-  it.each(['UNCATEGORIZED', 'SHOPPING', 'INSURANCE', 'OTHER', 'WEIRD', ''])(
+  it('reads OTHER with no custom text as the category OTHER (D-22)', () => {
+    expect(resolveOne('OTHER')).toMatchObject({ categoryId: 'OTHER', source: 'tricount' });
+    expect(resolveOne('OTHER', '', LEGACY_TAGS)).toMatchObject({
+      categoryId: 'OTHER',
+      source: 'tricount',
+    });
+  });
+
+  it.each(['UNCATEGORIZED', 'WEIRD', ''])(
     'reads %j with no custom text as no stored category',
     (standard) => {
       expect(resolveOne(standard)).toMatchObject({ categoryId: 'none', source: 'none' });
@@ -365,45 +375,38 @@ describe('Tricount category (D-01, D-04, D-14, D-15)', () => {
     },
   );
 
-  it('leaves SHOPPING, INSURANCE, OTHER and UNCATEGORIZED out of the table (D-15)', () => {
-    for (const key of ['SHOPPING', 'INSURANCE', 'OTHER', 'UNCATEGORIZED']) {
-      expect(Object.hasOwn(TRICOUNT_MAP, key)).toBe(false);
-    }
-  });
-
   it('matches custom text to a predefined label ignoring case, accents, emoji and spaces', () => {
-    expect(resolveOne('OTHER', 'Ocio 🎉')).toMatchObject({
-      categoryId: 'std:ocio',
+    expect(resolveOne('OTHER', 'Entertainment 🎉')).toMatchObject({
+      categoryId: 'ENTERTAINMENT',
       source: 'tricount',
     });
-    expect(resolveOne('OTHER', '  OCIO ')).toMatchObject({
-      categoryId: 'std:ocio',
+    expect(resolveOne('OTHER', '  ENTERTAINMENT ')).toMatchObject({
+      categoryId: 'ENTERTAINMENT',
       source: 'tricount',
     });
   });
 
   it('lets a mapped built-in type win over leftover custom text, as the Tricount app shows it (D-20)', () => {
-    expect(resolveOne('GROCERIES', 'Ocio')).toMatchObject({
-      categoryId: 'std:supermercado',
+    expect(resolveOne('GROCERIES', 'Entertainment')).toMatchObject({
+      categoryId: 'GROCERIES',
       source: 'tricount',
     });
     expect(resolveOne('GROCERIES', 'PRUEBA-1')).toMatchObject({
-      categoryId: 'std:supermercado',
+      categoryId: 'GROCERIES',
       source: 'tricount',
     });
-    expect(resolveOne('OTHER', 'Ocio')).toMatchObject({
-      categoryId: 'std:ocio',
+    expect(resolveOne('OTHER', 'Entertainment')).toMatchObject({
+      categoryId: 'ENTERTAINMENT',
       source: 'tricount',
     });
-    expect(resolveOne('OTHER', 'Regalos')).toMatchObject({
-      categoryId: 'std:regalos',
-      source: 'tricount',
-    });
+    // A former Spanish label is ordinary custom text now, so with no such custom category it reads
+    // as none (D-22).
+    expect(resolveOne('OTHER', 'Regalos')).toMatchObject({ categoryId: 'none', source: 'none' });
   });
 
   it('falls back to the enum when the custom text matches no label', () => {
     expect(resolveOne('GROCERIES', 'Nada parecido')).toMatchObject({
-      categoryId: 'std:supermercado',
+      categoryId: 'GROCERIES',
       source: 'tricount',
     });
   });
@@ -429,8 +432,8 @@ describe('Tricount category (D-01, D-04, D-14, D-15)', () => {
       entry({ id: 'b', description: 'Lorem' }),
     ]);
     const resolved = categorizeRows(rows, LEGACY_TAGS);
-    expect(resolved[0]).toMatchObject({ categoryId: 'std:transporte', source: 'tricount' });
-    expect(resolved[1]).toMatchObject({ categoryId: 'std:transporte', source: 'suggestion' });
+    expect(resolved[0]).toMatchObject({ categoryId: 'TRANSPORT', source: 'tricount' });
+    expect(resolved[1]).toMatchObject({ categoryId: 'TRANSPORT', source: 'suggestion' });
     expect(scopeCount(resolved, nameKey('Lorem'))).toBe(2);
   });
 
@@ -452,7 +455,7 @@ describe('keyword suggestion level (CAT-05, D-04)', () => {
 
   it('gives a name with no stored category anywhere its keyword id with source suggestion', () => {
     expect(resolveOne('Mercadona')).toMatchObject({
-      categoryId: 'std:supermercado',
+      categoryId: 'GROCERIES',
       source: 'suggestion',
     });
   });
@@ -463,7 +466,7 @@ describe('keyword suggestion level (CAT-05, D-04)', () => {
 
   it('sits below a Tricount category', () => {
     expect(resolveOne('Mercadona', EMPTY_TAGS, 'TRANSPORT')).toMatchObject({
-      categoryId: 'std:transporte',
+      categoryId: 'TRANSPORT',
       source: 'tricount',
     });
   });
@@ -474,7 +477,7 @@ describe('keyword suggestion level (CAT-05, D-04)', () => {
       entry({ id: 'b', description: 'Mercadona' }),
     ]);
     expect(categorizeRows(rows, EMPTY_TAGS)[1]).toMatchObject({
-      categoryId: 'std:transporte',
+      categoryId: 'TRANSPORT',
       source: 'suggestion',
     });
   });
@@ -482,11 +485,11 @@ describe('keyword suggestion level (CAT-05, D-04)', () => {
   it('ignores local rules and exceptions', () => {
     const tags: TagsData = {
       ...EMPTY_TAGS,
-      nameRules: { [nameKey('Mercadona')]: 'std:ocio' },
-      exceptions: { 's-1': 'std:salud' },
+      nameRules: { [nameKey('Mercadona')]: 'ENTERTAINMENT' },
+      exceptions: { 's-1': 'HEALTHCARE' },
     };
     expect(resolveOne('Mercadona', tags)).toMatchObject({
-      categoryId: 'std:supermercado',
+      categoryId: 'GROCERIES',
       source: 'suggestion',
     });
   });
@@ -544,7 +547,7 @@ describe('pendingSuggestions (D-12, D-03)', () => {
       {
         nameKey: 'mercadona',
         label: 'Mercadona',
-        categoryId: 'std:supermercado',
+        categoryId: 'GROCERIES',
         count: 3,
         totalMinor: 1_575,
       },
@@ -593,8 +596,8 @@ describe('pendingSuggestions (D-12, D-03)', () => {
   it('leaves out a name with no history and no keyword, and ignores local rules and exceptions', () => {
     const legacy: TagsData = {
       ...EMPTY_TAGS,
-      nameRules: { [nameKey('Lorem')]: 'std:ocio' },
-      exceptions: { a: 'std:ocio' },
+      nameRules: { [nameKey('Lorem')]: 'ENTERTAINMENT' },
+      exceptions: { a: 'ENTERTAINMENT' },
     };
     expect(pending([entry({ id: 'a', description: 'Lorem' })])).toEqual([]);
     expect(pending([entry({ id: 'a', description: 'Lorem' })], legacy)).toEqual([]);
@@ -606,7 +609,7 @@ describe('pendingSuggestions (D-12, D-03)', () => {
         entry({ id: 'a', description: 'Lorem', category: 'FOOD_AND_DRINK' }),
         entry({ id: 'b', description: 'Lorem' }),
       ]),
-    ).toMatchObject([{ nameKey: 'lorem', categoryId: 'std:restaurantes', count: 1 }]);
+    ).toMatchObject([{ nameKey: 'lorem', categoryId: 'FOOD_AND_DRINK', count: 1 }]);
   });
 
   it('never lists income and settle-up rows', () => {
@@ -642,14 +645,14 @@ describe('categoryUsage', () => {
     const rows = rowsOf([
       entry({ id: 'a', description: 'Lorem', category: 'ENTERTAINMENT' }),
       entry({ id: 'b', description: 'Lorem' }),
-      entry({ id: 'c', description: 'Ipsum', category: 'OTHER', categoryCustom: 'Ocio' }),
+      entry({ id: 'c', description: 'Ipsum', category: 'OTHER', categoryCustom: 'ENTERTAINMENT' }),
       entry({ id: 'd', description: 'Mercadona' }),
       entry({ id: 'e', description: 'Otro', category: 'GROCERIES' }),
     ]);
     const usage = categoryUsage(categorizeRows(rows, EMPTY_TAGS));
-    expect(usage.get('std:ocio')).toBe(3);
-    expect(usage.get('std:supermercado')).toBe(2);
-    expect([...usage.keys()].sort()).toEqual(['std:ocio', 'std:supermercado']);
+    expect(usage.get('ENTERTAINMENT')).toBe(3);
+    expect(usage.get('GROCERIES')).toBe(2);
+    expect([...usage.keys()].sort()).toEqual(['ENTERTAINMENT', 'GROCERIES']);
   });
 
   it('ignores income rows and rows resolved to none, Sin categoría included', () => {
@@ -665,7 +668,7 @@ describe('categoryUsage', () => {
     const rows = rowsOf([
       entry({ id: 'a', description: 'Lorem', status: 'SETTLED', category: 'RENT_AND_UTILITIES' }),
     ]);
-    expect(categoryUsage(categorizeRows(rows, EMPTY_TAGS)).get('std:hogar')).toBe(1);
+    expect(categoryUsage(categorizeRows(rows, EMPTY_TAGS)).get('RENT_AND_UTILITIES')).toBe(1);
   });
 });
 
@@ -675,14 +678,14 @@ describe('storedCategoryId', () => {
       entry({ id: 'a', description: 'Lorem', category: 'GROCERIES' }),
       entry({ id: 'b', description: 'Mercadona' }),
       entry({ id: 'c', description: 'Dolor' }),
-      entry({ id: 'd', description: 'Sit', category: 'OTHER', categoryCustom: 'Ocio' }),
+      entry({ id: 'd', description: 'Sit', category: 'OTHER', categoryCustom: 'ENTERTAINMENT' }),
     ]),
     LEGACY_TAGS,
   );
 
   it('is the category id when Tricount stores the category', () => {
-    expect(storedCategoryId(rows[0] as CategorizedRow)).toBe('std:supermercado');
-    expect(storedCategoryId(rows[3] as CategorizedRow)).toBe('std:ocio');
+    expect(storedCategoryId(rows[0] as CategorizedRow)).toBe('GROCERIES');
+    expect(storedCategoryId(rows[3] as CategorizedRow)).toBe('ENTERTAINMENT');
   });
 
   it('is null when the category is only a suggestion', () => {
@@ -710,7 +713,7 @@ describe('writeSetForName (D-01, D-02, Pitfall 12)', () => {
       ]),
       EMPTY_TAGS,
     );
-    expect(ids(writeSetForName(rows, lorem, 'std:ocio'))).toEqual([
+    expect(ids(writeSetForName(rows, lorem, 'ENTERTAINMENT'))).toEqual([
       'none-1',
       'other-cat',
       'settled',
@@ -727,7 +730,7 @@ describe('writeSetForName (D-01, D-02, Pitfall 12)', () => {
       ]),
       EMPTY_TAGS,
     );
-    expect(ids(writeSetForName(rows, lorem, 'std:ocio'))).toEqual(['keep']);
+    expect(ids(writeSetForName(rows, lorem, 'ENTERTAINMENT'))).toEqual(['keep']);
   });
 
   it("with target 'none' leaves out rows without a Tricount category and keeps the others", () => {
@@ -749,8 +752,8 @@ describe('writeSetForName (D-01, D-02, Pitfall 12)', () => {
       ]),
       EMPTY_TAGS,
     );
-    expect(rows[1]).toMatchObject({ categoryId: 'std:ocio', source: 'suggestion' });
-    expect(ids(writeSetForName(rows, lorem, 'std:ocio'))).toEqual(['suggested']);
+    expect(rows[1]).toMatchObject({ categoryId: 'ENTERTAINMENT', source: 'suggestion' });
+    expect(ids(writeSetForName(rows, lorem, 'ENTERTAINMENT'))).toEqual(['suggested']);
   });
 
   it('is empty when every row of the name already sits on the target', () => {
@@ -758,6 +761,6 @@ describe('writeSetForName (D-01, D-02, Pitfall 12)', () => {
       rowsOf([entry({ id: 'a', description: 'Lorem', category: 'ENTERTAINMENT' })]),
       EMPTY_TAGS,
     );
-    expect(writeSetForName(rows, lorem, 'std:ocio')).toEqual([]);
+    expect(writeSetForName(rows, lorem, 'ENTERTAINMENT')).toEqual([]);
   });
 });

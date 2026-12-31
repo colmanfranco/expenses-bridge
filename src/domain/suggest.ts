@@ -1,6 +1,7 @@
-// Keyword suggestions for untagged names (CAT-05, D-10, D-13, D-14). The table is committed in a
-// public repository, so it holds shop and brand names and generic words only, never a name taken
-// from a real tricount (D-14); it is tuned against the git-ignored snapshot locally.
+// Keyword suggestions for untagged names (CAT-05, D-10, D-13, D-14). The rules target Tricount's codes
+// (D-22); the keywords of the former Otros category suggest SHOPPING (D-22 answer 2). The table is
+// committed in a public repository, so it holds shop and brand names and generic words only, never a
+// name taken from a real tricount (D-14); it is tuned against the git-ignored snapshot locally.
 //
 // Shape of a keyword: lower-case ASCII letters, digits and single spaces (names go through
 // `nameKey`, which removes accents), with an optional trailing '*'. A plain keyword matches whole
@@ -12,7 +13,7 @@ export type SuggestionRule = { categoryId: string; keywords: readonly string[] }
 
 export const SUGGESTION_RULES: readonly SuggestionRule[] = Object.freeze([
   {
-    categoryId: 'std:viajes-alojamiento',
+    categoryId: 'TRAVEL',
     keywords: [
       'hotel',
       'hostal',
@@ -36,7 +37,7 @@ export const SUGGESTION_RULES: readonly SuggestionRule[] = Object.freeze([
     ],
   },
   {
-    categoryId: 'std:transporte',
+    categoryId: 'TRANSPORT',
     keywords: [
       'taxi*',
       'alibus',
@@ -65,28 +66,11 @@ export const SUGGESTION_RULES: readonly SuggestionRule[] = Object.freeze([
     ],
   },
   {
-    categoryId: 'std:salud',
+    categoryId: 'HEALTHCARE',
     keywords: ['farmacia', 'medico', 'dentista', 'hospital', 'clinica', 'fisio*', 'optica'],
   },
   {
-    categoryId: 'std:deporte',
-    keywords: [
-      'gimnasio',
-      'gym',
-      'basquet',
-      'nike',
-      'garmin',
-      'maurten',
-      'decathlon',
-      'padel',
-      'futbol',
-      'piscina',
-      'yoga',
-      'pilates',
-    ],
-  },
-  {
-    categoryId: 'std:ocio',
+    categoryId: 'ENTERTAINMENT',
     keywords: [
       'cine',
       'teatro',
@@ -106,11 +90,7 @@ export const SUGGESTION_RULES: readonly SuggestionRule[] = Object.freeze([
     ],
   },
   {
-    categoryId: 'std:regalos',
-    keywords: ['regal*', 'cumple*', 'boda', 'aniversario'],
-  },
-  {
-    categoryId: 'std:hogar',
+    categoryId: 'RENT_AND_UTILITIES',
     keywords: [
       'alquiler',
       'luz',
@@ -133,7 +113,7 @@ export const SUGGESTION_RULES: readonly SuggestionRule[] = Object.freeze([
     ],
   },
   {
-    categoryId: 'std:restaurantes',
+    categoryId: 'FOOD_AND_DRINK',
     keywords: [
       'restaurante',
       'restaurant',
@@ -186,7 +166,7 @@ export const SUGGESTION_RULES: readonly SuggestionRule[] = Object.freeze([
     ],
   },
   {
-    categoryId: 'std:supermercado',
+    categoryId: 'GROCERIES',
     keywords: [
       'mercad*',
       'merca',
@@ -222,7 +202,7 @@ export const SUGGESTION_RULES: readonly SuggestionRule[] = Object.freeze([
     ],
   },
   {
-    categoryId: 'std:otros',
+    categoryId: 'SHOPPING',
     keywords: ['temu', 'amazon', 'aliexpress', 'zara', 'shein', 'ropa*', 'ropit*', 'mediamarkt'],
   },
 ]);

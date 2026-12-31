@@ -213,9 +213,6 @@ describe('category write hardening', () => {
 
     const invalid: [string, unknown][] = [
       ['an extra field', { ...write('e-12', 'GROCERIES'), amount: '1.00' }],
-      ['category SHOPPING', write('e-12', 'SHOPPING')],
-      ['category INSURANCE', write('e-12', 'INSURANCE')],
-      ['OTHER with blank text', write('e-12', 'OTHER', '   ')],
       ['a built-in category with text', write('e-12', 'GROCERIES', 'Regalos')],
       ['a control character', write('e-12', 'OTHER', 'a\u0007b')],
       ['41 code points', write('e-12', 'OTHER', 'x'.repeat(41))],
@@ -289,11 +286,14 @@ describe('category write hardening', () => {
       expect(s.calls).toHaveLength(0);
     });
 
-    it('still refuses OTHER with a whitespace-only label', async () => {
+    it('sends whitespace-only OTHER as OTHER with empty text (D-22)', async () => {
       const s = setup();
       const response = await s.post(write('e-12', 'OTHER', '   '));
-      expect(response.status).toBe(400);
-      expect(s.calls).toHaveLength(0);
+      expect(response.status).toBe(200);
+      expect(JSON.parse(String(s.puts()[0]?.init?.body))).toEqual({
+        category: 'OTHER',
+        category_custom: '',
+      });
     });
 
     it('treats whitespace-only custom text with a predefined category as empty', async () => {
@@ -515,7 +515,7 @@ describe('category write hardening', () => {
         [{ put: status(429) }, write('e-12', 'GROCERIES')],
         [{ put: status(422) }, write('e-12', 'GROCERIES')],
         [{ put: () => new TypeError('fetch failed') }, write('e-12', 'GROCERIES')],
-        [{}, write('e-12', 'SHOPPING')],
+        [{}, write('e-12', 'WEIRD')],
         [{}, write('e-12', 'GROCERIES'), { 'Content-Type': 'text/plain' }],
       ];
       for (const [handlers, body, headers] of scenarios) {

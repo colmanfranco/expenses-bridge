@@ -1,7 +1,10 @@
+import type { WRITABLE_CATEGORIES } from '../../shared/categoryWrite.ts';
 import { labelKey } from './names.ts';
 
-// Category catalog (CAT-01). Labels and colors of the predefined categories are code constants;
-// custom categories (02-11) share the same `Category` type with a `cus:` id.
+// Category catalog (CAT-01, D-22). The predefined categories are Tricount's own built-in categories,
+// 1-to-1: the id and the label are Tricount's code, and the id is the value read from and written to
+// Tricount, so no table translates between the two. Colors are code constants; custom categories
+// (02-11) share the same `Category` type with a `cus:` id.
 
 // Order of the color picker in the UI-SPEC.
 export const PALETTE_IDS = [
@@ -26,18 +29,32 @@ export type Category = { id: string; label: string; color: PaletteId };
 // Reserved target for an explicit "Sin categoría" (D-16). It is never a manageable category.
 export const UNCATEGORIZED_ID = 'none';
 
-export const PREDEFINED_CATEGORIES: readonly Category[] = [
-  { id: 'std:transporte', label: 'Transporte', color: 'blue' },
-  { id: 'std:viajes-alojamiento', label: 'Viajes y alojamiento', color: 'cyan' },
-  { id: 'std:ocio', label: 'Ocio', color: 'purple' },
-  { id: 'std:regalos', label: 'Regalos', color: 'pink' },
-  { id: 'std:supermercado', label: 'Supermercado', color: 'green' },
-  { id: 'std:restaurantes', label: 'Restaurantes', color: 'orange' },
-  { id: 'std:hogar', label: 'Hogar', color: 'amber' },
-  { id: 'std:deporte', label: 'Deporte', color: 'lime' },
-  { id: 'std:salud', label: 'Salud', color: 'red' },
-  { id: 'std:otros', label: 'Otros', color: 'stone' },
+// Every writable Tricount value but UNCATEGORIZED, which is the reserved 'Sin categoría'
+// (UNCATEGORIZED_ID). Typed from the proxy allowlist, so the compiler checks each id against it.
+export type PredefinedId = Exclude<(typeof WRITABLE_CATEGORIES)[number], 'UNCATEGORIZED'>;
+
+export const PREDEFINED_CATEGORIES: readonly (Category & { id: PredefinedId })[] = [
+  { id: 'GROCERIES', label: 'GROCERIES', color: 'green' },
+  { id: 'FOOD_AND_DRINK', label: 'FOOD_AND_DRINK', color: 'orange' },
+  { id: 'TRANSPORT', label: 'TRANSPORT', color: 'blue' },
+  { id: 'TRAVEL', label: 'TRAVEL', color: 'cyan' },
+  { id: 'ENTERTAINMENT', label: 'ENTERTAINMENT', color: 'purple' },
+  { id: 'HEALTHCARE', label: 'HEALTHCARE', color: 'red' },
+  { id: 'RENT_AND_UTILITIES', label: 'RENT_AND_UTILITIES', color: 'amber' },
+  { id: 'SHOPPING', label: 'SHOPPING', color: 'pink' },
+  { id: 'INSURANCE', label: 'INSURANCE', color: 'indigo' },
+  { id: 'OTHER', label: 'OTHER', color: 'stone' },
 ];
+
+const PREDEFINED_IDS: ReadonlySet<string> = new Set(
+  PREDEFINED_CATEGORIES.map((category) => category.id),
+);
+
+// The only bridge to Tricount: a value is a predefined category when it is one of the ten codes. A
+// Set lookup, so prototype names ('constructor', '__proto__') are never one.
+export function isPredefinedId(id: string): id is PredefinedId {
+  return PREDEFINED_IDS.has(id);
+}
 
 // Bounds of a custom category, the same ones the stored schema enforces (tagsDataSchema): whatever
 // the writer produces, the validator accepts. The label is counted in code points.

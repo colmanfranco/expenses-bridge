@@ -1,6 +1,7 @@
 import { MAX_CUSTOM_TEXT, type WRITABLE_CATEGORIES } from '../../shared/categoryWrite.ts';
 import {
   type Category,
+  isPredefinedId,
   PALETTE_IDS,
   type PaletteId,
   PREDEFINED_CATEGORIES,
@@ -12,19 +13,20 @@ import {
   categorizeRows,
   showsCustomText,
   storedCategoryId,
-  TRICOUNT_MAP,
 } from './categorize.ts';
 import { fnv1a } from './hash.ts';
 import { labelKey } from './names.ts';
 import type { LedgerRow } from './normalize.ts';
 
-// The write mapping, the exact inverse of the read mapping (D-09, D-10). Derived from TRICOUNT_MAP
-// and never retyped, so the two cannot drift: a category id that has a Tricount type is written as
-// that type with no custom text. Everything else (predefined categories without a type, and every
-// custom category) is written as OTHER with the label as custom text, the only shape the Tricount
-// app displays as text (02.1-SPIKE.md "App display"). Sin categoría is UNCATEGORIZED.
-const ENUM_BY_ID: Readonly<Record<string, string>> = Object.freeze(
-  Object.fromEntries(Object.entries(TRICOUNT_MAP).map(([tricountType, id]) => [id, tricountType])),
+// The write of a category (D-22): a predefined category is written as its own Tricount code with no
+// custom text, since its id is that code; every custom category is written as OTHER with the label as
+// custom text, the only shape the Tricount app displays as text (02.1-SPIKE.md "App display").
+// Sin categoría is UNCATEGORIZED. No table translates between the two, so the read and the write
+// cannot drift.
+// Labels that read as a built-in category or as Sin categoría, compared by labelKey. Text spelling one
+// of them is that category, never a custom one (D-04, D-11, D-22).
+const RESERVED_KEYS: ReadonlySet<string> = new Set(
+  [UNCATEGORIZED_LABEL, ...PREDEFINED_CATEGORIES.map((category) => category.label)].map(labelKey),
 );
 
 export type TricountCategory = {
@@ -34,10 +36,7 @@ export type TricountCategory = {
 
 export function toTricount(categoryId: string, label: string): TricountCategory {
   if (categoryId === UNCATEGORIZED_ID) return { category: 'UNCATEGORIZED', categoryCustom: '' };
-  if (Object.hasOwn(ENUM_BY_ID, categoryId)) {
-    // Every value of ENUM_BY_ID is a key of TRICOUNT_MAP, and each is in WRITABLE_CATEGORIES.
-    return { category: ENUM_BY_ID[categoryId] as TricountCategory['category'], categoryCustom: '' };
-  }
+  if (isPredefinedId(categoryId)) return { category: categoryId, categoryCustom: '' };
   return { category: 'OTHER', categoryCustom: label.trim() };
 }
 
@@ -58,16 +57,13 @@ const collator = new Intl.Collator('es');
 // smaller one by code point, so both phones show the same label whatever the row order. Ids are
 // `cus:` + the key and live in memory only: recomputed on every render, never stored.
 export function deriveCustomCategories(rows: readonly LedgerRow[]): Category[] {
-  const reserved = new Set(
-    [UNCATEGORIZED_LABEL, ...PREDEFINED_CATEGORIES.map((category) => category.label)].map(labelKey),
-  );
   type Text = { count: number; newest: string };
   const groups = new Map<string, Map<string, Text>>();
   for (const row of rows) {
     if (row.kind !== 'expense' || !showsCustomText(row.tricount.standard)) continue;
     const text = row.tricount.custom.trim();
     const key = labelKey(text);
-    if (key === '' || reserved.has(key)) continue;
+    if (key === '' || RESERVED_KEYS.has(key)) continue;
     const texts = groups.get(key) ?? new Map<string, Text>();
     const seen = texts.get(text) ?? { count: 0, newest: row.sortKey };
     seen.count += 1;
@@ -96,8 +92,9 @@ export function deriveCustomCategories(rows: readonly LedgerRow[]): Category[] {
 }
 
 // The derived list, then the categories only this device knows (created and not used by any expense
-// yet, D-11): a local one whose label is already derived is the same category and is hidden. Every
-// color is the label's, so a category made here shows the color the derived one will have (D-12).
+// yet, D-11): a local one whose label is already derived is the same category and is hidden, and so is
+// one whose label spells a code or Sin categoría, which is that built-in category (D-22). Every color
+// is the label's, so a category made here shows the color the derived one will have (D-12).
 export function mergeCustomCategories(
   derived: readonly Category[],
   local: readonly Category[],
@@ -106,7 +103,10 @@ export function mergeCustomCategories(
   return [
     ...derived,
     ...local
-      .filter((category) => !derivedKeys.has(labelKey(category.label)))
+      .filter((category) => {
+        const key = labelKey(category.label);
+        return !derivedKeys.has(key) && !RESERVED_KEYS.has(key);
+      })
       .map((category) => ({ ...category, color: paletteFor(labelKey(category.label)) })),
   ];
 }

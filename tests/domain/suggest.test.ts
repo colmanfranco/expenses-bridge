@@ -7,15 +7,13 @@ const suggest = (name: string) => suggestCategory(nameKey(name));
 
 describe('suggestCategory: one hit per category from the seed list', () => {
   it.each([
-    ['Hotel', 'std:viajes-alojamiento'],
-    ['Uber', 'std:transporte'],
-    ['Farmacia', 'std:salud'],
-    ['Padel', 'std:deporte'],
-    ['Cine', 'std:ocio'],
-    ['Regalo', 'std:regalos'],
-    ['Alquiler', 'std:hogar'],
-    ['Pizza', 'std:restaurantes'],
-    ['Lidl', 'std:supermercado'],
+    ['Hotel', 'TRAVEL'],
+    ['Uber', 'TRANSPORT'],
+    ['Farmacia', 'HEALTHCARE'],
+    ['Cine', 'ENTERTAINMENT'],
+    ['Alquiler', 'RENT_AND_UTILITIES'],
+    ['Pizza', 'FOOD_AND_DRINK'],
+    ['Lidl', 'GROCERIES'],
     ['Amazon', 'SHOPPING'],
   ])('%s -> %s', (name, categoryId) => {
     expect(suggest(name)).toBe(categoryId);
@@ -31,30 +29,30 @@ describe('suggestCategory: removed categories (D-22)', () => {
 
 describe('suggestCategory: token matching (D-10)', () => {
   it('matches whole tokens: bar hits, barcelona does not', () => {
-    expect(suggest('bar')).toBe('std:restaurantes');
-    expect(suggest('Bar Lorem')).toBe('std:restaurantes');
+    expect(suggest('bar')).toBe('FOOD_AND_DRINK');
+    expect(suggest('Bar Lorem')).toBe('FOOD_AND_DRINK');
     expect(suggest('Barcelona')).toBeNull();
   });
 
   it('matches token prefixes for keywords ending in *', () => {
     for (const name of ['birras', 'birris', 'birres']) {
-      expect(suggest(name)).toBe('std:restaurantes');
+      expect(suggest(name)).toBe('FOOD_AND_DRINK');
     }
   });
 
   it('matches through the tokens of a joined name', () => {
-    expect(suggest('bonpreu+ametller')).toBe('std:supermercado');
+    expect(suggest('bonpreu+ametller')).toBe('GROCERIES');
   });
 
   it('is case and accent insensitive through nameKey', () => {
     for (const name of ['MERCADONA', 'Mercadoná', 'mercadona']) {
-      expect(suggest(name)).toBe('std:supermercado');
+      expect(suggest(name)).toBe('GROCERIES');
     }
   });
 
   it('is not blocked by emoji or punctuation between words', () => {
-    expect(suggest('mercadona 🛒 compra')).toBe('std:supermercado');
-    expect(suggest('Lorem (Mercadona)')).toBe('std:supermercado');
+    expect(suggest('mercadona 🛒 compra')).toBe('GROCERIES');
+    expect(suggest('Lorem (Mercadona)')).toBe('GROCERIES');
   });
 
   it('leaves generic words that misfire out of the table', () => {
@@ -72,16 +70,16 @@ describe('suggestCategory: names without a usable token never throw', () => {
 
 describe('suggestCategory: priority', () => {
   it('resolves a name matching two categories to the earlier one in table order', () => {
-    // 'hotel' (Viajes y alojamiento) comes before 'bar' (Restaurantes) in SUGGESTION_RULES.
+    // 'hotel' (TRAVEL) comes before 'bar' (FOOD_AND_DRINK) in SUGGESTION_RULES.
     const order = SUGGESTION_RULES.map((rule) => rule.categoryId);
-    expect(order.indexOf('std:viajes-alojamiento')).toBeLessThan(order.indexOf('std:restaurantes'));
-    expect(suggest('hotel bar')).toBe('std:viajes-alojamiento');
-    expect(suggest('bar hotel')).toBe('std:viajes-alojamiento');
+    expect(order.indexOf('TRAVEL')).toBeLessThan(order.indexOf('FOOD_AND_DRINK'));
+    expect(suggest('hotel bar')).toBe('TRAVEL');
+    expect(suggest('bar hotel')).toBe('TRAVEL');
   });
 });
 
 describe('SUGGESTION_RULES shape (D-14)', () => {
-  const predefined = new Set(PREDEFINED_CATEGORIES.map((category) => category.id));
+  const predefined = new Set<string>(PREDEFINED_CATEGORIES.map((category) => category.id));
   const allKeywords = SUGGESTION_RULES.flatMap((rule) => rule.keywords);
 
   it('targets only predefined categories', () => {
