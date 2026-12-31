@@ -35,10 +35,23 @@ function upstreamStub(registryStatus = 200): typeof fetch {
 }
 
 // A stub fetch routed straight into a real proxy, as the deployed function would answer.
-function routedInto(env: Record<string, string>, registryStatus = 200): typeof fetch {
-  const proxy = createProxy({ env, fetch: upstreamStub(registryStatus) });
+function routedInto(
+  env: Record<string, string>,
+  registryStatus = 200,
+  upstream: typeof fetch = upstreamStub(registryStatus),
+): typeof fetch {
+  const proxy = createProxy({ env, fetch: upstream });
   return (async (input: RequestInfo | URL, init?: RequestInit) =>
     proxy.handle(new Request(String(input), init))) as typeof fetch;
+}
+
+// Wraps an upstream stub and records the method of every call, so a test can prove no write was sent.
+function recordingStub(methods: string[]): typeof fetch {
+  const inner = upstreamStub();
+  return (async (input: RequestInfo | URL, init?: RequestInit) => {
+    methods.push(init?.method ?? 'GET');
+    return inner(input, init);
+  }) as typeof fetch;
 }
 
 describe('runSmoke', () => {
@@ -62,10 +75,52 @@ describe('runSmoke', () => {
       log,
     });
     expect(ok).toBe(true);
-    expect(lines).toHaveLength(6);
+    expect(lines).toHaveLength(11);
     for (const line of lines) expect(line.startsWith('PASS ')).toBe(true);
     expect(lines.join('\n')).toContain('allowlisted token (1st)');
     expect(lines.join('\n')).toContain('allowlisted token (2nd)');
+  });
+
+  it('covers every write gate with a PASS line', async () => {
+    await runSmoke({
+      baseUrl: 'https://example.test',
+      token: TOKEN,
+      fetch: routedInto(ENV),
+      log,
+    });
+    const passed = (name: string, status: number, code: string) =>
+      expect(lines.some((line) => line.startsWith(`PASS ${name} ${status} ${code} `))).toBe(true);
+    passed('PUT', 405, 'METHOD_NOT_ALLOWED');
+    passed('POST text/plain', 415, 'UNSUPPORTED_MEDIA_TYPE');
+    passed('POST empty body', 400, 'INVALID_REQUEST');
+    passed('POST extra field', 400, 'INVALID_REQUEST');
+    passed('POST non-allowlisted token', 403, 'TOKEN_NOT_ALLOWED');
+    passed('POST unknown entry', 404, 'ENTRY_NOT_FOUND');
+  });
+
+  it('never sends a write upstream (T-02.1-16)', async () => {
+    const methods: string[] = [];
+    const ok = await runSmoke({
+      baseUrl: 'https://example.test',
+      token: TOKEN,
+      fetch: routedInto(ENV, 200, recordingStub(methods)),
+      log,
+    });
+    expect(ok).toBe(true);
+    // The reads and the login happen; a write never does.
+    expect(methods.length).toBeGreaterThan(0);
+    expect(methods).not.toContain('PUT');
+  });
+
+  it('sends no write upstream even when the allowlist is broken', async () => {
+    const methods: string[] = [];
+    const broken = routedInto(
+      { ...ENV, TRICOUNT_ALLOWED_TOKENS: `${TOKEN},tZZZZZZZZZZZZ` },
+      200,
+      recordingStub(methods),
+    );
+    await runSmoke({ baseUrl: 'https://example.test', token: TOKEN, fetch: broken, log });
+    expect(methods).not.toContain('PUT');
   });
 
   it('fails, with a FAIL line, when a non-allowlisted token is answered 200', async () => {
@@ -79,8 +134,9 @@ describe('runSmoke', () => {
     });
     expect(ok).toBe(false);
     const failing = lines.filter((line) => line.startsWith('FAIL '));
-    expect(failing).toHaveLength(1);
-    expect(failing[0]).toContain('non-allowlisted token');
+    // The GET case and the POST case both notice the broken lock-down.
+    expect(failing).toHaveLength(2);
+    for (const line of failing) expect(line).toContain('non-allowlisted token');
   });
 
   it('passes with expectCode when the upstream answers 422', async () => {
