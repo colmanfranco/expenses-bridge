@@ -13,7 +13,8 @@ export type Scope = 'one' | 'all';
 // except in 'Todos' scope (D-02): there a chip only selects, the toggle shows `countFor(selected)`, the
 // number of expenses the selected category will write, and the footer 'Guardar' commits. The scope
 // toggle (D-06) shows only when the caller passes countFor; without it every pick is 'all' and one tap
-// still picks (the review's draft sheet). With `onCreate` the chips end in 'Nueva categoría', which
+// still picks (the review's draft sheet). The chips are compact tags in one wrapping group (quick
+// 261231-qjx). With `onCreate` the tags end in 'Nueva categoría', which
 // swaps them for the creation form; the review's draft sheet passes none (D-12). The scope toggle
 // stays above the form, so a new category follows the same scope as a pick, and while the form is open
 // the toggle counts every expense of the name (`countFor(null)`). `allowNone={false}` leaves the
@@ -56,7 +57,7 @@ export function CategorySheet({
   const pick = (categoryId: string) =>
     selecting ? setSelected(categoryId) : onPick(categoryId, effectiveScope);
   const chip =
-    'inline-flex min-h-12 w-full items-center justify-between gap-2 rounded-xl px-4 text-left text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black';
+    'inline-flex min-h-9 max-w-full items-center gap-1 rounded-full px-3 py-1 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black';
   const current = 'ring-2 ring-black ring-offset-2';
   const otherOff = otherBlocked?.(effectiveScope) ?? false;
   const categories = allCategories(custom);
@@ -103,15 +104,15 @@ export function CategorySheet({
         />
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="flex flex-wrap gap-2">
             {allowNone && (
               <button
                 type="button"
                 aria-pressed={marked === UNCATEGORIZED_ID}
                 onClick={() => pick(UNCATEGORIZED_ID)}
-                className={`${chip} bg-gray-100 text-gray-900 ${marked === UNCATEGORIZED_ID ? current : ''}`}
+                className={`${chip} border border-gray-300 bg-gray-100 text-gray-900 ${marked === UNCATEGORIZED_ID ? current : ''}`}
               >
-                <span className="line-clamp-2">{es.uncategorized}</span>
+                <span className="truncate">{es.uncategorized}</span>
                 {marked === UNCATEGORIZED_ID && <CheckIcon className="shrink-0" />}
               </button>
             )}
@@ -129,7 +130,7 @@ export function CategorySheet({
                   onClick={() => pick(category.id)}
                   className={`${chip} bg-(--cat) text-white disabled:opacity-60 ${marked === category.id ? current : ''}`}
                 >
-                  <span className="line-clamp-2">{category.label}</span>
+                  <span className="truncate">{category.label}</span>
                   {marked === category.id && <CheckIcon className="shrink-0" />}
                 </button>
               );
@@ -138,10 +139,10 @@ export function CategorySheet({
               <button
                 type="button"
                 onClick={() => setCreating(true)}
-                className={`${chip} justify-center border-2 border-dashed border-gray-500 text-gray-900`}
+                className={`${chip} border border-dashed border-gray-500 text-gray-900`}
               >
                 <PlusIcon className="shrink-0" />
-                <span className="line-clamp-2">{es.newCategory}</span>
+                <span className="truncate">{es.newCategory}</span>
               </button>
             )}
           </div>

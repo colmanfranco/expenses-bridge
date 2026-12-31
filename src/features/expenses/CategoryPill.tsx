@@ -18,8 +18,13 @@ export function CategoryPill({
   name: string;
   onPress?: () => void;
 }) {
-  const base =
-    'inline-flex h-7 max-w-full items-center gap-1 rounded-full px-3 text-sm font-semibold';
+  // Only the pill that is a button reads as clickable: pointer, darker on hover, smaller while
+  // pressed (the button carries `group`).
+  const press =
+    onPress === undefined
+      ? ''
+      : ' motion-safe:transition group-hover:brightness-90 group-hover:shadow-sm group-active:scale-95';
+  const base = `inline-flex h-7 max-w-full items-center gap-1 rounded-full px-3 text-sm font-semibold${press}`;
   const suggested = resolved.source === 'suggestion';
   const chip =
     category === null ? (
@@ -56,7 +61,7 @@ export function CategoryPill({
         es.pillState[resolved.source],
         name,
       )}
-      className="-my-2 inline-flex max-w-full py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+      className="group -my-2 inline-flex max-w-full cursor-pointer py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
     >
       {chip}
     </button>

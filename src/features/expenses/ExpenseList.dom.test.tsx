@@ -19,6 +19,7 @@ import { EMPTY_TAGS, type TagsData } from '../../domain/tags.ts';
 import { es } from '../../i18n/es.ts';
 import { useTags, useTagsStore } from '../../state/tagsStore.ts';
 import { installTricountApi, renderApp } from '../../test-utils/tricountApi.tsx';
+import { CategoryPill } from './CategoryPill.tsx';
 import { ExpenseList } from './ExpenseList.tsx';
 
 const TOKEN = 'tSYNTH12345';
@@ -289,6 +290,29 @@ describe('ExpenseList', () => {
       expect(screen.getByText('No hay movimientos en este tricount.')).toBeInTheDocument();
       expect(screen.queryByText('Sin categoría')).toBeNull();
     });
+  });
+});
+
+describe('the clickable category pill (quick 261231-qjx)', () => {
+  it('reads as clickable: pointer, hover and pressed looks on the chip', () => {
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} />);
+    const button = within(rowNamed('Supermercado')).getByRole('button', {
+      name: /Cambiar categoría de/,
+    });
+    expect(button).toHaveClass('cursor-pointer');
+    expect(button.firstElementChild).toHaveClass(
+      'group-hover:brightness-90',
+      'group-active:scale-95',
+    );
+  });
+
+  it('leaves a pill without onPress as a plain chip', () => {
+    const { container } = render(
+      <CategoryPill resolved={{ categoryId: 'none', source: 'none' }} category={null} name="x" />,
+    );
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(container.firstElementChild?.className).not.toContain('group-hover');
+    expect(container.firstElementChild?.className).not.toContain('group-active');
   });
 });
 

@@ -282,7 +282,7 @@ describe('CategorySheet', () => {
     expect(document.querySelector('img')).toBeNull();
   });
 
-  it('scrolls inside the viewport and clamps chip labels to two lines', async () => {
+  it('scrolls inside the viewport and truncates tag labels to one line', async () => {
     const user = userEvent.setup();
     renderAll(<ExpenseList ledger={loremLedger} token={TOKEN} />);
     await user.click(
@@ -291,8 +291,23 @@ describe('CategorySheet', () => {
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveClass('max-h-[85dvh]', 'overflow-y-auto');
     for (const chip of chips(dialog)) {
-      expect(chip.querySelector('span')).toHaveClass('line-clamp-2');
+      expect(chip.querySelector('span')).toHaveClass('truncate');
     }
+  });
+
+  it('lays the tags out in one wrapping group with Nueva categoría last', async () => {
+    const user = userEvent.setup();
+    renderAll(<ExpenseList ledger={loremLedger} token={TOKEN} />);
+    await user.click(
+      screen.getAllByRole('button', { name: /Cambiar categoría de Lorem/ })[0] as HTMLElement,
+    );
+    const dialog = screen.getByRole('dialog');
+    const group = chips(dialog)[0]?.parentElement as HTMLElement;
+    expect(group).toHaveClass('flex', 'flex-wrap');
+    for (const chip of chips(dialog)) expect(chip.parentElement).toBe(group);
+    expect(within(dialog).getByRole('button', { name: 'Nueva categoría' })).toBe(
+      group.lastElementChild,
+    );
   });
   describe('scope toggle', () => {
     // x-1 is newer, so it is the first row and x-2 the second.

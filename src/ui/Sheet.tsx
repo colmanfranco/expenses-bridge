@@ -1,4 +1,12 @@
-import { type MouseEvent, type ReactNode, type SyntheticEvent, useCallback, useId } from 'react';
+import {
+  type AnimationEvent,
+  type MouseEvent,
+  type ReactNode,
+  type SyntheticEvent,
+  useCallback,
+  useId,
+  useState,
+} from 'react';
 import { es } from '../i18n/es.ts';
 import { CloseIcon } from './icons.tsx';
 
@@ -6,15 +14,29 @@ type Variant = 'bottom' | 'full' | 'dialog';
 
 const VARIANT: Record<Variant, string> = {
   bottom:
-    'fixed inset-x-0 bottom-0 m-0 mx-auto w-full max-w-2xl max-h-[85dvh] overflow-y-auto rounded-t-2xl bg-white p-4 motion-safe:animate-[sheet-up_200ms_ease-out]',
-  full: 'fixed inset-x-0 bottom-0 m-0 mx-auto w-full max-w-2xl h-dvh max-h-none overflow-y-auto rounded-none bg-white p-4',
-  dialog: 'm-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-white p-4',
+    'fixed inset-x-0 bottom-0 m-0 mx-auto w-full max-w-2xl max-h-[85dvh] overflow-y-auto rounded-t-2xl bg-white p-4 motion-safe:animate-[sheet-up_200ms_ease-out] motion-safe:data-closing:animate-[sheet-down_200ms_ease-in_forwards]',
+  full: 'fixed inset-x-0 bottom-0 m-0 mx-auto w-full max-w-2xl h-dvh max-h-none overflow-y-auto rounded-none bg-white p-4 motion-safe:animate-[sheet-up_200ms_ease-out] motion-safe:data-closing:animate-[sheet-down_200ms_ease-in_forwards]',
+  dialog:
+    'm-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-white p-4 motion-safe:animate-[sheet-fade-in_200ms_ease-out] motion-safe:data-closing:animate-[sheet-fade-out_200ms_ease-in_forwards]',
 };
+
+// The exit keyframes: only their animationend closes the dialog.
+const EXIT_ANIMATIONS = new Set(['sheet-down', 'sheet-fade-out']);
+
+// The open animation's computed name tells whether an exit animation will run. It reads 'none' under
+// prefers-reduced-motion (the classes are motion-safe) and wherever no stylesheet is loaded.
+function animates(dialog: HTMLDialogElement): boolean {
+  const name = window.getComputedStyle(dialog).animationName;
+  return name !== 'none' && name !== '';
+}
 
 // Native <dialog> (RESEARCH Pattern 8): the browser traps focus, closes on Escape and returns focus
 // to the opener. The parent renders the Sheet only while it is open. The ref callback opens it as
 // the element attaches, and its cleanup closes it again when the parent unmounts the Sheet, so no
-// effect is needed to sync an `open` prop.
+// effect is needed to sync an `open` prop. Opening and closing animate (quick 261231-qjx): a close
+// the user asks for first sets `closing`, and the exit animation's end closes the dialog, whose
+// close event then calls onClose. The parent still unmounts the Sheet in onClose; a parent that
+// unmounts it by itself closes it without the exit animation.
 export function Sheet({
   title,
   onClose,
@@ -32,6 +54,7 @@ export function Sheet({
   children: ReactNode;
 }) {
   const titleId = useId();
+  const [closing, setClosing] = useState(false);
 
   // Stable on purpose: a new callback each render would close and reopen the dialog every time.
   const open = useCallback((dialog: HTMLDialogElement) => {
@@ -55,6 +78,29 @@ export function Sheet({
     onClose();
   };
 
+  // A second request while closing closes at once, so a lost animationend can never leave an
+  // invisible modal open.
+  const requestClose = (dialog: HTMLDialogElement) => {
+    if (closing || !animates(dialog)) dialog.close();
+    else setClosing(true);
+  };
+
+  const handleCancel = (event: SyntheticEvent<HTMLDialogElement>) => {
+    if (!dismissible) {
+      event.preventDefault();
+      return;
+    }
+    if (!closing && animates(event.currentTarget)) {
+      event.preventDefault();
+      setClosing(true);
+    }
+  };
+
+  const handleAnimationEnd = (event: AnimationEvent<HTMLDialogElement>) => {
+    if (closing && event.target === event.currentTarget && EXIT_ANIMATIONS.has(event.animationName))
+      event.currentTarget.close();
+  };
+
   // The dialog's own padding also targets the <dialog>, so the target alone cannot tell it from the
   // backdrop: close only when the point lies outside the dialog's box.
   const handleClick = (event: MouseEvent<HTMLDialogElement>) => {
@@ -66,7 +112,7 @@ export function Sheet({
       event.clientX <= box.right &&
       event.clientY >= box.top &&
       event.clientY <= box.bottom;
-    if (!inside) event.currentTarget.close();
+    if (!inside) requestClose(event.currentTarget);
   };
 
   return (
@@ -75,9 +121,11 @@ export function Sheet({
       ref={open}
       aria-labelledby={titleId}
       onClose={handleClose}
-      onCancel={dismissible ? undefined : (event) => event.preventDefault()}
+      onCancel={handleCancel}
+      onAnimationEnd={handleAnimationEnd}
       onClick={handleClick}
-      className={`${VARIANT[variant]} backdrop:bg-black/40`}
+      data-closing={closing ? '' : undefined}
+      className={`${VARIANT[variant]} backdrop:bg-black/40 motion-safe:backdrop:animate-[sheet-fade-in_200ms_ease-out] motion-safe:data-closing:backdrop:animate-[sheet-fade-out_200ms_ease-in_forwards]`}
     >
       <div className="flex items-start justify-between gap-3">
         <h2 id={titleId} className="line-clamp-2 text-lg font-semibold leading-tight">
@@ -89,7 +137,7 @@ export function Sheet({
             aria-label={es.close}
             onClick={(event) => {
               const dialog = event.currentTarget.closest('dialog');
-              dialog?.close();
+              if (dialog) requestClose(dialog);
             }}
             className="-mt-2 -mr-2 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
           >

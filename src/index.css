@@ -68,12 +68,37 @@
   --cat: #4c1d95;
 }
 
-/* The category sheet (02-04) slides up from the bottom edge. */
+/* Sheets slide up on open and down on close; centred dialogs and the backdrop fade. Used only under
+   motion-safe (quick 261231-qjx). */
 @keyframes sheet-up {
   from {
     transform: translateY(100%);
   }
   to {
     transform: translateY(0);
+  }
+}
+@keyframes sheet-down {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes sheet-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes sheet-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
   }
 }

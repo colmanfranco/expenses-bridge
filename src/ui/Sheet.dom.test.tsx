@@ -91,3 +91,102 @@ describe('Sheet dismissible={false} (WR-04)', () => {
     expect(screen.getByRole('button', { name: 'Cerrar' })).toBeInTheDocument();
   });
 });
+
+// Quick 261231-qjx: with motion on, a user-initiated close plays the exit animation first. jsdom
+// loads no stylesheet, so the computed animation-name is 'none' (the reduced-motion case) unless a
+// test mocks it. fireEvent is used instead of userEvent: userEvent reads computed styles itself and
+// would consume the mock.
+describe('Sheet open/close animation (quick 261231-qjx)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const motionOn = () =>
+    vi
+      .spyOn(window, 'getComputedStyle')
+      .mockReturnValueOnce({ animationName: 'sheet-up' } as CSSStyleDeclaration);
+
+  it('closes at once when no animation runs (reduced motion, jsdom)', () => {
+    const { onClose } = renderSheet();
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('plays the exit first on Cerrar, then closes on the exit animationend', () => {
+    const { dialog, onClose } = renderSheet();
+    const close = screen.getByRole('button', { name: 'Cerrar' });
+    motionOn();
+    fireEvent.click(close);
+    expect(dialog).toHaveAttribute('data-closing');
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.animationEnd(dialog, { animationName: 'sheet-down' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('prevents the Escape cancel, plays the exit and closes once', () => {
+    const { dialog, onClose } = renderSheet();
+    motionOn();
+    const notPrevented = fireEvent(dialog, new Event('cancel', { cancelable: true }));
+    expect(notPrevented).toBe(false);
+    expect(dialog).toHaveAttribute('data-closing');
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.animationEnd(dialog, { animationName: 'sheet-down' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('plays the exit on a backdrop tap', () => {
+    const { dialog, onClose } = renderSheet();
+    motionOn();
+    fireEvent.click(dialog, { clientX: 5, clientY: 50 });
+    expect(dialog).toHaveAttribute('data-closing');
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.animationEnd(dialog, { animationName: 'sheet-down' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes on the fade-out of a dialog variant', () => {
+    const onClose = vi.fn();
+    render(
+      <Sheet title="Hoja" onClose={onClose} variant="dialog">
+        <p>contenido</p>
+      </Sheet>,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Hoja' });
+    const close = screen.getByRole('button', { name: 'Cerrar' });
+    motionOn();
+    fireEvent.click(close);
+    fireEvent.animationEnd(dialog, { animationName: 'sheet-fade-out' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('never closes on the open animation or on an animationend from a child', () => {
+    const { dialog, onClose } = renderSheet();
+    const close = screen.getByRole('button', { name: 'Cerrar' });
+    motionOn();
+    fireEvent.click(close);
+
+    fireEvent.animationEnd(dialog, { animationName: 'sheet-up' });
+    fireEvent.animationEnd(screen.getByText('contenido'), { animationName: 'sheet-down' });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('ignores an animationend when no close was requested', () => {
+    const { dialog, onClose } = renderSheet();
+    fireEvent.animationEnd(dialog, { animationName: 'sheet-down' });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(dialog).toHaveAttribute('open');
+  });
+
+  it('closes at once on a second request while closing (a lost animationend cannot trap the user)', () => {
+    const { dialog, onClose } = renderSheet();
+    const close = screen.getByRole('button', { name: 'Cerrar' });
+    motionOn();
+    fireEvent.click(close);
+    expect(dialog).toHaveAttribute('data-closing');
+
+    fireEvent.click(close);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
