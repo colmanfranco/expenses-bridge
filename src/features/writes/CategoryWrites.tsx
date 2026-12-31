@@ -12,7 +12,7 @@ import { errorMessage, es } from '../../i18n/es.ts';
 import { type BulkState, ProgressSheet } from './ProgressSheet.tsx';
 
 // The optimistic single write shared by every screen (D-16). The pill changes at once by patching the
-// cached snapshot; a failure puts back only that entry's own previous category and shows a Spanish
+// cached snapshot; a failure puts back the category Tricount last confirmed for that entry and shows a Spanish
 // alert. Nothing is queued, persisted or retried (D-18): the mutation runs with networkMode 'always'
 // so an offline browser fails at once instead of pausing, and retry stays at its default of 0.
 
@@ -66,32 +66,48 @@ export function CategoryWritesProvider({
   const [bulk, setBulk] = useState<BulkState | null>(null);
   const snapshotKey = ['snapshot', token];
   const refreshDue = useRef(false);
+  // One chain per expense with single writes queued or in flight: the category Tricount last confirmed
+  // for it and the id of its newest write. `onMutate` runs at tap time, before a queued write is sent,
+  // so the value it sees can be another write's optimistic value (WR-05).
+  const sequence = useRef(0);
+  const chains = useRef(new Map<string, { confirmed: Before | null; newest: number }>());
 
-  const mutation = useMutation<void, Error, Write, { before: Before | null }>({
+  const mutation = useMutation<void, Error, Write, { id: number }>({
     mutationKey: ['category-write', token],
     // Single writes run one at a time (RESEARCH Pattern 3).
     scope: { id: `category-write:${token}` },
     networkMode: 'always',
     mutationFn: (write) => postCategoryWrite(token, write),
     onMutate: async (write) => {
+      const id = ++sequence.current;
       await client.cancelQueries({ queryKey: snapshotKey });
-      const current = client.getQueryData<Snapshot>(snapshotKey);
-      const found = current?.entries.find((entry) => entry.id === write.entryId);
-      const before = found
-        ? { category: found.category, categoryCustom: found.categoryCustom }
-        : null;
+      const chain = chains.current.get(write.entryId);
+      if (chain) {
+        chain.newest = id;
+      } else {
+        const current = client.getQueryData<Snapshot>(snapshotKey);
+        const found = current?.entries.find((entry) => entry.id === write.entryId);
+        chains.current.set(write.entryId, {
+          confirmed: found
+            ? { category: found.category, categoryCustom: found.categoryCustom }
+            : null,
+          newest: id,
+        });
+      }
       client.setQueryData<Snapshot>(snapshotKey, (snapshot) =>
         snapshot ? patchSnapshotEntry(snapshot, write.entryId, write) : snapshot,
       );
-      return { before };
+      return { id };
     },
     onError: (failure, write, context) => {
-      // Only this entry goes back: an earlier successful write on another entry keeps its category
-      // (RESEARCH Pitfall 11).
-      if (context?.before) {
-        const { before } = context;
+      // Only this entry goes back, and to the category Tricount last confirmed for it: an earlier
+      // successful write on another entry keeps its category (RESEARCH Pitfall 11), and a write that is
+      // not the newest one queued leaves the newer optimistic value showing, which settles the pill (WR-05).
+      const chain = chains.current.get(write.entryId);
+      if (chain?.newest === context?.id && chain?.confirmed) {
+        const { confirmed } = chain;
         client.setQueryData<Snapshot>(snapshotKey, (snapshot) =>
-          snapshot ? patchSnapshotEntry(snapshot, write.entryId, before) : snapshot,
+          snapshot ? patchSnapshotEntry(snapshot, write.entryId, confirmed) : snapshot,
         );
       }
       const code = failure instanceof ApiError ? failure.code : 'UPSTREAM_UNAVAILABLE';
@@ -100,6 +116,10 @@ export function CategoryWritesProvider({
     onSuccess: (_, write) => {
       setError(null);
       recordConfirmedWrite(client, token, write, nowMs());
+      const chain = chains.current.get(write.entryId);
+      if (chain) {
+        chain.confirmed = { category: write.category, categoryCustom: write.categoryCustom };
+      }
       // D-08: every successful write is followed by a refresh from Tricount. Another proxy instance may
       // answer with a snapshot cached before this write, so the confirmed write is laid over whatever
       // comes back (WR-02). With writes queued the refresh waits for the last one (onSettled).
@@ -107,7 +127,11 @@ export function CategoryWritesProvider({
     },
     // A refresh never undoes a queued optimistic value: it runs only when this is the last single write
     // pending. A failure alone does not refresh, because an offline failure would fail the refresh too.
-    onSettled: () => {
+    onSettled: (_data, _failure, write, context) => {
+      // The newest write of the expense has settled: the cache now shows what Tricount holds.
+      if (chains.current.get(write.entryId)?.newest === context?.id) {
+        chains.current.delete(write.entryId);
+      }
       if (
         refreshDue.current &&
         client.isMutating({ mutationKey: ['category-write', token] }) === 1
