@@ -14,6 +14,7 @@ import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
 import { bulkTiming } from '../../data/bulkWrite.ts';
 import { type Category, MAX_CUSTOM_CATEGORIES } from '../../domain/categories.ts';
+import { labelKey } from '../../domain/names.ts';
 import { type Ledger, normalize } from '../../domain/normalize.ts';
 import { paletteFor } from '../../domain/tricountCategory.ts';
 import { tagsFor, useTagsStore } from '../../state/tagsStore.ts';
@@ -83,21 +84,6 @@ const loremEntries = [
   entry('e3', 'Ipsum', '2026-12-01'),
 ];
 
-const COLOR_NAMES = [
-  'Rojo',
-  'Naranja',
-  'Ámbar',
-  'Lima',
-  'Verde',
-  'Verde azulado',
-  'Cian',
-  'Azul',
-  'Índigo',
-  'Morado',
-  'Rosa',
-  'Marrón',
-];
-
 function rowNamed(name: string): HTMLElement {
   const item = screen
     .getAllByRole('listitem')
@@ -108,6 +94,11 @@ function rowNamed(name: string): HTMLElement {
 
 function pillOf(row: HTMLElement): HTMLElement {
   return within(row).getByRole('button', { name: /Cambiar categoría de/ });
+}
+
+// The swatch next to the name field: the color the current name will get (D-12).
+function previewOf(dialog: HTMLElement): HTMLElement | null {
+  return dialog.querySelector<HTMLElement>('form span[data-cat]');
 }
 
 async function openNewCategoryForm(user: ReturnType<typeof userEvent.setup>, rowName: string) {
@@ -125,28 +116,28 @@ describe('CategoryForm in the tagging sheet', () => {
 
     const input = within(dialog).getByRole('textbox', { name: 'Nombre de la categoría' });
     expect(input).toHaveFocus();
-    const colors = within(within(dialog).getByRole('group', { name: 'Color' })).getAllByRole(
-      'radio',
-    );
-    expect(colors.map((radio) => radio.getAttribute('aria-label'))).toEqual(COLOR_NAMES);
-    expect(within(dialog).getByRole('radio', { name: 'Verde azulado' })).toBeChecked();
+    // The form asks for a name only (D-12): no color group, no color radios.
+    expect(within(dialog).queryByRole('group', { name: 'Color' })).toBeNull();
+    expect(within(dialog).queryAllByRole('radio', { name: /Rojo|Verde|Índigo|Rosa/ })).toEqual([]);
+    expect(previewOf(dialog)).toBeNull();
 
     await user.click(within(dialog).getByRole('button', { name: 'Crear y asignar categoría' }));
     expect(within(dialog).getByText('Escribe un nombre para la categoría.')).toBeInTheDocument();
     expect(tagsFor(useTagsStore.getState().byToken, TOKEN).customCategories).toEqual([]);
 
     await user.type(input, 'Plantas');
-    await user.click(within(dialog).getByRole('radio', { name: 'Índigo' }));
+    // The preview shows the color the name will get; it follows the text.
+    expect(previewOf(dialog)).toHaveAttribute('data-cat', paletteFor(labelKey('Plantas')));
     await user.click(within(dialog).getByRole('button', { name: 'Crear y asignar categoría' }));
 
     expect(screen.queryByRole('dialog')).toBeNull();
     const pill = within(rowNamed('Alquiler')).getByText('Plantas').parentElement as HTMLElement;
-    // A category's color is its label's, wherever it was made (D-12): the picked one is not shown.
-    expect(pill).toHaveAttribute('data-cat', paletteFor('plantas'));
+    // A category's color is its label's, wherever it was made (D-12).
+    expect(pill).toHaveAttribute('data-cat', paletteFor(labelKey('Plantas')));
     const stored = tagsFor(useTagsStore.getState().byToken, TOKEN);
     expect(stored.customCategories).toHaveLength(1);
     const created = stored.customCategories[0];
-    expect(created).toMatchObject({ label: 'Plantas', color: 'indigo' });
+    expect(created).toMatchObject({ label: 'Plantas', color: paletteFor(labelKey('Plantas')) });
     expect(created?.id).toMatch(/^cus:[0-9a-f-]{36}$/);
     // Todos writes the category to the expense in Tricount and stores no name rule (D-01).
     expect(stored.nameRules).toEqual({});
@@ -223,6 +214,17 @@ describe('CategoryForm validation and scope', () => {
     await submit(user, dialog);
     expect(within(dialog).getByText('Máximo 40 caracteres.')).toBeInTheDocument();
     expect(customCount()).toBe(0);
+  });
+
+  it('shows no color preview while the name has no letter or digit', async () => {
+    const user = userEvent.setup();
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} />);
+    const dialog = await openNewCategoryForm(user, 'Alquiler');
+    const input = within(dialog).getByRole('textbox', { name: 'Nombre de la categoría' });
+    await user.type(input, '🎉');
+    expect(previewOf(dialog)).toBeNull();
+    await user.type(input, 'Plantas');
+    expect(previewOf(dialog)).toHaveAttribute('data-cat', paletteFor(labelKey('🎉Plantas')));
   });
 
   it('clears the message once the text is fixed', async () => {
