@@ -117,7 +117,7 @@ Plans:
 **Goal:** Write each expense's category back to Tricount (category / category_custom) so tags are identical on every device and in the Tricount app. Custom categories go to Tricount as each tagged expense's custom category text (Tricount has no separate category list). Reverses the read-only proxy decision; starts with a spike against a throwaway tricount.
 **Requirements**: SYNC-01, SYNC-02, SYNC-03, SYNC-04, SYNC-05, SYNC-06, SYNC-07, CAT-02, CAT-04, CAT-07, CAT-08, STOR-01, DATA-02
 **Depends on:** Phase 2
-**Plans:** 16/17 plans executed
+**Plans:** 17/17 plans executed
 
 Plans:
 **Wave 1**
@@ -161,7 +161,7 @@ Plans:
 - [x] 02.1-13-PLAN.md — Categorías rename and delete rewrite the expenses in Tricount after showing the count
 
 **Wave 13** *(blocked on Wave 12 completion)*
-- [ ] 02.1-14-PLAN.md — Legacy rule and exception writers removed; backup keys on the shared hash; phase gate and end-of-phase checks
+- [x] 02.1-14-PLAN.md — Legacy rule and exception writers removed; backup keys on the shared hash; phase gate and end-of-phase checks
 
 ### Phase 3: Spending Insights
 **Goal:** As a member of our shared tricount, I want to see our spending by category, by month and by who paid, with filters, averages and trends, so that I understand where our money goes and how it changes over time.
@@ -187,5 +187,5 @@ Phases execute in numeric order: 1 → 2 → 2.1 → 3
 |-------|----------------|--------|-----------|
 | 1. Live Tricount Expenses | 9/9 | Complete    | 2026-12-30 |
 | 2. Categorize Expenses | 14/14 | In Progress | - |
-| 2.1. Sync tags to Tricount | 16/17 | In Progress | - |
+| 2.1. Sync tags to Tricount | 17/17 | In Progress | - |
 | 3. Spending Insights | 0/TBD | Not started | - |
