@@ -1,8 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createContext, type ReactNode, useContext, useRef, useState } from 'react';
 import { patchSnapshotEntry, WRITE_GAP_MS } from '../../../shared/categoryWrite.ts';
+import { nowMs } from '../../../shared/clock.ts';
 import type { Snapshot } from '../../../shared/snapshot.ts';
 import { type BulkItem, type BulkResult, bulkTiming, runBulk } from '../../data/bulkWrite.ts';
+import { recordConfirmedWrite } from '../../data/confirmedWrites.ts';
 import { ApiError } from '../../data/fetchSnapshot.ts';
 import { postCategoryWrite } from '../../data/writeCategory.ts';
 import { toTricount } from '../../domain/tricountCategory.ts';
@@ -94,9 +96,11 @@ export function CategoryWritesProvider({
       const code = failure instanceof ApiError ? failure.code : 'UPSTREAM_UNAVAILABLE';
       setError(es.writeFailed(errorMessage(code)));
     },
-    onSuccess: () => {
+    onSuccess: (_, write) => {
       setError(null);
-      // D-08: the proxy writes the change through its cache, so this refetch returns it.
+      recordConfirmedWrite(client, token, write, nowMs());
+      // D-08: refresh from Tricount. Another proxy instance may answer with a snapshot cached before
+      // this write, so the confirmed write is laid over whatever comes back (WR-02).
       void client.invalidateQueries({ queryKey: snapshotKey });
     },
   });
