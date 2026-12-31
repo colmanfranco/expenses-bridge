@@ -13,7 +13,7 @@ Three vertical slices, each usable on its own from the deployed Vercel app. Phas
 Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Live Tricount Expenses** - Paste the link on the deployed app and see live expenses, with totals matching Tricount, through a locked-down read-only proxy (completed 2026-12-30)
-- [ ] **Phase 2: Categorize Expenses** - Tag expenses by name with exceptions, keyword suggestions, custom categories, persistent tags and a tags export/import file
+- [x] **Phase 2: Categorize Expenses** - Tag expenses by name with exceptions, keyword suggestions, custom categories, persistent tags and a tags export/import file (completed 2026-12-31)
 - [x] **Phase 02.1: Sync tags to Tricount** (completed 2026-12-31)
 - [ ] **Phase 3: Spending Insights** - Charts by category, month and who paid, with filters, averages, trends, drill-down and per-expense exclusion
 
@@ -70,7 +70,7 @@ Plans:
   4. User can create and rename a custom category with a color and use it like a predefined one; deleting it shows how many expenses use it and moves them to a chosen category (default "Sin categoría"), while predefined categories offer no delete.
   5. Tags survive a page reload and a refresh from Tricount, and user can export them to a JSON file and import that file on the partner's device to get the same categories and assignments.
 **Notes**: Tune the keyword suggestion table against the real distinct-name list from the Phase 1 fixture.
-**Plans**: 14/14 plans executed
+**Plans**: 14/14 plans complete
 
 Plans:
 **Wave 1**
@@ -189,6 +189,6 @@ Phases execute in numeric order: 1 → 2 → 2.1 → 3
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Live Tricount Expenses | 9/9 | Complete    | 2026-12-30 |
-| 2. Categorize Expenses | 14/14 | In Progress | - |
+| 2. Categorize Expenses | 14/14 | Complete    | 2026-12-31 |
 | 2.1. Sync tags to Tricount | 19/19 | Complete    | 2026-12-31 |
 | 3. Spending Insights | 0/TBD | Not started | - |
