@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import tagsV1 from '../../tests/fixtures/tags.v1.json';
+import tagsV2 from '../../tests/fixtures/tags.v2.json';
 import { EMPTY_TAGS } from '../domain/tags.ts';
 import { paletteFor } from '../domain/tricountCategory.ts';
 import { useTagsStore } from './tagsStore.ts';
@@ -61,8 +63,8 @@ describe('what the store writes loads back (WR-03)', () => {
           ...s.byToken,
           tPROTO0001: {
             ...EMPTY_TAGS,
-            nameRules: Object.fromEntries([[key, 'std:ocio']]),
-            exceptions: Object.fromEntries([[key, 'std:hogar']]),
+            nameRules: Object.fromEntries([[key, 'ENTERTAINMENT']]),
+            exceptions: Object.fromEntries([[key, 'RENT_AND_UTILITIES']]),
           },
         },
       }));
@@ -74,4 +76,18 @@ describe('what the store writes loads back (WR-03)', () => {
       expect(useTagsStore.getState().quarantine).toEqual({});
     },
   );
+});
+
+describe('stored version 1 loads on version 2 (D-22)', () => {
+  it('rehydrates the version-1 fixture with the codes and writes the blob back at version 2', async () => {
+    localStorage.setItem('eb:tags', JSON.stringify(tagsV1));
+
+    await useTagsStore.persist.rehydrate();
+
+    expect(useTagsStore.getState().byToken).toEqual(tagsV2.state.byToken);
+    expect(useTagsStore.getState().quarantine).toEqual({});
+    const stored = JSON.parse(localStorage.getItem('eb:tags') as string);
+    expect(stored.version).toBe(2);
+    expect(stored.state.byToken).toEqual(tagsV2.state.byToken);
+  });
 });

@@ -1,8 +1,19 @@
 import { describe, expect, it } from 'vitest';
+import { snapshotSchema } from '../../shared/snapshot.ts';
+import { categorizeRows } from '../../src/domain/categorize.ts';
+import { normalize } from '../../src/domain/normalize.ts';
+import { planPush } from '../../src/domain/pushPlan.ts';
 import { EMPTY_TAGS, type TagsData, tagsDataSchema } from '../../src/domain/tags.ts';
-import { mergeStoredTags, tagsFor, useTagsStore } from '../../src/state/tagsStore.ts';
+import {
+  mergeStoredTags,
+  migrateStoredTags,
+  tagsFor,
+  useTagsStore,
+} from '../../src/state/tagsStore.ts';
 import type { StoragePort } from '../../src/storage/snapshotCache.ts';
+import syntheticSnapshot from '../fixtures/synthetic-snapshot.json';
 import tagsV1 from '../fixtures/tags.v1.json';
+import tagsV2 from '../fixtures/tags.v2.json';
 
 // The byToken half of a load; the quarantine half has its own tests below.
 const loaded = (persisted: unknown, port: StoragePort) => mergeStoredTags(persisted, port).byToken;
@@ -27,7 +38,7 @@ const backupsOf = (port: { store: Map<string, string> }, label: string) =>
 
 const validEntry = {
   customCategories: [],
-  nameRules: { lorem: 'std:ocio' },
+  nameRules: { lorem: 'ENTERTAINMENT' },
   exceptions: { 'e-1': 'none' },
   excluded: [],
 };
@@ -100,13 +111,13 @@ describe('mergeStoredTags', () => {
     const longId = 'e'.repeat(300);
     const written: TagsData = {
       ...EMPTY_TAGS,
-      nameRules: Object.fromEntries([[longName, 'std:ocio']]),
+      nameRules: Object.fromEntries([[longName, 'ENTERTAINMENT']]),
       exceptions: Object.fromEntries([[longId, 'none']]),
     };
     const stored = JSON.parse(JSON.stringify({ byToken: { tLONG00001: written } }));
     const port = memoryPort();
     const result = loaded(stored, port);
-    expect(result.tLONG00001?.nameRules[longName]).toBe('std:ocio');
+    expect(result.tLONG00001?.nameRules[longName]).toBe('ENTERTAINMENT');
     expect(result.tLONG00001?.exceptions[longId]).toBe('none');
     expect(port.store.size).toBe(0);
   });
@@ -208,26 +219,25 @@ describe('v1 storage format', () => {
     expect(port.store.size).toBe(0);
   });
 
-  it('carries version 1 and a migrate step in the persist options', () => {
+  it('carries version 2 and a migrate step in the persist options', () => {
     const options = useTagsStore.persist.getOptions();
-    expect(options.version).toBe(1);
+    expect(options.version).toBe(2);
     expect(typeof options.migrate).toBe('function');
-    const state = tagsV1.state;
-    expect(options.migrate?.(state, 1)).toBe(state);
+    expect(options.migrate?.(tagsV1.state, 1)).toEqual(tagsV2.state);
   });
 
   it('keeps share tokens that differ only in case as separate entries', () => {
     const port = memoryPort();
-    const other = { ...validEntry, nameRules: { other: 'std:hogar' } };
+    const other = { ...validEntry, nameRules: { other: 'RENT_AND_UTILITIES' } };
     const result = loaded({ byToken: { tSYNTH12345: validEntry, tsynth12345: other } }, port);
     expect(Object.keys(result).sort()).toEqual(['tSYNTH12345', 'tsynth12345']);
-    expect(result.tsynth12345?.nameRules).toEqual({ other: 'std:hogar' });
+    expect(result.tsynth12345?.nameRules).toEqual({ other: 'RENT_AND_UTILITIES' });
     expect(port.store.size).toBe(0);
   });
 
   it('drops a __proto__ rule key and keeps constructor as an own key', () => {
     const entry = JSON.parse(
-      '{"customCategories":[],"nameRules":{"__proto__":"std:ocio","constructor":"std:hogar"},"exceptions":{},"excluded":[]}',
+      '{"customCategories":[],"nameRules":{"__proto__":"ENTERTAINMENT","constructor":"RENT_AND_UTILITIES"},"exceptions":{},"excluded":[]}',
     );
     expect(Object.hasOwn(entry.nameRules, '__proto__')).toBe(true);
     const port = memoryPort();
@@ -235,7 +245,7 @@ describe('v1 storage format', () => {
     const rules = result.tPROTO0001?.nameRules ?? {};
     expect(Object.hasOwn(rules, '__proto__')).toBe(false);
     expect(Object.hasOwn(rules, 'constructor')).toBe(true);
-    expect(rules.constructor).toBe('std:hogar');
+    expect(rules.constructor).toBe('RENT_AND_UTILITIES');
     expect(port.store.size).toBe(0);
   });
 
@@ -251,6 +261,117 @@ describe('v1 storage format', () => {
     const { excluded: _excluded, ...withoutExcluded } = validEntry;
     const result = loaded({ byToken: { tOLD000001: withoutExcluded } }, memoryPort());
     expect(result.tOLD000001?.excluded).toEqual([]);
+  });
+});
+
+describe('version 1 to 2 migration (D-22)', () => {
+  const OLD_TO_NEW: [string, string][] = [
+    ['std:supermercado', 'GROCERIES'],
+    ['std:restaurantes', 'FOOD_AND_DRINK'],
+    ['std:transporte', 'TRANSPORT'],
+    ['std:viajes-alojamiento', 'TRAVEL'],
+    ['std:ocio', 'ENTERTAINMENT'],
+    ['std:salud', 'HEALTHCARE'],
+    ['std:hogar', 'RENT_AND_UTILITIES'],
+    ['std:otros', 'OTHER'],
+    // Removed categories become Sin categoría, so the push writes nothing for them.
+    ['std:regalos', 'none'],
+    ['std:deporte', 'none'],
+  ];
+  const entryWith = (
+    nameRules: Record<string, string>,
+    exceptions: Record<string, string> = {},
+  ) => ({
+    customCategories: [],
+    nameRules,
+    exceptions,
+    excluded: [],
+  });
+  const migrate = (byToken: Record<string, unknown>) =>
+    migrateStoredTags({ byToken }, 1) as { byToken: Record<string, TagsData> };
+
+  it('migrates the committed version-1 fixture to the committed version-2 fixture', () => {
+    expect(tagsV2.version).toBe(2);
+    expect(migrateStoredTags(tagsV1.state, 1)).toEqual(tagsV2.state);
+  });
+
+  it.each(OLD_TO_NEW)('rewrites %s to %s in a name rule and in an exception', (oldId, newId) => {
+    const { byToken } = migrate({ tMIGR00001: entryWith({ lorem: oldId }, { 'e-1': oldId }) });
+    expect(byToken.tMIGR00001?.nameRules).toEqual({ lorem: newId });
+    expect(byToken.tMIGR00001?.exceptions).toEqual({ 'e-1': newId });
+  });
+
+  it('keeps none, a custom id, a code and an unknown prefixed id, and every key', () => {
+    const rules = {
+      a: 'none',
+      b: 'cus:00000000-0000-4000-8000-000000000001',
+      c: 'GROCERIES',
+      d: 'std:desconocido',
+      constructor: 'std:hogar',
+    };
+    const { byToken } = migrate({ tMIGR00001: entryWith(rules) });
+    expect(byToken.tMIGR00001?.nameRules).toEqual({ ...rules, constructor: 'RENT_AND_UTILITIES' });
+    expect(Object.hasOwn(byToken.tMIGR00001?.nameRules ?? {}, 'constructor')).toBe(true);
+  });
+
+  it('returns what it cannot read by reference and never throws', () => {
+    const refused = { ...entryWith({ lorem: 'std:ocio' }), nameRules: { lorem: 42 } };
+    const valid = entryWith({ lorem: 'std:ocio' });
+    const persisted = { byToken: { tBAD00001: refused, 'not a token': valid } };
+    const result = migrateStoredTags(persisted, 1) as typeof persisted;
+    expect(result.byToken.tBAD00001).toBe(refused);
+    expect(result.byToken['not a token']).toBe(valid);
+
+    const quarantine = { 'tBAD00001:00000000': { label: 'tBAD00001', raw: refused } };
+    const held = migrateStoredTags({ byToken: {}, quarantine }, 1) as { quarantine: unknown };
+    expect(held.quarantine).toBe(quarantine);
+
+    const notObject = { byToken: [valid] };
+    for (const input of [undefined, null, 'nope', 7, notObject, { byToken: 'x' }]) {
+      expect(migrateStoredTags(input, 1)).toBe(input);
+    }
+  });
+
+  it('returns a version-2 input by reference', () => {
+    const state = { byToken: { tMIGR00001: entryWith({ lorem: 'std:ocio' }) } };
+    expect(migrateStoredTags(state, 2)).toBe(state);
+  });
+
+  // D-22, SYNC-04: a stored Regalos or Deporte tag must not reach Tricount as custom text.
+  it('migrates Regalos and Deporte references to Sin categoría, so the one-time push never writes them', () => {
+    const { byToken } = migrate({
+      tMIGR00001: entryWith(
+        { regalo: 'std:regalos', lorem: 'std:supermercado' },
+        { 'x-2': 'std:deporte' },
+      ),
+    });
+    const legacy = byToken.tMIGR00001 as TagsData;
+    const base = tagsDataSchema.parse(legacy);
+    const entries = [
+      ['x-1', 'Regalo'],
+      ['x-2', 'Lorem'],
+      ['x-3', 'Lorem'],
+    ].map(([id, description]) => ({
+      id: id as string,
+      date: '2026-12-01 10:00:00.000000',
+      description: description as string,
+      typeTransaction: 'NORMAL',
+      status: 'ACTIVE',
+      amount: { value: '-10.00', currency: 'EUR' },
+      payerUuid: 'mem-a',
+      category: 'UNCATEGORIZED',
+      categoryCustom: '',
+    }));
+    const snapshot = snapshotSchema.parse(syntheticSnapshot);
+    const rows = categorizeRows(
+      normalize({
+        ...snapshot,
+        entries,
+        diagnostics: { dropped: 0, totalUpstreamEntries: entries.length },
+      }).rows,
+      EMPTY_TAGS,
+    );
+    expect(planPush(rows, base)).toEqual([{ entryId: 'x-3', categoryId: 'GROCERIES' }]);
   });
 });
 

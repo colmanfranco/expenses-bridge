@@ -1,0 +1,25 @@
+{
+  "state": {
+    "byToken": {
+      "tSYNTH12345": {
+        "customCategories": [
+          {
+            "id": "cus:00000000-0000-4000-8000-000000000001",
+            "label": "Mascotas",
+            "color": "teal"
+          }
+        ],
+        "nameRules": {
+          "lorem": "FOOD_AND_DRINK",
+          "ipsum": "cus:00000000-0000-4000-8000-000000000001",
+          "dolor": "none"
+        },
+        "exceptions": {
+          "e-12": "ENTERTAINMENT"
+        },
+        "excluded": []
+      }
+    }
+  },
+  "version": 2
+}
