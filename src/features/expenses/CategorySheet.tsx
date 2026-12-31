@@ -28,6 +28,7 @@ export function CategorySheet({
   onPick,
   onCreate,
   allowNone = true,
+  otherBlocked,
   onClose,
 }: {
   name: string;
@@ -37,9 +38,13 @@ export function CategorySheet({
   onPick(categoryId: string, scope: Scope): void;
   onCreate?(label: string, scope: Scope): void;
   allowNone?: boolean;
+  // Whether OTHER cannot be written under this scope: Tricount keeps custom text it cannot clear, so
+  // OTHER would show that text again (D-22 answer 1). Derived by the caller from its rows on every render.
+  otherBlocked?(scope: Scope): boolean;
   onClose(): void;
 }) {
   const hintId = useId();
+  const otherHintId = `${hintId}-other`;
   const [scope, setScope] = useState<Scope>('all');
   const [creating, setCreating] = useState(false);
   // The sheet is keyed by row and mounted only while open, so it starts fresh without an effect.
@@ -53,6 +58,7 @@ export function CategorySheet({
   const chip =
     'inline-flex min-h-12 w-full items-center justify-between gap-2 rounded-xl px-4 text-left text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black';
   const current = 'ring-2 ring-black ring-offset-2';
+  const otherOff = otherBlocked?.(effectiveScope) ?? false;
   const categories = allCategories(custom);
   // A category whose text Tricount refuses stays visible but cannot be picked or selected (D-11).
   const anyBlocked = categories.some((category) => !isAssignable(category));
@@ -64,7 +70,9 @@ export function CategorySheet({
         selecting ? (
           <button
             type="button"
-            disabled={selected === null || countFor(selected) === 0}
+            disabled={
+              selected === null || countFor(selected) === 0 || (selected === 'OTHER' && otherOff)
+            }
             onClick={() => selected !== null && onPick(selected, 'all')}
             className="min-h-11 rounded bg-black px-4 font-semibold text-white disabled:opacity-40"
           >
@@ -109,14 +117,15 @@ export function CategorySheet({
             )}
             {categories.map((category) => {
               const blocked = !isAssignable(category);
+              const otherChipOff = category.id === 'OTHER' && otherOff;
               return (
                 <button
                   key={category.id}
                   type="button"
                   data-cat={category.color}
                   aria-pressed={marked === category.id}
-                  disabled={blocked}
-                  aria-describedby={blocked ? hintId : undefined}
+                  disabled={blocked || otherChipOff}
+                  aria-describedby={blocked ? hintId : otherChipOff ? otherHintId : undefined}
                   onClick={() => pick(category.id)}
                   className={`${chip} bg-(--cat) text-white disabled:opacity-60 ${marked === category.id ? current : ''}`}
                 >
@@ -139,6 +148,11 @@ export function CategorySheet({
           {anyBlocked && (
             <p id={hintId} className="mt-3 text-sm text-gray-700">
               {es.notAssignableHint}
+            </p>
+          )}
+          {otherOff && (
+            <p id={otherHintId} className="mt-3 text-sm text-gray-700">
+              {es.otherBlockedHint}
             </p>
           )}
         </>

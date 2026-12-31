@@ -81,7 +81,9 @@ export function DeleteDialog({
             >
               <option value={UNCATEGORIZED_ID}>{es.uncategorized}</option>
               {allCategories(custom)
-                .filter((other) => other.id !== category.id)
+                // Every expense of the deleted category keeps its text in Tricount, which would show
+                // again under OTHER (D-22 answer 1).
+                .filter((other) => other.id !== category.id && other.id !== 'OTHER')
                 .map((other) => (
                   // Tricount does not accept the text of a category that is not assignable, so it is not
                   // a target (D-11).

@@ -151,6 +151,8 @@ export const es = {
   notAssignableHint:
     'Las categorías atenuadas tienen un nombre que Tricount no admite (más de 40 caracteres), así que no se pueden asignar.',
   notAssignableRow: 'Tricount no admite este nombre de categoría (más de 40 caracteres).',
+  otherBlockedHint:
+    'OTHER no está disponible: Tricount no puede quitar un texto de categoría ya guardado y lo seguiría mostrando en lugar de OTHER.',
   search: 'Buscar por nombre',
   clearSearch: 'Borrar búsqueda',
   rowsSummary: (n: number, total: string) =>

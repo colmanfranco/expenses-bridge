@@ -65,6 +65,14 @@ export function tricountCategoryId(
   return byLabel.get(custom) ?? null;
 }
 
+// Whether Tricount stores custom text on this entry, under any category. The API cannot clear
+// `category_custom` (02.1-SPIKE.md "Custom text") and the Tricount app shows it whenever the category is
+// OTHER ("App display"), so OTHER with empty text over such an entry would show the old text, not
+// OTHER. The app never writes, plans or suggests it for such a row (D-22 answer 1).
+export function keepsCustomText(row: Pick<LedgerRow, 'tricount'>): boolean {
+  return row.tricount.custom.trim() !== '';
+}
+
 const NO_CATEGORY: Resolved = Object.freeze({ categoryId: UNCATEGORIZED_ID, source: 'none' });
 
 // D-03: the most used Tricount category among the expenses with the same normalized name, for every
@@ -121,10 +129,15 @@ function resolveCategory(
 ): Resolved {
   const stored = tricountCategoryId(row.tricount, ctx.byLabel);
   if (stored !== null) return { categoryId: stored, source: 'tricount' };
+  // OTHER is never suggested for a row that keeps custom text (D-22 answer 1): the keyword step decides.
+  const allowed = (categoryId: string | null | undefined): categoryId is string =>
+    categoryId !== null &&
+    categoryId !== undefined &&
+    !(categoryId === 'OTHER' && keepsCustomText(row));
   const fromHistory = history.get(row.nameKey);
-  if (fromHistory !== undefined) return { categoryId: fromHistory, source: 'suggestion' };
+  if (allowed(fromHistory)) return { categoryId: fromHistory, source: 'suggestion' };
   const fromKeyword = suggestCategory(row.nameKey);
-  if (fromKeyword !== null) return { categoryId: fromKeyword, source: 'suggestion' };
+  if (allowed(fromKeyword)) return { categoryId: fromKeyword, source: 'suggestion' };
   return NO_CATEGORY;
 }
 

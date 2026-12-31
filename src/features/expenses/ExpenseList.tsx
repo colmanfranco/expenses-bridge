@@ -4,6 +4,7 @@ import { type Category, categoryById, UNCATEGORIZED_ID } from '../../domain/cate
 import {
   type CategorizedRow,
   categorizeRows,
+  keepsCustomText,
   pendingSuggestions,
   scopeCount,
   storedCategoryId,
@@ -99,7 +100,10 @@ export function ExpenseList({
           categorizeWithDerived(normalize(snapshot).rows, tags.customCategories),
           row.nameKey,
           categoryId,
-        ).map((member) => ({ entryId: member.id, ...toTricount(categoryId, label) })),
+        )
+          // A row that gained custom text since the sheet opened never gets OTHER (D-22 answer 1).
+          .filter((member) => !(categoryId === 'OTHER' && keepsCustomText(member)))
+          .map((member) => ({ entryId: member.id, ...toTricount(categoryId, label) })),
     });
   };
 
@@ -115,7 +119,12 @@ export function ExpenseList({
         return all
           .filter(
             (row) =>
-              row.kind === 'expense' && row.nameKey === nameKey && row.source === 'suggestion',
+              row.kind === 'expense' &&
+              row.nameKey === nameKey &&
+              row.source === 'suggestion' &&
+              // The review picker can still offer OTHER; such a row keeps its suggestion and is not
+              // written (D-22 answer 1).
+              !(categoryId === 'OTHER' && keepsCustomText(row)),
           )
           .map((row) => ({ id: row.id, categoryId, label }));
       });
@@ -211,6 +220,12 @@ export function ExpenseList({
             targetId === null
               ? scopeCount(rows, target.nameKey)
               : writeSetForName(rows, target.nameKey, targetId).length
+          }
+          // The user's rule is to disable OTHER for the whole name, never a partial write (D-22 answer 1).
+          otherBlocked={(scope) =>
+            scope === 'one'
+              ? keepsCustomText(target)
+              : writeSetForName(rows, target.nameKey, 'OTHER').some(keepsCustomText)
           }
           onPick={(id, scope) => {
             // 'Solo este' writes this one expense's category to Tricount (D-16); a pick equal to what
