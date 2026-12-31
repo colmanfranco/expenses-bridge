@@ -700,3 +700,173 @@ describe('Todos writes every expense of a name to Tricount (tracer)', () => {
     expect(blob === null || !JSON.parse(blob).state.byToken[TOKEN]?.nameRules?.cafe).toBe(true);
   });
 });
+
+describe('Todos count, failure, pause, cancel and retry (D-02, D-17, D-18)', () => {
+  const lorems = () => [
+    entry('x-1', 'Lorem', '2026-12-03'),
+    entry('x-2', 'Lorem', '2026-12-02'),
+    entry('x-3', 'Lorem', '2026-12-01'),
+  ];
+
+  // Opens the first row, selects a chip and taps Guardar; the progress sheet follows.
+  async function startSave(user: ReturnType<typeof userEvent.setup>, label: string) {
+    await user.click(within(screen.getAllByRole('listitem')[0] as HTMLElement).getByRole('button'));
+    const dialog = screen.getByRole('dialog', { name: 'Categoría de «Lorem»' });
+    await user.click(within(dialog).getByRole('button', { name: label }));
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+  }
+
+  const closeProgress = async (user: ReturnType<typeof userEvent.setup>) => {
+    const buttons = within(screen.getByRole('dialog')).getAllByRole('button', { name: 'Cerrar' });
+    await user.click(buttons[buttons.length - 1] as HTMLElement);
+  };
+
+  it('counts the expenses that differ, writes exactly those and sends one request for one', async () => {
+    const user = userEvent.setup();
+    const entries = [
+      entry('x-1', 'Lorem', '2026-12-03'),
+      { ...entry('x-2', 'Lorem', '2026-12-02'), category: 'GROCERIES' },
+      { ...entry('x-3', 'Lorem', '2026-12-01'), category: 'GROCERIES' },
+    ];
+    const api = await renderWithTricount(user, snapshotOf(entries));
+    await user.click(within(screen.getAllByRole('listitem')[0] as HTMLElement).getByRole('button'));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('radio', { name: 'Todos "Lorem" (3)' })).toBeChecked();
+    await user.click(within(dialog).getByRole('button', { name: 'Supermercado' }));
+    expect(within(dialog).getByRole('radio', { name: 'Todos "Lorem" (1)' })).toBeChecked();
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+    await waitFor(() =>
+      expect(api.puts).toEqual([{ entryId: 'x-1', category: 'GROCERIES', categoryCustom: '' }]),
+    );
+    // One expense is the single optimistic write: no progress sheet.
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('disables Guardar when the selected category leaves nothing to write', async () => {
+    const user = userEvent.setup();
+    render(
+      <CategorySheet
+        name="Lorem"
+        currentId={null}
+        custom={[]}
+        countFor={(targetId) => (targetId === null ? 3 : 0)}
+        onPick={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('radio', { name: 'Todos "Lorem" (3)' })).toBeChecked();
+    await user.click(within(dialog).getByRole('button', { name: 'Supermercado' }));
+    expect(within(dialog).getByRole('radio', { name: 'Todos "Lorem" (0)' })).toBeChecked();
+    expect(within(dialog).getByRole('button', { name: 'Guardar' })).toBeDisabled();
+  });
+
+  it('counts every expense of the name while Nueva categoría is open and creates for all of them', async () => {
+    const user = userEvent.setup();
+    const api = await renderWithTricount(user, snapshotOf(lorems()));
+    await user.click(within(screen.getAllByRole('listitem')[0] as HTMLElement).getByRole('button'));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Restaurantes' }));
+    expect(within(dialog).getByRole('radio', { name: 'Todos "Lorem" (3)' })).toBeChecked();
+    await user.click(within(dialog).getByRole('button', { name: 'Nueva categoría' }));
+    expect(within(dialog).getByRole('radio', { name: 'Todos "Lorem" (3)' })).toBeChecked();
+    await user.type(within(dialog).getByLabelText('Nombre de la categoría'), 'Mascotas');
+    await user.click(within(dialog).getByRole('button', { name: 'Crear y asignar categoría' }));
+
+    expect(await screen.findByText('3 guardados')).toBeInTheDocument();
+    expect(api.puts.map((put) => put.entryId).sort()).toEqual(['x-1', 'x-2', 'x-3']);
+    for (const put of api.puts) {
+      expect(put).toMatchObject({ category: 'OTHER', categoryCustom: 'Mascotas' });
+    }
+  });
+
+  it('shows one failure with Reintentar, and Reintentar sends only the expense that did not land', async () => {
+    const user = userEvent.setup();
+    const api = await renderWithTricount(user, snapshotOf(lorems().slice(0, 2)));
+    // The first gap opens after the first write, so the second request is the one that fails.
+    let gaps = 0;
+    vi.spyOn(bulkTiming, 'sleep').mockImplementation(async () => {
+      gaps += 1;
+      api.failPuts(503);
+    });
+    await startSave(user, 'Supermercado');
+
+    expect(await screen.findByText('1 guardado, 1 falló')).toBeInTheDocument();
+    expect(gaps).toBe(1);
+    expect(api.puts).toHaveLength(1);
+    const landed = api.puts[0]?.entryId;
+
+    api.succeedPuts();
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByText('1 guardado')).toBeInTheDocument();
+    expect(api.puts).toHaveLength(2);
+    expect(api.puts.map((put) => put.entryId).sort()).toEqual(['x-1', 'x-2']);
+    expect(api.puts[1]?.entryId).not.toBe(landed);
+  });
+
+  it('stops at the first rate-limit answer, says so in Spanish and sends nothing after it', async () => {
+    const user = userEvent.setup();
+    const api = await renderWithTricount(user, snapshotOf(lorems()));
+    let gaps = 0;
+    vi.spyOn(bulkTiming, 'sleep').mockImplementation(async () => {
+      gaps += 1;
+      api.failPuts(429);
+    });
+    await startSave(user, 'Supermercado');
+
+    expect(
+      await screen.findByText(
+        'Tricount pidió una pausa. 1 guardado; vuelve a intentarlo en unos minutos.',
+      ),
+    ).toBeInTheDocument();
+    // The second request got the 429; the third was never sent and no gap followed.
+    expect(gaps).toBe(1);
+    expect(api.puts).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
+    expect(api.upstreamCalls().filter((call) => call.method === 'PUT')).toHaveLength(2);
+  });
+
+  it('stops the remaining writes when the sheet is closed and keeps those already done', async () => {
+    const user = userEvent.setup();
+    const api = await renderWithTricount(user, snapshotOf(lorems()));
+    const release = holdWrites();
+    await startSave(user, 'Supermercado');
+    expect(await screen.findByText('Guardando 1 de 3…')).toBeInTheDocument();
+
+    // Close while the first request is in flight (the X button), then let it finish.
+    await user.click(
+      within(screen.getByRole('dialog')).getAllByRole('button', {
+        name: 'Cerrar',
+      })[0] as HTMLElement,
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    release();
+    await waitFor(() => expect(api.puts).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(api.puts).toHaveLength(1);
+    // The write that landed shows after the refresh; the others do not.
+    const written = api.puts[0]?.entryId;
+    const items = screen.getAllByRole('listitem');
+    const withCategory = items.filter((item) => within(item).queryByText('Supermercado') !== null);
+    expect(withCategory).toHaveLength(1);
+    expect(written).toBeDefined();
+  });
+
+  it('fetches the snapshot once after the whole run, not once per expense', async () => {
+    const user = userEvent.setup();
+    const api = await renderWithTricount(user, snapshotOf(lorems()));
+    const real = globalThis.fetch;
+    let reads = 0;
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') reads += 1;
+      return real(input, init);
+    });
+    await startSave(user, 'Supermercado');
+    expect(await screen.findByText('3 guardados')).toBeInTheDocument();
+    await waitFor(() => expect(reads).toBe(1));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(reads).toBe(1);
+    expect(api.puts).toHaveLength(3);
+    await closeProgress(user);
+  });
+});
