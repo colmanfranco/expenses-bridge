@@ -170,15 +170,23 @@ export function categoryUsage(rows: readonly CategorizedRow[]): ReadonlyMap<stri
   return usage;
 }
 
-// RED skeleton (02.1-16): signatures only, behavior arrives in the GREEN commit.
-export function storedCategoryId(_row: CategorizedRow): string | null {
-  return null;
+// The category Tricount itself stores for an expense row, or null when it stores none. Rows whose
+// category comes from a local rule, exception or suggestion are not in Tricount yet.
+export function storedCategoryId(row: CategorizedRow): string | null {
+  return row.source === 'tricount' ? row.categoryId : null;
 }
 
+// The expense rows 'Todos' writes for a name: every row of that name whose stored Tricount category
+// differs from the target, whatever its status or current category (D-01, D-02). Income and settle-up
+// rows are never written, and rows already on the target are left out so the progress total counts
+// only real writes (RESEARCH Pitfall 12). 'none' compares against "no Tricount category".
 export function writeSetForName(
-  _rows: readonly CategorizedRow[],
-  _nameKey: string,
-  _targetId: string,
+  rows: readonly CategorizedRow[],
+  nameKey: string,
+  targetId: string,
 ): CategorizedRow[] {
-  return [];
+  const target = targetId === UNCATEGORIZED_ID ? null : targetId;
+  return rows.filter(
+    (row) => row.kind === 'expense' && row.nameKey === nameKey && storedCategoryId(row) !== target,
+  );
 }
