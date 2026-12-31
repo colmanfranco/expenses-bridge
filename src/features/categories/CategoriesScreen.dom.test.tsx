@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
-import { type Category, PALETTE_IDS, PREDEFINED_CATEGORIES } from '../../domain/categories.ts';
+import { type Category, PREDEFINED_CATEGORIES } from '../../domain/categories.ts';
 import { type Ledger, normalize } from '../../domain/normalize.ts';
 import { paletteFor } from '../../domain/tricountCategory.ts';
 import { useTagsStore } from '../../state/tagsStore.ts';
@@ -189,9 +189,6 @@ describe('CategoriesScreen', () => {
 
       await user.click(screen.getByRole('button', { name: 'Editar categoría «Plantas»' }));
       expect(screen.getByLabelText('Nombre de la categoría')).toHaveValue('Plantas');
-      const radios = within(screen.getByRole('group', { name: 'Color' })).getAllByRole('radio');
-      // The form starts from the color shown, the label's own, not the one stored (teal).
-      expect(radios[PALETTE_IDS.indexOf(paletteFor('plantas'))]).toBeChecked();
       expect(screen.getByRole('button', { name: 'Descartar cambios' })).toBeVisible();
 
       await user.clear(screen.getByLabelText('Nombre de la categoría'));
@@ -241,7 +238,6 @@ describe('CategoriesScreen', () => {
       await user.click(screen.getByRole('button', { name: 'Editar categoría «Plantas»' }));
       await user.clear(screen.getByLabelText('Nombre de la categoría'));
       await user.type(screen.getByLabelText('Nombre de la categoría'), 'Otra');
-      await user.click(screen.getByRole('radio', { name: 'Rosa' }));
       await user.click(screen.getByRole('button', { name: 'Descartar cambios' }));
       expect(screen.queryByLabelText('Nombre de la categoría')).not.toBeInTheDocument();
       expect(within(section('Personalizadas')).getByText('Plantas')).toBeVisible();

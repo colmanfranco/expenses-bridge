@@ -6,11 +6,13 @@ import {
   UNCATEGORIZED_ID,
 } from '../../domain/categories.ts';
 import { categorizeRows, categoryUsage } from '../../domain/categorize.ts';
+import { labelKey } from '../../domain/names.ts';
 import type { Ledger } from '../../domain/normalize.ts';
 import {
   deriveCustomCategories,
   isAssignable,
   mergeCustomCategories,
+  paletteFor,
 } from '../../domain/tricountCategory.ts';
 import { es } from '../../i18n/es.ts';
 import { useTags, useTagsStore } from '../../state/tagsStore.ts';
@@ -127,17 +129,18 @@ export function CategoriesScreen({
 
   function row(category: Category, manage = false) {
     if (manage && category.id === editingId) {
-      // Mounted only while editing, so the form starts from the stored label and color each time.
+      // Mounted only while editing, so the form starts from the stored label each time.
       return (
         <li key={category.id} className="py-3">
           <CategoryForm
-            initial={category}
+            initial={{ label: category.label }}
             custom={custom}
             exceptId={category.id}
             submitLabel={es.saveCategory}
             cancelLabel={es.discardChanges}
-            onSubmit={(label, color) => {
-              updateCategory(token, category.id, { label, color });
+            // A rename may change the color: it is the new label's (D-12).
+            onSubmit={(label) => {
+              updateCategory(token, category.id, { label, color: paletteFor(labelKey(label)) });
               setEditingId(null);
             }}
             onCancel={() => setEditingId(null)}
@@ -189,10 +192,15 @@ export function CategoriesScreen({
           custom={custom}
           submitLabel={es.createCategory}
           cancelLabel={es.dontCreate}
-          onSubmit={(label, color) => {
+          onSubmit={(label) => {
             // No assignment: the category only exists until the user tags something with it. The id
-            // is random so categories made at the same time on two devices never collide.
-            createCategory(token, { id: `cus:${crypto.randomUUID()}`, label, color }, null);
+            // is random so categories made at the same time on two devices never collide. The color
+            // is the label's (D-12).
+            createCategory(
+              token,
+              { id: `cus:${crypto.randomUUID()}`, label, color: paletteFor(labelKey(label)) },
+              null,
+            );
             setCreating(false);
           }}
           onCancel={() => setCreating(false)}

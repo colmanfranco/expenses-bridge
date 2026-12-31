@@ -1,15 +1,13 @@
 import { type SubmitEvent, useId, useState } from 'react';
 import {
   type Category,
-  defaultCustomColor,
   type LabelError,
   MAX_LABEL_LENGTH,
-  PALETTE_IDS,
-  type PaletteId,
   validateCategoryLabel,
 } from '../../domain/categories.ts';
+import { labelKey } from '../../domain/names.ts';
+import { paletteFor } from '../../domain/tricountCategory.ts';
 import { es } from '../../i18n/es.ts';
-import { CheckIcon } from '../../ui/icons.tsx';
 
 const MESSAGES: Record<LabelError, string> = {
   empty: es.labelEmpty,
@@ -18,10 +16,11 @@ const MESSAGES: Record<LabelError, string> = {
   limit: es.labelLimit,
 };
 
-// Name and color of a custom category, shared by the tagging sheet and the Categorías screen. The
-// label is untrusted text: React text nodes only. The color goes through the literal class
-// bg-(--cat) plus data-cat, never a class name built from data. The error is derived from the
-// current text once a submit has been refused, so it follows the field while the user fixes it.
+// Name of a custom category, shared by the tagging sheet and the Categorías screen. The color is not
+// chosen: it follows from the label (D-12), and the swatch previews the one the current name will get.
+// The label is untrusted text: React text nodes only. The color goes through the literal class
+// bg-(--cat) plus data-cat from paletteFor, never a class name built from data. The error is derived
+// from the current text once a submit has been refused, so it follows the field while the user fixes it.
 export function CategoryForm({
   initial,
   custom,
@@ -31,20 +30,18 @@ export function CategoryForm({
   onSubmit,
   onCancel,
 }: {
-  initial?: { label: string; color: PaletteId };
+  initial?: { label: string };
   custom: readonly Category[];
   exceptId?: string;
   submitLabel: string;
   cancelLabel: string;
-  onSubmit(label: string, color: PaletteId): void;
+  onSubmit(label: string): void;
   onCancel(): void;
 }) {
   const [label, setLabel] = useState(initial?.label ?? '');
-  const [color, setColor] = useState<PaletteId>(initial?.color ?? defaultCustomColor(custom));
   const [refused, setRefused] = useState(false);
   const inputId = useId();
   const errorId = useId();
-  const groupName = useId();
 
   const reason = validateCategoryLabel(label, custom, exceptId);
   const error = refused && reason !== null ? MESSAGES[reason] : null;
@@ -55,14 +52,21 @@ export function CategoryForm({
       setRefused(true);
       return;
     }
-    onSubmit(label.trim(), color);
+    onSubmit(label.trim());
   }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="space-y-1">
-        <label htmlFor={inputId} className="block text-sm font-medium">
+        <label htmlFor={inputId} className="flex items-center gap-2 text-sm font-medium">
           {es.categoryNameLabel}
+          {labelKey(label) !== '' && (
+            <span
+              data-cat={paletteFor(labelKey(label))}
+              aria-hidden="true"
+              className="inline-block size-4 rounded-full bg-(--cat)"
+            />
+          )}
         </label>
         <input
           id={inputId}
@@ -82,30 +86,6 @@ export function CategoryForm({
           </p>
         )}
       </div>
-      <fieldset className="space-y-1">
-        <legend className="text-sm font-medium">{es.colorLegend}</legend>
-        <div className="grid grid-cols-6 gap-1">
-          {PALETTE_IDS.map((id) => (
-            <label key={id} className="flex size-11 items-center justify-center">
-              <input
-                type="radio"
-                name={groupName}
-                value={id}
-                aria-label={es.colorName[id]}
-                checked={color === id}
-                onChange={() => setColor(id)}
-                className="peer sr-only"
-              />
-              <span
-                data-cat={id}
-                className={`flex size-8 items-center justify-center rounded-full bg-(--cat) text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-black ${color === id ? 'ring-2 ring-black ring-offset-2' : ''}`}
-              >
-                {color === id && <CheckIcon />}
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
       <div className="flex flex-wrap gap-2">
         <button
           type="submit"

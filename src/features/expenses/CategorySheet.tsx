@@ -1,10 +1,5 @@
 import { useId, useState } from 'react';
-import {
-  allCategories,
-  type Category,
-  type PaletteId,
-  UNCATEGORIZED_ID,
-} from '../../domain/categories.ts';
+import { allCategories, type Category, UNCATEGORIZED_ID } from '../../domain/categories.ts';
 import { isAssignable } from '../../domain/tricountCategory.ts';
 import { es } from '../../i18n/es.ts';
 import { CheckIcon, PlusIcon } from '../../ui/icons.tsx';
@@ -40,7 +35,7 @@ export function CategorySheet({
   custom: readonly Category[];
   countFor?(targetId: string | null): number;
   onPick(categoryId: string, scope: Scope): void;
-  onCreate?(label: string, color: PaletteId, scope: Scope): void;
+  onCreate?(label: string, scope: Scope): void;
   allowNone?: boolean;
   onClose(): void;
 }) {
@@ -95,7 +90,7 @@ export function CategorySheet({
           custom={custom}
           submitLabel={es.createAndAssign}
           cancelLabel={es.dontCreate}
-          onSubmit={(label, color) => onCreate(label, color, effectiveScope)}
+          onSubmit={(label) => onCreate(label, effectiveScope)}
           onCancel={() => setCreating(false)}
         />
       ) : (

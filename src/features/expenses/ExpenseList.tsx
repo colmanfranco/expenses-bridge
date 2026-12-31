@@ -1,11 +1,6 @@
 import { useMemo, useState } from 'react';
 import { todayIso } from '../../../shared/clock.ts';
-import {
-  type Category,
-  categoryById,
-  type PaletteId,
-  UNCATEGORIZED_ID,
-} from '../../domain/categories.ts';
+import { type Category, categoryById, UNCATEGORIZED_ID } from '../../domain/categories.ts';
 import {
   type CategorizedRow,
   categorizeRows,
@@ -16,11 +11,13 @@ import {
 } from '../../domain/categorize.ts';
 import { monthLabel } from '../../domain/format.ts';
 import { dataYears, defaultYear, monthsOfYear } from '../../domain/list.ts';
+import { labelKey } from '../../domain/names.ts';
 import { type Ledger, normalize } from '../../domain/normalize.ts';
 import {
   categorizeWithDerived,
   deriveCustomCategories,
   mergeCustomCategories,
+  paletteFor,
   toTricount,
 } from '../../domain/tricountCategory.ts';
 import { es } from '../../i18n/es.ts';
@@ -36,9 +33,9 @@ import { ReviewSheet } from './ReviewSheet.tsx';
 import { SuggestionStrip } from './SuggestionStrip.tsx';
 
 // The id is random so categories made at the same time on two devices never collide; it matches
-// the id format of the stored schema (tagsDataSchema).
-function newCategory(label: string, color: PaletteId): Category {
-  return { id: `cus:${crypto.randomUUID()}`, label, color };
+// the id format of the stored schema (tagsDataSchema). The color is the label's (D-12).
+function newCategory(label: string): Category {
+  return { id: `cus:${crypto.randomUUID()}`, label, color: paletteFor(labelKey(label)) };
 }
 
 type View = 'month' | 'all';
@@ -228,8 +225,8 @@ export function ExpenseList({
             setAnnouncement(es.tagAnnouncement(target.name, label));
             setTarget(null);
           }}
-          onCreate={(label, color, scope) => {
-            const created = newCategory(label, color);
+          onCreate={(label, scope) => {
+            const created = newCategory(label);
             // The category stays on this device; the expenses get it in Tricount as custom text.
             createCategory(token, created, null);
             if (scope === 'one') writeOne(target.id, created.id, label);
