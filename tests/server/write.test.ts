@@ -250,6 +250,32 @@ describe('category write hardening', () => {
       expect(response.status).toBe(200);
       expect(JSON.parse(String(s.puts()[0]?.init?.body)).category_custom).toBe(text);
     });
+
+    // WR-01: the length bound is checked on the trimmed text, so the trimmed text is what is sent.
+    it('forwards the trimmed custom text, not the padding the bound ignored', async () => {
+      const s = setup();
+      const padded = `  Regalos${' '.repeat(500)}`;
+      const response = await s.post(write('e-12', 'OTHER', padded));
+      expect(response.status).toBe(200);
+      expect(JSON.parse(String(s.puts()[0]?.init?.body)).category_custom).toBe('Regalos');
+      const snapshot = await (await s.get()).json();
+      const entry = snapshot.entries.find((e: { id: string }) => e.id === 'e-12');
+      expect(entry.categoryCustom).toBe('Regalos');
+    });
+
+    it('still refuses OTHER with a whitespace-only label', async () => {
+      const s = setup();
+      const response = await s.post(write('e-12', 'OTHER', '   '));
+      expect(response.status).toBe(400);
+      expect(s.calls).toHaveLength(0);
+    });
+
+    it('still refuses padding around custom text sent with a predefined category', async () => {
+      const s = setup();
+      const response = await s.post(write('e-12', 'GROCERIES', '   '));
+      expect(response.status).toBe(200);
+      expect(JSON.parse(String(s.puts()[0]?.init?.body)).category_custom).toBe('');
+    });
   });
 
   describe('allowlist', () => {
