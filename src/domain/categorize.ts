@@ -3,6 +3,7 @@ import {
   type Category,
   isPredefinedId,
   knownCategoryIds,
+  PREDEFINED_NAME_KEYS,
   UNCATEGORIZED_ID,
 } from './categories.ts';
 import { displayLabel } from './list.ts';
@@ -28,10 +29,10 @@ export type ResolveContext = {
 };
 
 export function resolveContext(custom: readonly Category[]): ResolveContext {
-  const byLabel = new Map<string, string>();
+  // Predefined labels and codes come first, so a custom label equal to one never takes its place.
+  const byLabel = new Map<string, string>(PREDEFINED_NAME_KEYS);
   for (const category of allCategories(custom)) {
     const key = labelKey(category.label);
-    // Predefined categories come first, so a custom label equal to one never takes its place.
     if (key !== '' && !byLabel.has(key)) byLabel.set(key, category.id);
   }
   return { known: knownCategoryIds(custom), byLabel };

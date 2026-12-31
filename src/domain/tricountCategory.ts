@@ -4,7 +4,7 @@ import {
   isPredefinedId,
   PALETTE_IDS,
   type PaletteId,
-  PREDEFINED_CATEGORIES,
+  PREDEFINED_NAME_KEYS,
   UNCATEGORIZED_ID,
   UNCATEGORIZED_LABEL,
 } from './categories.ts';
@@ -23,11 +23,12 @@ import type { LedgerRow } from './normalize.ts';
 // custom text, the only shape the Tricount app displays as text (02.1-SPIKE.md "App display").
 // Sin categoría is UNCATEGORIZED. No table translates between the two, so the read and the write
 // cannot drift.
-// Labels that read as a built-in category or as Sin categoría, compared by labelKey. Text spelling one
-// of them is that category, never a custom one (D-04, D-11, D-22).
-const RESERVED_KEYS: ReadonlySet<string> = new Set(
-  [UNCATEGORIZED_LABEL, ...PREDEFINED_CATEGORIES.map((category) => category.label)].map(labelKey),
-);
+// Texts that read as a built-in category (its Spanish label or its code) or as Sin categoría, compared
+// by labelKey. Text spelling one of them is that category, never a custom one (D-04, D-11, D-22).
+const RESERVED_KEYS: ReadonlySet<string> = new Set([
+  labelKey(UNCATEGORIZED_LABEL),
+  ...PREDEFINED_NAME_KEYS.keys(),
+]);
 
 export type TricountCategory = {
   category: (typeof WRITABLE_CATEGORIES)[number];
@@ -93,7 +94,7 @@ export function deriveCustomCategories(rows: readonly LedgerRow[]): Category[] {
 
 // The derived list, then the categories only this device knows (created and not used by any expense
 // yet, D-11): a local one whose label is already derived is the same category and is hidden, and so is
-// one whose label spells a code or Sin categoría, which is that built-in category (D-22). Every color
+// one whose label spells a built-in name, code or Sin categoría, which is that built-in category (D-22). Every color
 // is the label's, so a category made here shows the color the derived one will have (D-12).
 export function mergeCustomCategories(
   derived: readonly Category[],

@@ -2,9 +2,9 @@ import type { WRITABLE_CATEGORIES } from '../../shared/categoryWrite.ts';
 import { labelKey } from './names.ts';
 
 // Category catalog (CAT-01, D-22). The predefined categories are Tricount's own built-in categories,
-// 1-to-1: the id and the label are Tricount's code, and the id is the value read from and written to
-// Tricount, so no table translates between the two. Colors are code constants; custom categories
-// (02-11) share the same `Category` type with a `cus:` id.
+// 1-to-1: the id is Tricount's code, read from and written to Tricount as it is, so no table
+// translates between the two. The label is only the Spanish name the UI shows. Colors are code
+// constants; custom categories (02-11) share the same `Category` type with a `cus:` id.
 
 // Order of the color picker in the UI-SPEC.
 export const PALETTE_IDS = [
@@ -34,20 +34,31 @@ export const UNCATEGORIZED_ID = 'none';
 export type PredefinedId = Exclude<(typeof WRITABLE_CATEGORIES)[number], 'UNCATEGORIZED'>;
 
 export const PREDEFINED_CATEGORIES: readonly (Category & { id: PredefinedId })[] = [
-  { id: 'GROCERIES', label: 'GROCERIES', color: 'green' },
-  { id: 'FOOD_AND_DRINK', label: 'FOOD_AND_DRINK', color: 'orange' },
-  { id: 'TRANSPORT', label: 'TRANSPORT', color: 'blue' },
-  { id: 'TRAVEL', label: 'TRAVEL', color: 'cyan' },
-  { id: 'ENTERTAINMENT', label: 'ENTERTAINMENT', color: 'purple' },
-  { id: 'HEALTHCARE', label: 'HEALTHCARE', color: 'red' },
-  { id: 'RENT_AND_UTILITIES', label: 'RENT_AND_UTILITIES', color: 'amber' },
-  { id: 'SHOPPING', label: 'SHOPPING', color: 'pink' },
-  { id: 'INSURANCE', label: 'INSURANCE', color: 'indigo' },
-  { id: 'OTHER', label: 'OTHER', color: 'stone' },
+  { id: 'GROCERIES', label: 'Compras', color: 'green' },
+  { id: 'FOOD_AND_DRINK', label: 'Comida y bebida', color: 'orange' },
+  { id: 'TRANSPORT', label: 'Transporte', color: 'blue' },
+  { id: 'TRAVEL', label: 'Viajes', color: 'cyan' },
+  { id: 'ENTERTAINMENT', label: 'Ocio', color: 'purple' },
+  { id: 'HEALTHCARE', label: 'Salud', color: 'red' },
+  { id: 'RENT_AND_UTILITIES', label: 'Alquiler y cargos', color: 'amber' },
+  { id: 'SHOPPING', label: 'Shopping', color: 'pink' },
+  { id: 'INSURANCE', label: 'Seguros', color: 'indigo' },
+  { id: 'OTHER', label: 'Otros', color: 'stone' },
 ];
 
 const PREDEFINED_IDS: ReadonlySet<string> = new Set(
   PREDEFINED_CATEGORIES.map((category) => category.id),
+);
+
+// labelKey of each name text can use to spell a predefined category -> its id: the Spanish label and
+// the Tricount code (what a previous build wrote as custom text), so text spelling either one belongs
+// to that category and is refused as a custom label. The code key is the code with its underscores
+// read as spaces ('food and drink').
+export const PREDEFINED_NAME_KEYS: ReadonlyMap<string, string> = new Map(
+  PREDEFINED_CATEGORIES.flatMap((category) => [
+    [labelKey(category.label), category.id] as const,
+    [labelKey(category.id), category.id] as const,
+  ]),
 );
 
 // The only bridge to Tricount: a value is a predefined category when it is one of the ten codes. A
@@ -74,7 +85,7 @@ export type LabelError = 'empty' | 'too-long' | 'taken' | 'limit';
 
 // Why a custom label cannot be used, or null. A label with no letter or digit (only emoji or
 // punctuation) counts as empty: it has nothing to compare by (labelKey, D-04). 'taken' is by labelKey
-// against the predefined labels, the reserved 'Sin categoría' (D-16) and every custom label except
+// against the predefined labels and codes, the reserved 'Sin categoría' (D-16) and every custom label except
 // `exceptId` (the category being edited), so the Tricount custom-text match stays deterministic.
 // Without `exceptId` the label is for a new category, which the stored schema caps in number.
 export function validateCategoryLabel(
@@ -86,11 +97,12 @@ export function validateCategoryLabel(
   const key = labelKey(trimmed);
   if (key === '') return 'empty';
   if ([...trimmed].length > MAX_LABEL_LENGTH) return 'too-long';
-  const taken = [
-    UNCATEGORIZED_LABEL,
-    ...PREDEFINED_CATEGORIES.map((category) => category.label),
-    ...custom.filter((category) => category.id !== exceptId).map((category) => category.label),
-  ].some((existing) => labelKey(existing) === key);
+  const taken =
+    PREDEFINED_NAME_KEYS.has(key) ||
+    [
+      UNCATEGORIZED_LABEL,
+      ...custom.filter((category) => category.id !== exceptId).map((category) => category.label),
+    ].some((existing) => labelKey(existing) === key);
   if (taken) return 'taken';
   if (exceptId === undefined && custom.length >= MAX_CUSTOM_CATEGORIES) return 'limit';
   return null;
