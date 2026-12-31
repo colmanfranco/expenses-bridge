@@ -1,11 +1,13 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
 import { PREDEFINED_CATEGORIES } from '../../domain/categories.ts';
 import { type Ledger, normalize } from '../../domain/normalize.ts';
+import { paletteFor } from '../../domain/tricountCategory.ts';
 import { useTagsStore } from '../../state/tagsStore.ts';
+import { installTricountApi, renderApp } from '../../test-utils/tricountApi.tsx';
 import { CategoriesScreen } from './CategoriesScreen.tsx';
 
 const TOKEN = 'tSYNTH12345';
@@ -35,7 +37,10 @@ beforeEach(() => {
   localStorage.clear();
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 function renderScreen(shown: Ledger = ledger) {
   return render(<CategoriesScreen token={TOKEN} ledger={shown} onClose={() => {}} />);
@@ -279,5 +284,32 @@ describe('CategoriesScreen', () => {
         within(dialog).getByText('1 movimiento usa esta categoría. Se moverá a:'),
       ).toBeVisible();
     });
+  });
+});
+
+// The synthetic snapshot has one expense ('Con adjunto') stored as OTHER with the text 'Mascotas 🐶',
+// what the partner would type in the Tricount app: no category of ours matches it.
+describe('a category typed in the Tricount app (tracer, D-11, D-12, SYNC-05)', () => {
+  it('shows as a custom category with its label color on the pill and in Categorías, stored nowhere', async () => {
+    const user = userEvent.setup();
+    installTricountApi({ snapshot });
+    renderApp(snapshot);
+    await user.click(await screen.findByRole('radio', { name: 'Todos' }));
+
+    const pill = await screen.findByRole('button', {
+      name: 'Mascotas 🐶, confirmada. Cambiar categoría de Con adjunto',
+    });
+    expect(within(pill).getByText('Mascotas 🐶').parentElement).toHaveAttribute(
+      'data-cat',
+      paletteFor('mascotas'),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Categorías' }));
+    const row = within(section('Personalizadas')).getByText('Mascotas 🐶').closest('li');
+    expect(row).toHaveTextContent('1 movimiento');
+    expect(row?.querySelector(`[data-cat="${paletteFor('mascotas')}"]`)).not.toBeNull();
+
+    // Derived on every render: nothing about it reaches the device storage.
+    expect(localStorage.getItem('eb:tags') ?? '').not.toContain('Mascotas');
   });
 });
