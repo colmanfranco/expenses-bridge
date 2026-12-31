@@ -1,16 +1,16 @@
 ---
 gsd_state_version: "1.0"
-current_phase: "02.1"
-current_phase_name: Sync tags to Tricount
+current_phase: 2
+current_phase_name: Categorize Expenses
 status: verifying
-stopped_at: Completed 02.1-19-PLAN.md
-last_updated: "2026-12-31T12:01:12.980Z"
-last_activity: 2026-12-30
-last_activity_desc: Phase 02.1 execution started
-state_head: 000cc1f33a45ca0f37b8a486619959ad73b08943
+stopped_at: Phase 02.1 complete, ready to verify Phase 2
+last_updated: "2026-12-31T13:28:57.527Z"
+last_activity: 2026-12-31
+last_activity_desc: Phase 02.1 complete, transitioned to Phase 2
+state_head: 5296db2c8d33bad038ac4750bdc5df18997745f3
 progress:
   total_phases: 4
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 42
   completed_plans: 42
   percent: 75
@@ -20,25 +20,24 @@ progress:
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-12-30)
+See: .planning/PROJECT.md (updated 2026-12-31)
 
 **Core value:** Paste the Tricount link and immediately see up-to-date, categorized spending — no manual export.
-**Current focus:** Phase 02.1 — Sync tags to Tricount
+**Current focus:** Phase 2 — Categorize Expenses (close out: parked review fixes, then verify)
 
 ## Current Position
 
-Phase: 02.1 (Sync tags to Tricount) — EXECUTING
-Plan: 17 of 17 (next open in wave order; 02.1-16 and 02.1-17 already done)
+Phase: 2 — Categorize Expenses
+Plan: 14
 Status: Phase complete — ready for verification
-Last activity: 2026-12-30 — Phase 02.1 execution started
+Last activity: 2026-12-31 — Phase 02.1 complete, transitioned to Phase 2
 
 Progress: [████████░░] 75%
-Also planned: Phase 02.1 (Sync tags to Tricount) — 17 plans
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 9
+- Total plans completed: 28
 - Average duration: -
 - Total execution time: 0.0 hours
 
@@ -47,6 +46,7 @@ Also planned: Phase 02.1 (Sync tags to Tricount) — 17 plans
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 01 | 9 | - | - |
+| 02.1 | 19 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -169,6 +169,7 @@ Recent decisions affecting current work:
 - [Phase 02.1]: 02.1-14: the WR-03 load-back case drops the '__proto__' row because no writer is left to produce that key; backup keys use the shared fnv1a with the same value, pinned by a test
 - [Phase 02.1]: 02.1-18: confirmed writes are laid over every loaded snapshot for 30 s (WR-02); failed single writes roll back to the last Tricount-confirmed value (WR-05); an empty re-plan is a completed run (WR-06)
 - [Phase 02.1]: D-22: predefined categories are Tricount's ten built-in codes, 1-to-1, no mapping table; stored tags version 2; OTHER blocked over custom text Tricount keeps
+- [Phase 02.1]: Closed 2026-12-31: UAT 14/14 manual + 92 automated, verification passed (12/12 must-haves), code review 0 critical / 5 warnings open
 
 ### Pending Todos
 
@@ -178,7 +179,8 @@ None yet.
 
 - [Phase 1]: Unofficial API: User-Agent drift (422) and rate limiting (429, no Retry-After); never hit live upstream in the dev loop. TRICOUNT_USER_AGENT fixes a 422 without a code change
 - [Phase 1]: Keep the device token in a password manager; an installation UUID registers only once
-- [Phase 2]: Safari can evict localStorage after about 7 days without a visit; tags export/import was removed by user decision (quick 261230-olv), so tags live only in the browser until Phase 02.1 (sync tags to Tricount) ships
+- [Phase 2]: Safari can evict localStorage after about 7 days without a visit; since Phase 02.1 categories live in Tricount, so only device-only data (exclusions, unused custom categories) is at risk
+- [Phase 02.1]: Code review warnings WR-08..WR-12 open (02.1-REVIEW.md): Detener ignored during the Reintentar reload, 30 s OTHER window over kept custom text, symbol-only OTHER text, per-row suggestions vs per-name confirm, v1→v2 migration drops Regalos/Deporte rules without backup
 
 ### Quick Tasks Completed
 
@@ -208,5 +210,5 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-12-31T12:01:12.805Z
-Stopped at: Completed 02.1-19-PLAN.md
+Stopped at: Phase 02.1 complete, ready to verify Phase 2
 Resume file: None

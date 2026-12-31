@@ -15,17 +15,17 @@ Paste the Tricount link and immediately see up-to-date, categorized spending —
 - ✓ User can enter a Tricount sharing link (`https://tricount.com/tABC…`) or bare token (`tABC…`); the app extracts the token and remembers it — Phase 1
 - ✓ App fetches the tricount's expenses live through a thin proxy and shows them normalized (date, description, amount, who paid, split); the total matches Tricount (0.04 EUR ARS-conversion rounding accepted) — Phase 1
 - ✓ Every failure state offers a way back to the paste box (except the unsupported-browser screen, D-23) — Phase 1
+- ✓ Predefined category list: Tricount's 10 built-in categories, 1-to-1 by code (GROCERIES … OTHER) with readable Spanish labels, no mapping table (D-22) — Phase 02.1
+- ✓ User can create, rename and delete custom categories and assign them like predefined ones; renames and deletes rewrite every affected expense in Tricount — Phase 02.1
+- ✓ Categories live in Tricount (written back through the proxy as `category`/`category_custom`, shared by both partners and the Tricount app); device-only data persists in localStorage, keyed by tricount token — Phase 02.1
 
 ### Active
 
 - [ ] Expenses tab lists expenses with search/filter and the category of each
 - [ ] User can assign a category to an expense name ("concepto"); it applies to every expense with that name, including future ones
 - [ ] User can override the category of a single expense as an exception
-- [ ] Predefined category list: Tricount's 10 built-in categories, 1-to-1, labelled with their codes (GROCERIES, FOOD_AND_DRINK, TRANSPORT, TRAVEL, ENTERTAINMENT, HEALTHCARE, RENT_AND_UTILITIES, SHOPPING, INSURANCE, OTHER), no mapping table (D-22)
-- [ ] User can create, rename and delete custom categories and assign them like predefined ones
 - [ ] App suggests a category for untagged names via keyword rules; user can confirm suggestions in bulk; insights use suggestions until confirmed
 - [ ] Insights tab: spending by category, spending over time (monthly), spending by who paid, with filters (period, category)
-- [ ] Categories live in Tricount (written back through the proxy, shared by both partners); device-only data (exclusions, a custom category not yet used) persists in the browser (localStorage), keyed by tricount token
 
 ### Out of Scope
 
@@ -65,7 +65,10 @@ Paste the Tricount link and immediately see up-to-date, categorized spending —
 | Deploy on Vercel | Frontend + function together, free, tooling already installed | ✓ Good — Phase 1 (deploys from main) |
 | Node 26 and native Temporal for all dates; no browser polyfill (D-23) | Wall-clock dates must not shift buckets; polyfill download was a failure path | ✓ Good — Phase 1; older browsers see an update-your-browser screen |
 | Crash recovery resets the crashed tricount's snapshot and the query cache (D-24) | A cached snapshot that crashes rendering must not trap the user | ✓ Good — Phase 1 |
-| Write categories back to Tricount (Phase 02.1) | Both partners need the same tags on every device; Tricount is the only shared store (D-01, D-15) | Pending |
+| Write categories back to Tricount (Phase 02.1) | Both partners need the same tags on every device; Tricount is the only shared store (D-01, D-15) | ✓ Good — Phase 02.1 (paced bulk writes, category-only write route, UAT on both phones) |
+| Custom categories are written as OTHER plus the label as custom text | Tricount has no category list; the text is what the Tricount app shows | ✓ Good — Phase 02.1 |
+| Predefined categories are Tricount's built-in codes, no mapping table (D-22) | Removes a lossy translation layer; read and write are identical | ✓ Good — Phase 02.1 (stored tags v2 migration) |
+| Production installation joins the real tricount once via a user-run script (D-21) | Writing needs membership; one-way, kept out of the proxy | ✓ Good — Phase 02.1 |
 
 ## Evolution
 
@@ -85,4 +88,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-30 after Phase 1*
+*Last updated: 2026-12-31 after Phase 02.1*

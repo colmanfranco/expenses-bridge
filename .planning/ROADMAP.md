@@ -14,7 +14,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Live Tricount Expenses** - Paste the link on the deployed app and see live expenses, with totals matching Tricount, through a locked-down read-only proxy (completed 2026-12-30)
 - [ ] **Phase 2: Categorize Expenses** - Tag expenses by name with exceptions, keyword suggestions, custom categories, persistent tags and a tags export/import file
-- [ ] **Phase 02.1: Sync tags to Tricount**
+- [x] **Phase 02.1: Sync tags to Tricount** (completed 2026-12-31)
 - [ ] **Phase 3: Spending Insights** - Charts by category, month and who paid, with filters, averages, trends, drill-down and per-expense exclusion
 
 ## Phase Details
@@ -117,7 +117,7 @@ Plans:
 **Goal:** Write each expense's category back to Tricount (category / category_custom) so tags are identical on every device and in the Tricount app. Custom categories go to Tricount as each tagged expense's custom category text (Tricount has no separate category list). Reverses the read-only proxy decision; starts with a spike against a throwaway tricount.
 **Requirements**: SYNC-01, SYNC-02, SYNC-03, SYNC-04, SYNC-05, SYNC-06, SYNC-07, CAT-02, CAT-04, CAT-07, CAT-08, STOR-01, DATA-02
 **Depends on:** Phase 2
-**Plans:** 19/19 plans executed
+**Plans:** 19/19 plans complete
 
 Plans:
 - [x] 02.1-19-PLAN.md
@@ -190,5 +190,5 @@ Phases execute in numeric order: 1 → 2 → 2.1 → 3
 |-------|----------------|--------|-----------|
 | 1. Live Tricount Expenses | 9/9 | Complete    | 2026-12-30 |
 | 2. Categorize Expenses | 14/14 | In Progress | - |
-| 2.1. Sync tags to Tricount | 19/19 | In Progress | - |
+| 2.1. Sync tags to Tricount | 19/19 | Complete    | 2026-12-31 |
 | 3. Spending Insights | 0/TBD | Not started | - |
