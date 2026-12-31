@@ -4,15 +4,18 @@ import {
   type RenderResult,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
+import { bulkTiming } from '../../data/bulkWrite.ts';
 import { type Ledger, normalize } from '../../domain/normalize.ts';
 import { useTagsStore } from '../../state/tagsStore.ts';
+import { installTricountApi, renderApp } from '../../test-utils/tricountApi.tsx';
 import { ExpenseList } from './ExpenseList.tsx';
 import { ReviewSheet } from './ReviewSheet.tsx';
 
@@ -24,7 +27,11 @@ beforeEach(() => {
   localStorage.clear();
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 // The list opens on Por mes; these tests read the full list, so they switch to Todos first.
 function renderAll(ui: ReactElement): RenderResult {
@@ -83,6 +90,85 @@ async function openReview(user: ReturnType<typeof userEvent.setup>): Promise<HTM
   await user.click(screen.getByRole('button', { name: 'Revisar sugerencias pendientes' }));
   return screen.getByRole('dialog', { name: 'Revisar sugerencias' });
 }
+
+function snapshotOf(entries: Snapshot['entries']): Snapshot {
+  return {
+    ...snapshot,
+    entries,
+    diagnostics: { dropped: 0, totalUpstreamEntries: entries.length },
+  };
+}
+
+// Renders the real App over the in-memory Tricount and opens the Todos list.
+async function renderWithTricount(
+  user: ReturnType<typeof userEvent.setup>,
+  seed: Snapshot,
+): Promise<ReturnType<typeof installTricountApi>> {
+  vi.spyOn(bulkTiming, 'sleep').mockResolvedValue(undefined);
+  const api = installTricountApi({ snapshot: seed });
+  renderApp(seed);
+  await user.click(await screen.findByRole('radio', { name: 'Todos' }));
+  return api;
+}
+
+// Holds every write POST until `release` is called, so a test can look at the progress sheet.
+function holdWrites(): () => void {
+  const real = globalThis.fetch;
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
+    init?.method === 'POST' ? gate.then(() => real(input, init)) : real(input, init),
+  );
+  return release;
+}
+
+describe('Confirming suggestions writes them to Tricount (tracer, D-05, D-17, SYNC-03)', () => {
+  // Mercadona: two stored GROCERIES expenses and one untagged (its suggestion comes from the history);
+  // Taxi: two untagged expenses (keyword suggestion).
+  const seed = () =>
+    snapshotOf([
+      entry('m-1', 'Mercadona', '2026-12-05 10:00:00.000000', 'GROCERIES'),
+      entry('m-2', 'Mercadona', '2026-12-04 10:00:00.000000', 'GROCERIES'),
+      entry('m-3', 'Mercadona', '2026-12-03 10:00:00.000000'),
+      entry('t-1', 'Taxi', '2026-12-02 10:00:00.000000'),
+      entry('t-2', 'Taxi', '2026-12-01 10:00:00.000000'),
+    ]);
+
+  it('writes exactly the suggested expenses of the ticked names through the progress sheet', async () => {
+    const user = userEvent.setup();
+    const api = await renderWithTricount(user, seed());
+    const release = holdWrites();
+
+    const dialog = await openReview(user);
+    expect(within(dialog).getByText('2 de 2 seleccionadas')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmar seleccionadas' }));
+
+    const progress = await screen.findByRole('dialog', { name: 'Confirmar sugerencias' });
+    expect(await within(progress).findByText('Guardando 1 de 3…')).toBeInTheDocument();
+    expect(api.puts).toEqual([]);
+    release();
+    expect(await within(progress).findByText('3 guardados')).toBeInTheDocument();
+
+    // Only the three suggestion rows are written: the two stored Mercadona rows get no PUT.
+    expect(api.puts.map((put) => put.entryId).sort()).toEqual(['m-3', 't-1', 't-2']);
+    const byId = Object.fromEntries(api.puts.map((put) => [put.entryId, put]));
+    expect(byId['m-3']).toMatchObject({ category: 'GROCERIES', categoryCustom: '' });
+    expect(byId['t-1']).toMatchObject({ category: 'TRANSPORT', categoryCustom: '' });
+    expect(byId['t-2']).toMatchObject({ category: 'TRANSPORT', categoryCustom: '' });
+
+    await user.click(within(progress).getByRole('button', { name: 'Cerrar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByRole('button', { name: 'Revisar sugerencias pendientes' })).toBeNull();
+    for (const item of screen.getAllByRole('listitem')) {
+      expect(item.querySelector('.border-dashed')).toBeNull();
+    }
+    expect(within(rowNamed('Taxi')).getByText('Transporte').parentElement).toHaveClass(
+      'bg-(--cat)',
+    );
+  });
+});
 
 describe('ReviewSheet tracer (CAT-06, D-12)', () => {
   it('counts pending names, lists them by category and confirms them as name rules in one action', async () => {
