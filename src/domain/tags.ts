@@ -26,40 +26,6 @@ export const EMPTY_TAGS: TagsData = Object.freeze({
   excluded: Object.freeze([]) as unknown as string[],
 });
 
-// Copy of a record without the own key `key`; the input is never touched.
-function withoutKey(map: Record<string, string>, key: string): Record<string, string> {
-  const { [key]: _removed, ...rest } = map;
-  return rest;
-}
-
-// Zod 4 records drop a '__proto__' key on parse, so a writer that stored one would lose it silently
-// on the next load or import. The writers refuse it instead (what is written always loads back);
-// `nameKey` never produces it, so only a row id or a direct caller can reach the refusal.
-const isStorableKey = (key: string): boolean => key !== '__proto__';
-
-// A spread with a computed key creates an own property even for 'constructor', and never assigns
-// into the input map. With `fromRowId` ("Todos" chosen on a row) the rule is
-// written and only that row's own exception is removed, so that row follows the new rule while
-// other rows keep their exceptions (D-06).
-export function assignName(
-  tags: TagsData,
-  nameKey: string,
-  categoryId: string,
-  fromRowId?: string,
-): TagsData {
-  if (!isStorableKey(nameKey)) return tags;
-  const nameRules = { ...tags.nameRules, [nameKey]: categoryId };
-  if (fromRowId === undefined) return { ...tags, nameRules };
-  return { ...tags, nameRules, exceptions: withoutKey(tags.exceptions, fromRowId) };
-}
-
-// "Solo este" always writes an exception, also when the id equals what the name level gives today:
-// the user pinned this entry, so a later rule change must not move it (D-06).
-export function setException(tags: TagsData, rowId: string, categoryId: string): TagsData {
-  if (!isStorableKey(rowId)) return tags;
-  return { ...tags, exceptions: { ...tags.exceptions, [rowId]: categoryId } };
-}
-
 // A new custom category goes after the existing ones, so chips keep creation order (CAT-07). The
 // input is never touched.
 export function createCategory(tags: TagsData, category: Category): TagsData {
@@ -100,21 +66,6 @@ export function updateCategory(
       category.id === id ? { ...category, label: patch.label, color: patch.color } : category,
     ),
   };
-}
-
-// Bulk confirm (D-12, CAT-06): every choice becomes a name rule in one spread-built map (fromEntries
-// and spread both define own properties), so a name such as 'constructor' stays an own key and the input is never touched. Exceptions, categories and
-// `excluded` are kept; the same choices twice give deep-equal tags.
-export function confirmSuggestions(
-  tags: TagsData,
-  choices: readonly { nameKey: string; categoryId: string }[],
-): TagsData {
-  const written = Object.fromEntries(
-    choices
-      .filter(({ nameKey }) => isStorableKey(nameKey))
-      .map(({ nameKey, categoryId }) => [nameKey, categoryId]),
-  );
-  return { ...tags, nameRules: { ...tags.nameRules, ...written } };
 }
 
 // Persisted shape of one tricount's entry (STOR-01). Max lengths and array caps bound what a
