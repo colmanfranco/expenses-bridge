@@ -7,7 +7,11 @@ import {
 } from '../../domain/categories.ts';
 import { categorizeRows, categoryUsage } from '../../domain/categorize.ts';
 import type { Ledger } from '../../domain/normalize.ts';
-import { deriveCustomCategories, mergeCustomCategories } from '../../domain/tricountCategory.ts';
+import {
+  deriveCustomCategories,
+  isAssignable,
+  mergeCustomCategories,
+} from '../../domain/tricountCategory.ts';
 import { es } from '../../i18n/es.ts';
 import { useTags, useTagsStore } from '../../state/tagsStore.ts';
 import { Sheet } from '../../ui/Sheet.tsx';
@@ -72,7 +76,9 @@ export function DeleteDialog({
               {allCategories(custom)
                 .filter((other) => other.id !== category.id)
                 .map((other) => (
-                  <option key={other.id} value={other.id}>
+                  // Tricount does not accept the text of a category that is not assignable, so it is not
+                  // a target; kept when 02.1-13 reshapes this dialog (D-11).
+                  <option key={other.id} value={other.id} disabled={!isAssignable(other)}>
                     {other.label}
                   </option>
                 ))}

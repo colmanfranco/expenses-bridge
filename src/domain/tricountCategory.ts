@@ -1,4 +1,4 @@
-import type { WRITABLE_CATEGORIES } from '../../shared/categoryWrite.ts';
+import { MAX_CUSTOM_TEXT, type WRITABLE_CATEGORIES } from '../../shared/categoryWrite.ts';
 import {
   type Category,
   PALETTE_IDS,
@@ -119,4 +119,13 @@ export function categorizeWithDerived(
   return categorizeRows(rows, {
     customCategories: mergeCustomCategories(deriveCustomCategories(rows), local),
   });
+}
+
+// Whether Tricount's write path accepts this category's text (D-11, RESEARCH A7): the two
+// `categoryCustom` rules of `categoryWriteSchema`, pinned by a parity test. Predefined categories and
+// device-only labels (capped at MAX_LABEL_LENGTH on creation) always pass, so only a derived label can
+// fail. A category that fails is shown but not offered as a write target.
+export function isAssignable(category: Pick<Category, 'id' | 'label'>): boolean {
+  const text = toTricount(category.id, category.label).categoryCustom.trim();
+  return [...text].length <= MAX_CUSTOM_TEXT && !/\p{Cc}/u.test(text);
 }
