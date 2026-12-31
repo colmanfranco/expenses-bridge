@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createContext, type ReactNode, useContext, useRef, useState } from 'react';
 import { patchSnapshotEntry, WRITE_GAP_MS } from '../../../shared/categoryWrite.ts';
 import type { Snapshot } from '../../../shared/snapshot.ts';
-import { type BulkItem, bulkTiming, runBulk } from '../../data/bulkWrite.ts';
+import { type BulkItem, type BulkResult, bulkTiming, runBulk } from '../../data/bulkWrite.ts';
 import { ApiError } from '../../data/fetchSnapshot.ts';
 import { postCategoryWrite } from '../../data/writeCategory.ts';
 import { toTricount } from '../../domain/tricountCategory.ts';
@@ -18,8 +18,12 @@ type Write = { entryId: string; category: string; categoryCustom: string };
 type Before = { category: string; categoryCustom: string };
 
 // A bulk write (D-17): `plan` turns the cached snapshot into the writes to send, so a run starts from
-// the data the list shows.
-type BulkRequest = { title: string; plan(snapshot: Snapshot): BulkItem[] };
+// the data the list shows. `onDone` hears the result of every run, the first one and each 'Reintentar'.
+type BulkRequest = {
+  title: string;
+  plan(snapshot: Snapshot): BulkItem[];
+  onDone?(result: BulkResult): void;
+};
 
 type CategoryWrites = {
   writeOne(entryId: string, categoryId: string, label: string): void;
@@ -128,6 +132,7 @@ export function CategoryWritesProvider({
       );
     }
     void client.invalidateQueries({ queryKey: snapshotKey });
+    request.onDone?.(result);
   };
 
   const startBulk = (request: BulkRequest) => {

@@ -37,6 +37,7 @@ type TagsState = {
   createCategory: (token: string, category: Category, assignment: Assignment | null) => void;
   deleteCategory: (token: string, id: string, targetId: string) => void;
   updateCategory: (token: string, id: string, patch: { label: string; color: PaletteId }) => void;
+  clearLegacyTags: (token: string) => void;
 };
 
 // The token is the share token, which is untrusted text once it is a map key: it is read through
@@ -185,6 +186,15 @@ export const useTagsStore = create<TagsState>()(
             byToken: { ...s.byToken, [token]: updateCategory(current, id, patch) },
           };
         }),
+      // After the one-time push (D-06): one `set` empties this token's rules and exceptions and keeps
+      // its custom categories and exclusions (STOR-01).
+      clearLegacyTags: (token) =>
+        set((s) => ({
+          byToken: {
+            ...s.byToken,
+            [token]: { ...tagsFor(s.byToken, token), nameRules: {}, exceptions: {} },
+          },
+        })),
     }),
     {
       name: 'eb:tags',

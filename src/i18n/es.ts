@@ -77,6 +77,15 @@ export const es = {
   bulkPaused: (done: number) =>
     `Tricount pidió una pausa. ${savedCount(done)}; vuelve a intentarlo en unos minutos.`,
   retry: 'Reintentar',
+  // The one-time push of the tags kept on this device (D-06).
+  pushBanner: 'Tus categorías de este dispositivo aún no están en Tricount.',
+  pushCount: (n: number) => (n === 1 ? '1 gasto se escribirá' : `${n} gastos se escribirán`),
+  pushReview: 'Revisar y escribir',
+  pushTitle: 'Escribir categorías en Tricount',
+  pushConfirm: 'Escribir en Tricount',
+  pushLater: 'Ahora no',
+  pushNothing:
+    'Ningún gasto necesita escribirse. Se borrarán las categorías guardadas solo en este dispositivo.',
   tagAnnouncement: (name: string, category: string) => `Categoría de «${name}»: ${category}.`,
   // `reason` comes from errorMessage and already ends with a period.
   writeFailed: (reason: string) => `No se pudo guardar en Tricount. ${reason}`,

@@ -26,6 +26,7 @@ import { useCategoryWrites } from '../writes/CategoryWrites.tsx';
 import { CategorySheet } from './CategorySheet.tsx';
 import { FilteredExpenses } from './FilteredExpenses.tsx';
 import { MonthGrid } from './MonthGrid.tsx';
+import { PushPreview } from './PushPreview.tsx';
 import { ReviewSheet } from './ReviewSheet.tsx';
 import { SuggestionStrip } from './SuggestionStrip.tsx';
 
@@ -98,6 +99,9 @@ export function ExpenseList({
 
   return (
     <div className="space-y-3">
+      {(Object.keys(tags.nameRules).length > 0 || Object.keys(tags.exceptions).length > 0) && (
+        <PushPreview token={token} rows={rows} tags={tags} />
+      )}
       <SuggestionStrip count={pending.length} onOpen={() => setReviewOpen(true)} />
       <SegmentedControl<View>
         legend={es.view}
