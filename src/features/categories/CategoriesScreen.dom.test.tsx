@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
 import { type Category, PREDEFINED_CATEGORIES } from '../../domain/categories.ts';
+import { labelKey } from '../../domain/names.ts';
 import { type Ledger, normalize } from '../../domain/normalize.ts';
 import { paletteFor } from '../../domain/tricountCategory.ts';
 import { useTagsStore } from '../../state/tagsStore.ts';
@@ -110,6 +111,7 @@ describe('CategoriesScreen', () => {
     const user = userEvent.setup();
     renderScreen();
     await user.click(screen.getByRole('button', { name: 'Nueva categoría' }));
+    expect(screen.queryByRole('group', { name: 'Color' })).not.toBeInTheDocument();
     await user.type(screen.getByLabelText('Nombre de la categoría'), 'Plantas');
     await user.click(screen.getByRole('button', { name: 'Crear categoría' }));
 
@@ -119,6 +121,8 @@ describe('CategoriesScreen', () => {
     const stored = useTagsStore.getState().byToken[TOKEN];
     expect(stored?.customCategories).toHaveLength(1);
     expect(stored?.customCategories[0]?.id).toMatch(/^cus:/);
+    // The stored color is the label's palette color (D-12); no color was asked for.
+    expect(stored?.customCategories[0]?.color).toBe(paletteFor(labelKey('Plantas')));
     expect(stored?.nameRules).toEqual({});
     expect(stored?.exceptions).toEqual({});
     expect(screen.queryByRole('button', { name: 'Crear categoría' })).not.toBeInTheDocument();
@@ -189,14 +193,17 @@ describe('CategoriesScreen', () => {
 
       await user.click(screen.getByRole('button', { name: 'Editar categoría «Plantas»' }));
       expect(screen.getByLabelText('Nombre de la categoría')).toHaveValue('Plantas');
+      // Renaming asks for a name only; the color is the new label's (D-12).
+      expect(screen.queryByRole('group', { name: 'Color' })).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Descartar cambios' })).toBeVisible();
 
       await user.clear(screen.getByLabelText('Nombre de la categoría'));
       await user.type(screen.getByLabelText('Nombre de la categoría'), 'Animales');
-      await user.click(screen.getByRole('button', { name: 'Guardar nombre y color' }));
+      await user.click(screen.getByRole('button', { name: 'Guardar nombre' }));
 
       const stored = useTagsStore.getState().byToken[TOKEN];
       expect(stored?.customCategories.map((c) => c.label)).toEqual(['Animales']);
+      expect(stored?.customCategories[0]?.color).toBe(paletteFor(labelKey('Animales')));
       const row = within(custom()).getByText('Animales').closest('li');
       expect(row?.querySelector(`[data-cat="${paletteFor('animales')}"]`)).not.toBeNull();
       expect(row).toHaveTextContent('Sin movimientos');
@@ -210,19 +217,19 @@ describe('CategoriesScreen', () => {
       await user.click(screen.getByRole('button', { name: 'Editar categoría «Plantas»' }));
       await user.clear(screen.getByLabelText('Nombre de la categoría'));
       await user.type(screen.getByLabelText('Nombre de la categoría'), 'Ocio');
-      await user.click(screen.getByRole('button', { name: 'Guardar nombre y color' }));
+      await user.click(screen.getByRole('button', { name: 'Guardar nombre' }));
       expect(screen.getByText('Ya existe una categoría con ese nombre.')).toBeVisible();
       expect(useTagsStore.getState().byToken[TOKEN]?.customCategories[0]?.label).toBe('Plantas');
 
       // A name Tricount already holds as custom text is taken too.
       await user.clear(screen.getByLabelText('Nombre de la categoría'));
       await user.type(screen.getByLabelText('Nombre de la categoría'), 'mascotas');
-      await user.click(screen.getByRole('button', { name: 'Guardar nombre y color' }));
+      await user.click(screen.getByRole('button', { name: 'Guardar nombre' }));
       expect(screen.getByText('Ya existe una categoría con ese nombre.')).toBeVisible();
 
       await user.clear(screen.getByLabelText('Nombre de la categoría'));
       await user.type(screen.getByLabelText('Nombre de la categoría'), 'Plantas');
-      await user.click(screen.getByRole('button', { name: 'Guardar nombre y color' }));
+      await user.click(screen.getByRole('button', { name: 'Guardar nombre' }));
       expect(screen.queryByLabelText('Nombre de la categoría')).not.toBeInTheDocument();
       expect(useTagsStore.getState().byToken[TOKEN]?.customCategories).toEqual([
         { ...PLANTAS, color: paletteFor('plantas') },
