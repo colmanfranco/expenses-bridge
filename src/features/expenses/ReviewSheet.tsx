@@ -1,7 +1,13 @@
-import { useState } from 'react';
-import { allCategories, type Category, UNCATEGORIZED_ID } from '../../domain/categories.ts';
+import { useId, useState } from 'react';
+import {
+  allCategories,
+  type Category,
+  categoryById,
+  UNCATEGORIZED_ID,
+} from '../../domain/categories.ts';
 import type { PendingName } from '../../domain/categorize.ts';
 import { formatEur } from '../../domain/format.ts';
+import { isAssignable } from '../../domain/tricountCategory.ts';
 import { es } from '../../i18n/es.ts';
 import { Sheet } from '../../ui/Sheet.tsx';
 import { CategoryPill } from './CategoryPill.tsx';
@@ -26,14 +32,23 @@ export function ReviewSheet({
   onConfirm(choices: Choice[]): void;
   onClose(): void;
 }) {
-  const [ticked, setTicked] = useState<ReadonlySet<string>>(
-    () => new Set(pending.map((name) => name.nameKey)),
-  );
-
+  const hintId = useId();
   const [drafts, setDrafts] = useState<ReadonlyMap<string, string>>(() => new Map());
   const [draftTarget, setDraftTarget] = useState<PendingName | null>(null);
 
   const effectiveId = (name: PendingName) => drafts.get(name.nameKey) ?? name.categoryId;
+
+  // D-11, D-05: a suggestion of a category Tricount refuses is listed and counted, but cannot be
+  // confirmed until another category is drafted for it. Sin categoría writes nothing and always passes.
+  const assignable = (name: PendingName) => {
+    const id = effectiveId(name);
+    if (id === UNCATEGORIZED_ID) return true;
+    const category = categoryById(id, custom);
+    return category !== null && isAssignable(category);
+  };
+  const assignableKeys = () => pending.filter(assignable).map((name) => name.nameKey);
+
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set(assignableKeys()));
 
   const toggle = (nameKey: string) =>
     setTicked((current) => {
@@ -56,12 +71,12 @@ export function ReviewSheet({
     },
   ].filter((group) => group.names.length > 0);
 
-  const allTicked = ticked.size === pending.length;
+  const allTicked = assignableKeys().length > 0 && ticked.size === assignableKeys().length;
 
   const confirm = () =>
     onConfirm(
       pending
-        .filter((name) => ticked.has(name.nameKey))
+        .filter((name) => ticked.has(name.nameKey) && assignable(name))
         .map((name) => ({ nameKey: name.nameKey, categoryId: effectiveId(name) })),
     );
 
@@ -78,9 +93,7 @@ export function ReviewSheet({
                 <span className="text-sm">{es.selectedCount(ticked.size, pending.length)}</span>
                 <button
                   type="button"
-                  onClick={() =>
-                    setTicked(allTicked ? new Set() : new Set(pending.map((name) => name.nameKey)))
-                  }
+                  onClick={() => setTicked(allTicked ? new Set() : new Set(assignableKeys()))}
                   className="min-h-11 text-sm underline"
                 >
                   {allTicked ? es.selectNone : es.selectAll}
@@ -120,38 +133,52 @@ export function ReviewSheet({
                     </span>
                   </h3>
                   <ul>
-                    {names.map((name) => (
-                      <li
-                        key={name.nameKey}
-                        className="flex items-center justify-between gap-3 border-b border-gray-100"
-                      >
-                        <label className="flex min-h-11 min-w-0 items-center gap-3">
-                          <input
-                            type="checkbox"
-                            checked={ticked.has(name.nameKey)}
-                            onChange={() => toggle(name.nameKey)}
-                            className="size-6 shrink-0 accent-black"
-                          />
-                          <span className="min-w-0">
-                            <span className="block truncate font-semibold">{name.label}</span>
-                            <span className="block text-sm text-gray-600">
-                              {es.timesTotal(name.count, formatEur(name.totalMinor))}
+                    {names.map((name) => {
+                      const blocked = !assignable(name);
+                      const rowHintId = `${hintId}-${pending.indexOf(name)}`;
+                      return (
+                        <li
+                          key={name.nameKey}
+                          className="flex flex-wrap items-center justify-between gap-x-3 border-b border-gray-100"
+                        >
+                          <label className="flex min-h-11 min-w-0 items-center gap-3">
+                            <input
+                              type="checkbox"
+                              checked={ticked.has(name.nameKey)}
+                              disabled={blocked}
+                              aria-describedby={blocked ? rowHintId : undefined}
+                              onChange={() => toggle(name.nameKey)}
+                              className="size-6 shrink-0 accent-black"
+                            />
+                            <span className="min-w-0">
+                              <span className="block truncate font-semibold">{name.label}</span>
+                              <span className="block text-sm text-gray-600">
+                                {es.timesTotal(name.count, formatEur(name.totalMinor))}
+                              </span>
                             </span>
+                          </label>
+                          <span className="max-w-[45%] shrink-0">
+                            <CategoryPill
+                              resolved={{
+                                categoryId: effectiveId(name),
+                                source: category === null ? 'none' : 'suggestion',
+                              }}
+                              category={category}
+                              name={name.label}
+                              onPress={() => setDraftTarget(name)}
+                            />
                           </span>
-                        </label>
-                        <span className="max-w-[45%] shrink-0">
-                          <CategoryPill
-                            resolved={{
-                              categoryId: effectiveId(name),
-                              source: category === null ? 'none' : 'suggestion',
-                            }}
-                            category={category}
-                            name={name.label}
-                            onPress={() => setDraftTarget(name)}
-                          />
-                        </span>
-                      </li>
-                    ))}
+                          {blocked && (
+                            <span
+                              id={rowHintId}
+                              className="basis-full pb-2 pl-9 text-sm text-gray-700"
+                            >
+                              {es.notAssignableRow}
+                            </span>
+                          )}
+                        </li>
+                      );
+                    })}
                   </ul>
                 </section>
               ))}

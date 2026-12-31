@@ -136,6 +136,9 @@ export const es = {
   noPending: 'No quedan sugerencias pendientes.',
   namesCount: (n: number) => (n === 1 ? '1 nombre' : `${n} nombres`),
   timesTotal: (count: number, total: string) => `${count} × · ${total}`,
+  notAssignableHint:
+    'Las categorías atenuadas tienen un nombre que Tricount no admite (más de 40 caracteres), así que no se pueden asignar.',
+  notAssignableRow: 'Tricount no admite este nombre de categoría (más de 40 caracteres).',
   search: 'Buscar por nombre',
   clearSearch: 'Borrar búsqueda',
   rowsSummary: (n: number, total: string) =>

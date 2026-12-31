@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import {
   allCategories,
   type Category,
   type PaletteId,
   UNCATEGORIZED_ID,
 } from '../../domain/categories.ts';
+import { isAssignable } from '../../domain/tricountCategory.ts';
 import { es } from '../../i18n/es.ts';
 import { CheckIcon, PlusIcon } from '../../ui/icons.tsx';
 import { SegmentedControl } from '../../ui/SegmentedControl.tsx';
@@ -43,6 +44,7 @@ export function CategorySheet({
   allowNone?: boolean;
   onClose(): void;
 }) {
+  const hintId = useId();
   const [scope, setScope] = useState<Scope>('all');
   const [creating, setCreating] = useState(false);
   // The sheet is keyed by row and mounted only while open, so it starts fresh without an effect.
@@ -56,6 +58,9 @@ export function CategorySheet({
   const chip =
     'inline-flex min-h-12 w-full items-center justify-between gap-2 rounded-xl px-4 text-left text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black';
   const current = 'ring-2 ring-black ring-offset-2';
+  const categories = allCategories(custom);
+  // A category whose text Tricount refuses stays visible but cannot be picked or selected (D-11).
+  const anyBlocked = categories.some((category) => !isAssignable(category));
   return (
     <Sheet
       title={es.sheetTitle(name)}
@@ -94,42 +99,54 @@ export function CategorySheet({
           onCancel={() => setCreating(false)}
         />
       ) : (
-        <div className="grid grid-cols-2 gap-2">
-          {allowNone && (
-            <button
-              type="button"
-              aria-pressed={marked === UNCATEGORIZED_ID}
-              onClick={() => pick(UNCATEGORIZED_ID)}
-              className={`${chip} bg-gray-100 text-gray-900 ${marked === UNCATEGORIZED_ID ? current : ''}`}
-            >
-              <span className="line-clamp-2">{es.uncategorized}</span>
-              {marked === UNCATEGORIZED_ID && <CheckIcon className="shrink-0" />}
-            </button>
+        <>
+          <div className="grid grid-cols-2 gap-2">
+            {allowNone && (
+              <button
+                type="button"
+                aria-pressed={marked === UNCATEGORIZED_ID}
+                onClick={() => pick(UNCATEGORIZED_ID)}
+                className={`${chip} bg-gray-100 text-gray-900 ${marked === UNCATEGORIZED_ID ? current : ''}`}
+              >
+                <span className="line-clamp-2">{es.uncategorized}</span>
+                {marked === UNCATEGORIZED_ID && <CheckIcon className="shrink-0" />}
+              </button>
+            )}
+            {categories.map((category) => {
+              const blocked = !isAssignable(category);
+              return (
+                <button
+                  key={category.id}
+                  type="button"
+                  data-cat={category.color}
+                  aria-pressed={marked === category.id}
+                  disabled={blocked}
+                  aria-describedby={blocked ? hintId : undefined}
+                  onClick={() => pick(category.id)}
+                  className={`${chip} bg-(--cat) text-white disabled:opacity-60 ${marked === category.id ? current : ''}`}
+                >
+                  <span className="line-clamp-2">{category.label}</span>
+                  {marked === category.id && <CheckIcon className="shrink-0" />}
+                </button>
+              );
+            })}
+            {onCreate && (
+              <button
+                type="button"
+                onClick={() => setCreating(true)}
+                className={`${chip} justify-center border-2 border-dashed border-gray-500 text-gray-900`}
+              >
+                <PlusIcon className="shrink-0" />
+                <span className="line-clamp-2">{es.newCategory}</span>
+              </button>
+            )}
+          </div>
+          {anyBlocked && (
+            <p id={hintId} className="mt-3 text-sm text-gray-700">
+              {es.notAssignableHint}
+            </p>
           )}
-          {allCategories(custom).map((category) => (
-            <button
-              key={category.id}
-              type="button"
-              data-cat={category.color}
-              aria-pressed={marked === category.id}
-              onClick={() => pick(category.id)}
-              className={`${chip} bg-(--cat) text-white ${marked === category.id ? current : ''}`}
-            >
-              <span className="line-clamp-2">{category.label}</span>
-              {marked === category.id && <CheckIcon className="shrink-0" />}
-            </button>
-          ))}
-          {onCreate && (
-            <button
-              type="button"
-              onClick={() => setCreating(true)}
-              className={`${chip} justify-center border-2 border-dashed border-gray-500 text-gray-900`}
-            >
-              <PlusIcon className="shrink-0" />
-              <span className="line-clamp-2">{es.newCategory}</span>
-            </button>
-          )}
-        </div>
+        </>
       )}
     </Sheet>
   );
