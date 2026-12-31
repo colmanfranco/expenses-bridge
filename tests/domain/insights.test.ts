@@ -6,6 +6,7 @@ import {
   countedRows,
   EMPTY_INSIGHT_FILTERS,
   type InsightFilters,
+  MAX_AXIS_MONTHS,
 } from '../../src/domain/insights.ts';
 import { nameKey } from '../../src/domain/names.ts';
 
@@ -75,6 +76,16 @@ describe('month axis', () => {
     const cut = buildMonths(ledger, filters(null, '2025-02-15'), TODAY);
     expect(cut.map((m) => m.month)).toEqual(['2025-01', '2025-02']);
     expect(cut[1]?.status).toBe('cut');
+  });
+
+  it('caps the axis at MAX_AXIS_MONTHS months ending at the last month', () => {
+    const months = buildMonths(
+      [row('old', '2025-01-10', 100), row('bad', '9999-12-01', 100)],
+      EMPTY_INSIGHT_FILTERS,
+      TODAY,
+    );
+    expect(months).toHaveLength(MAX_AXIS_MONTHS);
+    expect(months.at(-1)?.month).toBe('9999-12');
   });
 
   it('keeps the axis of the whole ledger when only a category is filtered', () => {

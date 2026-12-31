@@ -13,6 +13,8 @@ export const EMPTY_INSIGHT_FILTERS: InsightFilters = Object.freeze({
   period: Object.freeze({ from: null, to: null }),
 });
 
+export const MAX_AXIS_MONTHS = 600; // 50 years
+
 export type MonthStatus = 'full' | 'running' | 'cut';
 
 export type MonthBucket = {
@@ -71,6 +73,12 @@ export function buildMonths(
   if (from !== null && from.slice(0, 7) > first) first = from.slice(0, 7);
   if (to !== null && to.slice(0, 7) < last) last = to.slice(0, 7);
   if (first > last) return [];
+  // A bad upstream date (year 9999) must not build an axis of ~100k months: keep at most the last
+  // MAX_AXIS_MONTHS months.
+  const earliest = Temporal.PlainYearMonth.from(last)
+    .subtract({ months: MAX_AXIS_MONTHS - 1 })
+    .toString();
+  if (first < earliest) first = earliest;
 
   const currentMonth = today.slice(0, 7);
   const months: MonthBucket[] = [];
