@@ -37,8 +37,11 @@ export function countedRows(rows: readonly CategorizedRow[], f: InsightFilters):
 export function buildMonths(
   all: readonly CategorizedRow[],
   f: InsightFilters,
-  _today: string,
+  today: string,
 ): MonthBucket[] {
+  const { from, to } = f.period;
+  // A start after the end matches nothing (D-05).
+  if (from !== null && to !== null && from > to) return [];
   const ledgerRows = countedRows(all, EMPTY_INSIGHT_FILTERS);
   if (ledgerRows.length === 0) return [];
   let first = ledgerRows[0]?.month ?? '';
@@ -63,6 +66,13 @@ export function buildMonths(
     totals.set(row.month, bucket);
   }
 
+  // The bounds clip the axis ('YYYY-MM' text compares chronologically); a Desde before the data adds
+  // no leading empty month and a Hasta after it no trailing one.
+  if (from !== null && from.slice(0, 7) > first) first = from.slice(0, 7);
+  if (to !== null && to.slice(0, 7) < last) last = to.slice(0, 7);
+  if (first > last) return [];
+
+  const currentMonth = today.slice(0, 7);
   const months: MonthBucket[] = [];
   const end = Temporal.PlainYearMonth.from(last);
   for (
@@ -74,13 +84,28 @@ export function buildMonths(
     const bucket = totals.get(key);
     months.push({
       month: key,
-      status: 'full',
+      status: monthStatus(month, key, currentMonth, f.period),
       totalMinor: bucket?.totalMinor ?? 0,
       count: bucket?.count ?? 0,
       byCategory: bucket?.byCategory ?? new Map(),
     });
   }
   return months;
+}
+
+// Running: the month of today or later. Cut: Desde is after the month's first day or Hasta before its
+// last day, compared as 'YYYY-MM-DD' text like filterRows. Bounds that touch the month edge keep it
+// full. The first month of the ledger counts as full even if the tricount started mid-month.
+function monthStatus(
+  month: Temporal.PlainYearMonth,
+  key: string,
+  currentMonth: string,
+  { from, to }: Period,
+): MonthStatus {
+  if (key >= currentMonth) return 'running';
+  const firstDay = month.toPlainDate({ day: 1 }).toString();
+  const lastDay = month.toPlainDate({ day: month.daysInMonth }).toString();
+  return (from !== null && from > firstDay) || (to !== null && to < lastDay) ? 'cut' : 'full';
 }
 
 // Category totals of a counted row set, largest first, ties by category id ascending (code-unit
