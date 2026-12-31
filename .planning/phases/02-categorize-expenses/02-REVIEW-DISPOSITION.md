@@ -31,6 +31,6 @@ Related note from the fixer (not a separate finding): `payerName` filter has the
 | WR-08 | warning | skipped (stale) | Phase 02.1 removed per-expense exceptions; scopeCount counts every row of the name by design (D-02) |
 | WR-09 | warning | fixed | 4996211: createCategory/updateCategory persist label.trim(); rehydrate tests |
 | WR-10 | warning | fixed | 56b4c33: derived filters reset a payer no longer a member and a month with no expenses |
-| IN-06 | info | deferred | formatAge hard-codes Spanish; updatedAt throws where formatAge degrades |
-| IN-07 | info | deferred | FilteredExpenses builds a full label map to read one set |
-| IN-08 | info | deferred | a repeated tag announcement is silent |
+| IN-06 | info | fixed | abad659: updatedAt degrades to --:-- on a bad instant; age phrase moved to es.justNow, passed in by App |
+| IN-07 | info | fixed | 7a176c2: FilteredExpenses reads knownCategoryIds directly |
+| IN-08 | info | fixed | 224c79b: repeated announcement gets an alternating zero-width suffix in the handler; needs a real screen-reader check |
