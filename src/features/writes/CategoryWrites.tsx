@@ -197,7 +197,11 @@ export function CategoryWritesProvider({
     const snapshot = client.getQueryData<Snapshot>(snapshotKey);
     if (!snapshot) return;
     const items = request.plan(snapshot);
-    if (items.length === 0) return;
+    if (items.length === 0) {
+      // Nothing to write is a completed run: the caller's cleanup still happens (WR-06).
+      request.onDone?.({ done: 0, failed: [], stoppedBy: null });
+      return;
+    }
     const run = register(request);
     setBulk({ title: request.title, total: items.length, processed: 0, result: null });
     void runItems(items, run);
@@ -225,6 +229,8 @@ export function CategoryWritesProvider({
     if (running.current !== last) return;
     const items = request.plan(fresh);
     if (items.length === 0) {
+      // Every write of the run is in Tricount now, so the run is complete (WR-06).
+      request.onDone?.({ done: 0, failed: [], stoppedBy: null });
       closeBulk();
       return;
     }
