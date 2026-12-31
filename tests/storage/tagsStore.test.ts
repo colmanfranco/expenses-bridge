@@ -272,19 +272,20 @@ describe('store actions without storage', () => {
 });
 
 describe('clearLegacyTags (D-06, STOR-01)', () => {
-  const MASCOTAS = tagsV1.state.byToken.tSYNTH12345.customCategories;
+  // Parsed through the stored schema, so its categories carry the palette type.
+  const fixture = tagsDataSchema.parse(tagsV1.state.byToken.tSYNTH12345);
 
   it('empties the rules and exceptions of that token and keeps its categories and exclusions', () => {
     useTagsStore.setState({
       byToken: {
-        tSYNTH12345: { ...structuredClone(tagsV1.state.byToken.tSYNTH12345), excluded: ['e-9'] },
+        tSYNTH12345: { ...structuredClone(fixture), excluded: ['e-9'] },
         tOTHER0001: validEntry,
       },
     });
     useTagsStore.getState().clearLegacyTags('tSYNTH12345');
     const { byToken } = useTagsStore.getState();
     expect(byToken.tSYNTH12345).toEqual({
-      customCategories: MASCOTAS,
+      customCategories: fixture.customCategories,
       nameRules: {},
       exceptions: {},
       excluded: ['e-9'],
@@ -295,7 +296,7 @@ describe('clearLegacyTags (D-06, STOR-01)', () => {
   });
 
   it('writes a value that loads back unchanged through the stored schema', () => {
-    useTagsStore.setState({ byToken: structuredClone(tagsV1.state.byToken) });
+    useTagsStore.setState({ byToken: { tSYNTH12345: structuredClone(fixture) } });
     useTagsStore.getState().clearLegacyTags('tSYNTH12345');
     const cleared = tagsFor(useTagsStore.getState().byToken, 'tSYNTH12345');
     expect(tagsDataSchema.parse(cleared)).toEqual(cleared);
