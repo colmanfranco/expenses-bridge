@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
-import { type BulkResult, bulkTiming } from '../../data/bulkWrite.ts';
+import { type BulkItem, type BulkResult, bulkTiming } from '../../data/bulkWrite.ts';
 import { useSnapshot } from '../../data/useSnapshot.ts';
 import { useTagsStore } from '../../state/tagsStore.ts';
 import { installTricountApi, renderApp, TOKEN } from '../../test-utils/tricountApi.tsx';
@@ -48,19 +48,22 @@ function holdFirstGap(): () => void {
 }
 
 // `times` bulk runs are started in one tap, before any of them can have awaited.
-function Starter({ onDone, times = 1 }: { onDone(result: BulkResult): void; times?: number }) {
+function Starter({
+  onDone,
+  times = 1,
+  plan = (snapshot) =>
+    snapshot.entries.map((item) => ({
+      entryId: item.id,
+      category: 'ENTERTAINMENT',
+      categoryCustom: '',
+    })),
+}: {
+  onDone(result: BulkResult): void;
+  times?: number;
+  plan?: (snapshot: Snapshot) => BulkItem[];
+}) {
   const { startBulk } = useCategoryWrites();
-  const start = () =>
-    startBulk({
-      title: 'Push',
-      plan: (snapshot) =>
-        snapshot.entries.map((item) => ({
-          entryId: item.id,
-          category: 'ENTERTAINMENT',
-          categoryCustom: '',
-        })),
-      onDone,
-    });
+  const start = () => startBulk({ title: 'Push', plan, onDone });
   return (
     <button
       type="button"
@@ -402,5 +405,28 @@ describe('rollback of queued single writes (WR-05)', () => {
 
     expect(x1()).toMatchObject({ category: 'ENTERTAINMENT', categoryCustom: '' });
     expect(api.puts).toHaveLength(1);
+  });
+});
+
+describe('a run with nothing left to write (WR-06)', () => {
+  it('an empty plan is a completed run', async () => {
+    const api = installTricountApi({ snapshot: lorems });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(['snapshot', TOKEN], lorems);
+    const onDone = vi.fn((_result: BulkResult) => {});
+
+    render(
+      <QueryClientProvider client={client}>
+        <CategoryWritesProvider token={TOKEN}>
+          <Starter onDone={onDone} plan={() => []} />
+        </CategoryWritesProvider>
+      </QueryClientProvider>,
+    );
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Go' }));
+
+    expect(onDone).toHaveBeenCalledTimes(1);
+    expect(onDone).toHaveBeenCalledWith({ done: 0, failed: [], stoppedBy: null });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(api.puts).toEqual([]);
   });
 });

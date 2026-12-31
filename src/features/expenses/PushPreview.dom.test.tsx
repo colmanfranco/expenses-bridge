@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
 import { bulkTiming } from '../../data/bulkWrite.ts';
+import { postCategoryWrite } from '../../data/writeCategory.ts';
 import type { TagsData } from '../../domain/tags.ts';
 import { useTagsStore } from '../../state/tagsStore.ts';
 import { installTricountApi, renderApp } from '../../test-utils/tricountApi.tsx';
@@ -188,6 +189,31 @@ describe('PushPreview failure, stop, cancel and decline (D-06, D-17, T-02.1-22)'
     await waitFor(() => expect(useTagsStore.getState().byToken[TOKEN]?.nameRules).toEqual({}));
     await closeProgress(user);
     expect(banner()).toBeNull();
+  });
+
+  it('Reintentar with nothing left to write completes the push', async () => {
+    const user = userEvent.setup();
+    seedTags(rule('std:ocio'));
+    const api = installTricountApi({ snapshot: lorems });
+    renderApp(lorems);
+    let gaps = 0;
+    vi.spyOn(bulkTiming, 'sleep').mockImplementation(async () => {
+      gaps += 1;
+      if (gaps === 1) api.failPuts(503);
+      else api.succeedPuts();
+    });
+    await confirm(user, await openPreview(user));
+    expect(await screen.findByText('2 guardados, 1 falló')).toBeInTheDocument();
+    // The partner categorizes the expense that failed, in Tricount itself.
+    await postCategoryWrite(TOKEN, { entryId: 'x-2', category: 'GROCERIES', categoryCustom: '' });
+
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+    await waitFor(() => expect(useTagsStore.getState().byToken[TOKEN]?.nameRules).toEqual({}));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(banner()).toBeNull();
+    expect(api.puts.map((put) => put.entryId)).toEqual(['x-1', 'x-3', 'x-2']);
+    expect(api.puts[2]).toEqual({ entryId: 'x-2', category: 'GROCERIES', categoryCustom: '' });
   });
 
   it('keeps the local tags when Tricount asks for a pause, and the banner counts only what is still missing', async () => {
