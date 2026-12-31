@@ -94,7 +94,7 @@ export function ReviewSheet({
                 <button
                   type="button"
                   onClick={() => setTicked(allTicked ? new Set() : new Set(assignableKeys()))}
-                  className="min-h-11 text-sm underline"
+                  className="-mx-2 min-h-11 cursor-pointer rounded px-2 text-sm underline motion-safe:transition-colors hover:bg-gray-100 active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 >
                   {allTicked ? es.selectNone : es.selectAll}
                 </button>
@@ -103,7 +103,7 @@ export function ReviewSheet({
                 type="button"
                 disabled={ticked.size === 0}
                 onClick={confirm}
-                className="min-h-11 rounded bg-black px-4 font-semibold text-white disabled:opacity-40"
+                className="min-h-11 cursor-pointer rounded bg-accent px-4 font-semibold text-on-accent motion-safe:transition-colors enabled:hover:bg-gray-700 enabled:active:bg-gray-600 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
                 {es.confirmSelected}
               </button>
@@ -148,7 +148,7 @@ export function ReviewSheet({
                               disabled={blocked}
                               aria-describedby={blocked ? rowHintId : undefined}
                               onChange={() => toggle(name.nameKey)}
-                              className="size-6 shrink-0 accent-black"
+                              className="size-6 shrink-0 cursor-pointer accent-(--color-accent) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                             />
                             <span className="min-w-0">
                               <span className="block truncate font-semibold">{name.label}</span>

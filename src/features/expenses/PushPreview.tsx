@@ -81,7 +81,7 @@ export function PushPreview({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="min-h-11 rounded border border-gray-400 px-4 font-semibold"
+          className="min-h-11 cursor-pointer rounded border border-gray-400 px-4 font-semibold motion-safe:transition-colors hover:bg-gray-200 active:bg-gray-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           {es.pushReview}
         </button>
@@ -96,14 +96,14 @@ export function PushPreview({
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="min-h-11 rounded border border-gray-400 px-4 font-semibold"
+                className="min-h-11 cursor-pointer rounded border border-gray-400 px-4 font-semibold motion-safe:transition-colors hover:bg-gray-100 active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
                 {es.pushLater}
               </button>
               <button
                 type="button"
                 onClick={confirm}
-                className="min-h-11 rounded bg-black px-4 font-semibold text-white"
+                className="min-h-11 cursor-pointer rounded bg-accent px-4 font-semibold text-on-accent motion-safe:transition-colors hover:bg-gray-700 active:bg-gray-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
                 {es.pushConfirm}
               </button>

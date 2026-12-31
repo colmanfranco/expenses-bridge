@@ -4,7 +4,7 @@ import type { MonthGroup } from '../../domain/list.ts';
 import { es } from '../../i18n/es.ts';
 import { ChevronLeftIcon, ChevronRightIcon } from '../../ui/icons.tsx';
 
-const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black';
+const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 const TILE = 'flex min-h-11 flex-col items-start justify-center gap-1 rounded-lg border px-2 py-2';
 
 // Year navigator over the 12 month tiles of that year (Por mes view). The arrows reach only years
@@ -59,7 +59,7 @@ export function MonthGrid({
               key={group.month}
               type="button"
               onClick={() => onOpen(group.month)}
-              className={`${TILE} cursor-pointer border-gray-300 bg-white text-left motion-safe:transition-colors hover:bg-gray-100 active:bg-gray-200 ${FOCUS}`}
+              className={`${TILE} cursor-pointer border-gray-300 bg-surface text-left motion-safe:transition-colors hover:bg-gray-100 active:bg-gray-200 ${FOCUS}`}
             >
               <span className="text-sm font-semibold capitalize">{monthName(group.month)}</span>{' '}
               <span className="whitespace-nowrap text-sm tabular-nums">
