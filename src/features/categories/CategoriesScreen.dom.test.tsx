@@ -1,8 +1,9 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
+import { bulkTiming } from '../../data/bulkWrite.ts';
 import { type Category, PREDEFINED_CATEGORIES } from '../../domain/categories.ts';
 import { labelKey } from '../../domain/names.ts';
 import { type Ledger, normalize } from '../../domain/normalize.ts';
@@ -347,5 +348,49 @@ describe('a category typed in the Tricount app (tracer, D-11, D-12, SYNC-05)', (
 
     // Derived on every render: nothing about it reaches the device storage.
     expect(localStorage.getItem('eb:tags') ?? '').not.toContain('Mascotas');
+  });
+});
+
+// Renaming a category Tricount holds rewrites the custom text of every expense that carries it (D-13,
+// SYNC-05): the count comes first, nothing is written until 'Cambiar nombre'.
+describe('renaming a category Tricount holds (tracer, D-13, D-17, SYNC-05)', () => {
+  beforeEach(() => {
+    // The real wait between bulk writes is 1.5 s; the tests skip it.
+    vi.spyOn(bulkTiming, 'sleep').mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('shows the count, then rewrites the expense in Tricount and lists the new name', async () => {
+    const user = userEvent.setup();
+    const api = installTricountApi({ snapshot });
+    renderApp(snapshot);
+    await user.click(await screen.findByRole('button', { name: 'Categorías' }));
+
+    await user.click(screen.getByRole('button', { name: 'Editar categoría «Mascotas 🐶»' }));
+    await user.clear(screen.getByLabelText('Nombre de la categoría'));
+    await user.type(screen.getByLabelText('Nombre de la categoría'), 'Animales');
+    await user.click(screen.getByRole('button', { name: 'Guardar nombre' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Cambiar el nombre a «Animales»' });
+    expect(within(dialog).getByText('Se actualizará 1 gasto en Tricount.')).toBeVisible();
+    expect(api.puts).toEqual([]);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cambiar nombre' }));
+    await waitFor(() =>
+      expect(api.puts).toEqual([
+        { entryId: 'e-11', category: 'OTHER', categoryCustom: 'Animales' },
+      ]),
+    );
+
+    await waitFor(() =>
+      expect(
+        within(section('Personalizadas')).getByText('Animales').closest('li'),
+      ).toHaveTextContent('1 movimiento'),
+    );
+    expect(within(section('Personalizadas')).queryByText('Mascotas 🐶')).not.toBeInTheDocument();
+    expect(useTagsStore.getState().byToken[TOKEN]?.customCategories ?? []).toEqual([]);
   });
 });
