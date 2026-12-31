@@ -24,7 +24,7 @@
 - [x] **EXP-02**: User can search by name and filter by category (including "Sin categoría")~~, payer~~ and period — Payer filter dropped 2026-12-31 by user decision (quick 261231-rlg); the payer still shows on every row
 - [x] **EXP-03**: User can sort by date ~~or amount~~ — Sort by amount dropped 2026-12-31 by user decision (quick 261231-qjx); the list is always newest first
 - [x] **EXP-04**: ~~User can switch to a group-by-name view (sorted by total, untagged first) for fast tagging~~ — Dropped 2026-12-30 by user decision (quick 261230-olv)
-- [ ] **EXP-05**: User can mark a single expense "excluir de los gráficos"; excluded expenses are left out of insights with a visible count
+- [ ] **EXP-05**: ~~User can mark a single expense "excluir de los gráficos"; excluded expenses are left out of insights with a visible count~~ — Deferred 2026-12-31 by user decision (Phase 3 D-01); revisit once the insights have been used
 
 ### Categorization
 
@@ -108,7 +108,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | EXP-02 | Phase 2 | Complete |
 | EXP-03 | Phase 1 | Complete |
 | EXP-04 | Phase 2 | Dropped (quick 261230-olv) |
-| EXP-05 | Phase 3 | Pending |
+| EXP-05 | Phase 3 | Deferred (D-01) |
 | CAT-01 | Phase 2, revised in 02.1 | Complete |
 | CAT-02 | Phase 2, revised in 02.1 | Complete |
 | CAT-03 | Phase 2 | Complete |

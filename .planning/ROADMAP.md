@@ -2,7 +2,7 @@
 
 ## Overview
 
-Three vertical slices, each usable on its own from the deployed Vercel app. Phase 1 is the walking skeleton through the riskiest path. A one-time local registration script and a live spike against the real tricount settle the upstream unknowns (entry count, pagination, entry types and statuses, date format, payload size). Then a locked-down, read-only proxy and a Spanish single-page app let you paste the link and see live expenses whose totals match Tricount. Phase 2 categorizes those expenses: tag by name with per-expense exceptions, keyword suggestions you can confirm in bulk, custom categories, versioned localStorage and a tags export/import file. Phase 3 turns the categorized expenses into insights: spending by category, by month and by who paid, with period and category filters, average and median, month-over-month and year-over-year changes, top lists, drill-down to the expense list, and per-expense exclusion of one-off expenses.
+Three vertical slices, each usable on its own from the deployed Vercel app. Phase 1 is the walking skeleton through the riskiest path. A one-time local registration script and a live spike against the real tricount settle the upstream unknowns (entry count, pagination, entry types and statuses, date format, payload size). Then a locked-down, read-only proxy and a Spanish single-page app let you paste the link and see live expenses whose totals match Tricount. Phase 2 categorizes those expenses: tag by name with per-expense exceptions, keyword suggestions you can confirm in bulk, custom categories, versioned localStorage and a tags export/import file. Phase 3 turns the categorized expenses into insights: spending by category, by month and by who paid, with period and category filters, average and median, month-over-month and year-over-year changes, top lists, drill-down to the expense list (per-expense exclusion was deferred by user decision, D-01).
 
 ## Phases
 
@@ -15,7 +15,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 1: Live Tricount Expenses** - Paste the link on the deployed app and see live expenses, with totals matching Tricount, through a locked-down read-only proxy (completed 2026-12-30)
 - [x] **Phase 2: Categorize Expenses** - Tag expenses by name with exceptions, keyword suggestions, custom categories, persistent tags and a tags export/import file (completed 2026-12-31)
 - [x] **Phase 02.1: Sync tags to Tricount** (completed 2026-12-31)
-- [ ] **Phase 3: Spending Insights** - Charts by category, month and who paid, with filters, averages, trends, drill-down and per-expense exclusion
+- [ ] **Phase 3: Spending Insights** - Charts by category, month and who paid, with filters, averages, trends and drill-down
 - [ ] **Phase 4: Edit Expenses**
 
 ## Phase Details
@@ -171,13 +171,13 @@ Plans:
 **Goal:** As a member of our shared tricount, I want to see our spending by category, by month and by who paid, with filters, averages and trends, so that I understand where our money goes and how it changes over time.
 **Mode:** mvp
 **Depends on**: Phase 2
-**Requirements**: INS-01, INS-02, INS-03, INS-04, INS-05, INS-06, INS-07, INS-08, INS-09, INS-10, EXP-05
-**Note:** after Phase 02.1 categories are shared through Tricount, but exclusions (EXP-05) stay on each device; confirm with the user before planning Phase 3 whether that is acceptable (02.1 RESEARCH Open Question 3).
+**Requirements**: INS-01, INS-02, INS-03, INS-04, INS-05, INS-06, INS-07, INS-08, INS-09, INS-10
+**Note:** The device-only exclusions question is answered: Phase 3 has no exclusions (D-01, EXP-05 deferred).
 **Success Criteria** (what must be TRUE):
   1. User opens the Insights tab and sees monthly spending as stacked bars by category (empty months shown as zero, categories hideable from the legend), spending by category as ranked bars with totals and share, and spending by who paid ("Pagado por"), with all three adding up to the same total.
   2. User can narrow every chart with a start and end date (calendar pickers; either may be left empty) and a category filter, and sees the monthly average (full months only) next to the median, the month-over-month change for the latest full month, and a year-over-year comparison of the same months.
   3. User sees the top expense names and the biggest single expenses for the current filters, and clicking a category or month opens the Expenses tab filtered to the matching expenses.
-  4. User can mark a single expense "excluir de los gráficos"; it drops out of every chart and figure with a visible count of excluded expenses, and the flag survives a page reload.
+  4. Removed 2026-12-31 by user decision (D-01): nothing is hidden from a chart; outliers show in the Gastos más grandes and Meses con más gasto lists.
   5. Every amount and date reads in es-ES format (for example "12.345,50 €"), the whole UI is in Spanish, and the charts are readable in both light and dark mode.
 **Plans**: 10/11 plans executed
 
