@@ -129,6 +129,20 @@ describe('runBulk stop rules (D-17, D-18)', () => {
   });
 });
 
+describe('runBulk abort during the gap (WR-04)', () => {
+  it('sends nothing more when the signal aborts while the gap sleep is pending', async () => {
+    const { controller, stubs, options } = setup();
+    stubs.sleep.mockImplementation(async () => {
+      controller.abort();
+    });
+
+    const result = await runBulk(itemsOf(3), options);
+
+    expect(result).toEqual({ done: 1, failed: [], stoppedBy: 'aborted' });
+    expect(stubs.post.mock.calls.map(([item]) => item.entryId)).toEqual(['e-1']);
+  });
+});
+
 describe('bulkTiming', () => {
   it('sleeps for the given time through a timer', async () => {
     vi.useFakeTimers();
