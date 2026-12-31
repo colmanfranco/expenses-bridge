@@ -5,6 +5,7 @@ import {
   type CategorizedRow,
   categorizeRows,
   categoryUsage,
+  historySuggestions,
   pendingSuggestions,
   resolveContext,
   scopeCount,
@@ -16,7 +17,7 @@ import {
 import { displayLabel } from '../../src/domain/list.ts';
 import { nameKey } from '../../src/domain/names.ts';
 import { type LedgerRow, normalize } from '../../src/domain/normalize.ts';
-import { assignName, EMPTY_TAGS, setException, type TagsData } from '../../src/domain/tags.ts';
+import { EMPTY_TAGS, type TagsData } from '../../src/domain/tags.ts';
 import syntheticSnapshot from '../fixtures/synthetic-snapshot.json';
 
 const snapshot = snapshotSchema.parse(syntheticSnapshot);
@@ -63,131 +64,239 @@ describe('predefined catalog (CAT-01)', () => {
   });
 });
 
-describe('categorizeRows by name rule: normalize -> nameKey -> tags -> resolver (tracer)', () => {
+// Local tags as a Phase 2 device may still hold them (they are only push input now, D-06).
+const LEGACY_TAGS: TagsData = {
+  ...EMPTY_TAGS,
+  nameRules: { [nameKey('Lorem')]: 'std:ocio' },
+  exceptions: { a: 'std:salud' },
+};
+
+describe('categorizeRows reads the category Tricount stores (D-01, D-07, CAT-04)', () => {
   const rows = rowsOf([
-    entry({ id: 'a', description: 'Lorem' }),
-    entry({ id: 'b', description: 'lorém ' }),
+    entry({ id: 'a', description: 'Lorem', category: 'TRANSPORT' }),
+    entry({ id: 'b', description: 'lorém ', category: 'ENTERTAINMENT' }),
     entry({ id: 'c', description: 'Ipsum' }),
   ]);
-  const tags = assignName(EMPTY_TAGS, nameKey('Lorem'), 'std:ocio');
 
-  it('gives every row with the same normalized name the rule category', () => {
-    const resolved = categorizeRows(rows, tags);
-    expect(resolved.map((r) => [r.id, r.categoryId, r.source])).toEqual([
-      ['a', 'std:ocio', 'rule'],
-      ['b', 'std:ocio', 'rule'],
-      ['c', 'none', 'none'],
-    ]);
+  it('gives each row the category Tricount stores for it, whatever the local rules and exceptions say', () => {
+    for (const tags of [EMPTY_TAGS, LEGACY_TAGS]) {
+      expect(categorizeRows(rows, tags).map((r) => [r.id, r.categoryId, r.source])).toEqual([
+        ['a', 'std:transporte', 'tricount'],
+        ['b', 'std:ocio', 'tricount'],
+        ['c', 'none', 'none'],
+      ]);
+    }
   });
 
-  it('resolves a row that only shows up in a later snapshot', () => {
-    const later = rowsOf([...[entry({ id: 'd', description: 'LOREM' })]]);
-    expect(categorizeRows(later, tags)[0]).toMatchObject({
-      categoryId: 'std:ocio',
-      source: 'rule',
+  it('ignores a rule or an exception on a row without a Tricount category', () => {
+    const untagged = rowsOf([entry({ id: 'a', description: 'Lorem' })]);
+    expect(categorizeRows(untagged, LEGACY_TAGS)[0]).toMatchObject({
+      categoryId: 'none',
+      source: 'none',
     });
   });
 
-  it("resolves a rule to an unknown 'cus:' id as none", () => {
-    const dangling = assignName(EMPTY_TAGS, nameKey('Lorem'), 'cus:gone');
-    expect(categorizeRows(rows, dangling)[0]).toMatchObject({ categoryId: 'none', source: 'none' });
-  });
-
-  it("resolves a rule to 'none' as an explicit Sin categoría", () => {
-    const explicit = assignName(EMPTY_TAGS, nameKey('Lorem'), 'none');
-    expect(categorizeRows(rows, explicit)[0]).toMatchObject({ categoryId: 'none', source: 'rule' });
+  it('resolves a row that only shows up in a later snapshot', () => {
+    const later = rowsOf([entry({ id: 'd', description: 'LOREM', category: 'HEALTHCARE' })]);
+    expect(categorizeRows(later, EMPTY_TAGS)[0]).toMatchObject({
+      categoryId: 'std:salud',
+      source: 'tricount',
+    });
   });
 
   it("never resolves 'constructor' or '__proto__' through an inherited property", () => {
     const odd = rowsOf([
       entry({ id: 'p', description: 'constructor' }),
       entry({ id: 'q', description: '__proto__' }),
+      entry({ id: 'constructor', description: 'Lorem' }),
     ]);
     expect(categorizeRows(odd, EMPTY_TAGS).map((r) => [r.categoryId, r.source])).toEqual([
       ['none', 'none'],
       ['none', 'none'],
+      ['none', 'none'],
     ]);
   });
 
-  it('resolves income and settle-up rows to none and a SETTLED expense through its rule', () => {
+  it('resolves income and settle-up rows to none and a SETTLED expense through its Tricount category', () => {
     const synthetic = normalize(snapshot).rows;
-    const settled = synthetic.find((r) => r.id === 'e-07');
-    const income = synthetic.find((r) => r.id === 'e-04');
-    const transfer = synthetic.find((r) => r.id === 'e-05');
-    expect(settled?.status).toBe('SETTLED');
-    const all = [income, transfer, settled].map((r) => r?.nameKey ?? '');
-    const ruled = all.reduce<TagsData>((acc, key) => assignName(acc, key, 'std:ocio'), EMPTY_TAGS);
-    const byId = new Map(categorizeRows(synthetic, ruled).map((r) => [r.id, r]));
-    expect(byId.get('e-04')).toMatchObject({ categoryId: 'none', source: 'none' });
-    expect(byId.get('e-05')).toMatchObject({ categoryId: 'none', source: 'none' });
-    expect(byId.get('e-07')).toMatchObject({ categoryId: 'std:ocio', source: 'rule' });
+    const byId = new Map(categorizeRows(synthetic, EMPTY_TAGS).map((r) => [r.id, r]));
+    expect(synthetic.find((r) => r.id === 'e-07')?.status).toBe('SETTLED');
+    expect(byId.get('e-04')).toMatchObject({ kind: 'income', categoryId: 'none', source: 'none' });
+    expect(byId.get('e-05')).toMatchObject({
+      kind: 'transfer',
+      categoryId: 'none',
+      source: 'none',
+    });
+    expect(byId.get('e-07')?.source).not.toBe('tricount');
+    const settled = rowsOf([entry({ id: 's', status: 'SETTLED', category: 'GROCERIES' })]);
+    expect(categorizeRows(settled, EMPTY_TAGS)[0]).toMatchObject({
+      categoryId: 'std:supermercado',
+      source: 'tricount',
+    });
   });
 
   it('keeps input order and leaves rows and tags unchanged', () => {
     const rowsCopy = structuredClone(rows);
-    const tagsCopy = structuredClone(tags);
-    const resolved = categorizeRows(rows, tags);
+    const tagsCopy = structuredClone(LEGACY_TAGS);
+    const resolved = categorizeRows(rows, LEGACY_TAGS);
     expect(resolved.map((r) => r.id)).toEqual(rows.map((r) => r.id));
     expect(rows).toEqual(rowsCopy);
-    expect(tags).toEqual(tagsCopy);
+    expect(LEGACY_TAGS).toEqual(tagsCopy);
   });
 });
 
-describe('per-expense exception (D-02, D-06)', () => {
-  const rows = rowsOf([
-    entry({ id: 'a', description: 'Lorem' }),
-    entry({ id: 'b', description: 'Lorem' }),
-    entry({ id: 'c', description: 'Ipsum' }),
-  ]);
-  const ruled = assignName(EMPTY_TAGS, nameKey('Lorem'), 'std:ocio');
-  const resolve = (tags: TagsData, id: string) =>
-    categorizeRows(rows, tags).find((r) => r.id === id);
+describe('historySuggestions (D-03, D-04, SYNC-03, RESEARCH Pitfall 13)', () => {
+  const { byLabel } = resolveContext([]);
+  // `count` rows of one name stored under one Tricount category, newest on `newest` (a date).
+  const stored = (
+    prefix: string,
+    description: string,
+    category: string,
+    count: number,
+    newest: string,
+    categoryCustom = '',
+  ): Entry[] =>
+    Array.from({ length: count }, (_, index) =>
+      entry({
+        id: `${prefix}-${index}`,
+        description,
+        category,
+        categoryCustom,
+        // The newest row of the group lands on `newest`; the others are earlier days.
+        date:
+          index === 0
+            ? `${newest} 10:00:00.000000`
+            : `2026-01-${String(index + 1).padStart(2, '0')} 10:00:00.000000`,
+      }),
+    );
+  const suggestionOf = (entries: Entry[], name = 'Lorem') =>
+    historySuggestions(rowsOf(entries), byLabel).get(nameKey(name));
 
-  it('beats the name rule', () => {
-    expect(resolve(setException(ruled, 'a', 'std:salud'), 'a')).toMatchObject({
-      categoryId: 'std:salud',
-      source: 'exception',
-    });
-    expect(resolve(setException(ruled, 'a', 'std:salud'), 'b')).toMatchObject({
-      categoryId: 'std:ocio',
-      source: 'rule',
-    });
+  it("suggests the most used category: 'Mercadona' with 20 supermercado and 3 hogar", () => {
+    const entries = [
+      ...stored('s', 'Mercadona', 'GROCERIES', 20, '2026-12-01'),
+      ...stored('h', 'Mercadona', 'RENT_AND_UTILITIES', 3, '2026-12-09'),
+      entry({ id: 'new', description: 'Mercadona', date: '2026-12-10 10:00:00.000000' }),
+    ];
+    expect(suggestionOf(entries, 'Mercadona')).toBe('std:supermercado');
+    const resolved = categorizeRows(rowsOf(entries), EMPTY_TAGS).find((r) => r.id === 'new');
+    expect(resolved).toMatchObject({ categoryId: 'std:supermercado', source: 'suggestion' });
   });
 
-  it("resolves an exception to 'none' as an explicit Sin categoría", () => {
-    expect(resolve(setException(ruled, 'a', 'none'), 'a')).toMatchObject({
-      categoryId: 'none',
-      source: 'exception',
-    });
+  it('breaks a tie by the category whose newest expense is newer', () => {
+    const entries = [
+      ...stored('s', 'Lorem', 'GROCERIES', 10, '2026-12-05'),
+      ...stored('h', 'Lorem', 'RENT_AND_UTILITIES', 10, '2026-12-06'),
+    ];
+    expect(suggestionOf(entries)).toBe('std:hogar');
+    const flipped = [
+      ...stored('s', 'Lorem', 'GROCERIES', 10, '2026-12-07'),
+      ...stored('h', 'Lorem', 'RENT_AND_UTILITIES', 10, '2026-12-06'),
+    ];
+    expect(suggestionOf(flipped)).toBe('std:supermercado');
   });
 
-  it('falls back to the name level when the exception id is dangling', () => {
-    expect(resolve(setException(ruled, 'a', 'cus:gone'), 'a')).toMatchObject({
-      categoryId: 'std:ocio',
-      source: 'rule',
-    });
+  it('breaks a tie of equal newest rows by the smaller category id, whichever row comes first', () => {
+    const grocery = stored('s', 'Lorem', 'GROCERIES', 2, '2026-12-05');
+    const home = stored('h', 'Lorem', 'RENT_AND_UTILITIES', 2, '2026-12-05');
+    expect(suggestionOf([...grocery, ...home])).toBe('std:hogar');
+    expect(suggestionOf([...home, ...grocery])).toBe('std:hogar');
   });
 
-  it('keeps the pinned category after the rule changes, even if it equalled the old rule', () => {
-    const pinned = setException(ruled, 'a', 'std:ocio');
-    const changed = assignName(pinned, nameKey('Lorem'), 'std:salud');
-    expect(resolve(changed, 'a')).toMatchObject({ categoryId: 'std:ocio', source: 'exception' });
-    expect(resolve(changed, 'b')).toMatchObject({ categoryId: 'std:salud', source: 'rule' });
+  it('never changes with the row order', () => {
+    const entries = [
+      ...stored('s', 'Lorem', 'GROCERIES', 3, '2026-12-05'),
+      ...stored('h', 'Lorem', 'RENT_AND_UTILITIES', 3, '2026-12-05'),
+      ...stored('t', 'Lorem', 'TRANSPORT', 3, '2026-12-04'),
+    ];
+    const expected = suggestionOf(entries);
+    expect(expected).toBe('std:hogar');
+    // Deterministic shuffles: rotations and the reverse of the list.
+    for (let shift = 0; shift < entries.length; shift++) {
+      const rotated = [...entries.slice(shift), ...entries.slice(0, shift)];
+      expect(suggestionOf(rotated)).toBe(expected);
+      expect(suggestionOf([...rotated].reverse())).toBe(expected);
+    }
   });
 
-  it("hands a row back to the rule when 'Todos' is chosen on it", () => {
-    const pinned = setException(setException(ruled, 'a', 'std:salud'), 'b', 'std:hogar');
-    const all = assignName(pinned, nameKey('Lorem'), 'std:deporte', 'a');
-    expect(resolve(all, 'a')).toMatchObject({ categoryId: 'std:deporte', source: 'rule' });
-    expect(resolve(all, 'b')).toMatchObject({ categoryId: 'std:hogar', source: 'exception' });
+  it('counts (OTHER, "Supermercado") and (GROCERIES, "") as the same category', () => {
+    const entries = [
+      entry({ id: 'a', description: 'Lorem', category: 'OTHER', categoryCustom: 'Supermercado' }),
+      entry({ id: 'b', description: 'Lorem', category: 'GROCERIES' }),
+      entry({ id: 'c', description: 'Lorem', category: 'RENT_AND_UTILITIES' }),
+    ];
+    expect(suggestionOf(entries)).toBe('std:supermercado');
   });
 
-  it("does not resolve an entry id 'constructor' through an inherited property", () => {
-    const odd = rowsOf([entry({ id: 'constructor', description: 'Lorem' })]);
-    expect(categorizeRows(odd, EMPTY_TAGS)[0]).toMatchObject({
-      categoryId: 'none',
-      source: 'none',
-    });
+  it('matches a name ignoring case, accents and spaces, and keeps other names apart', () => {
+    const entries = [
+      entry({ id: 'a', description: 'Lorém ', category: 'TRANSPORT' }),
+      entry({ id: 'b', description: 'Ipsum', category: 'GROCERIES' }),
+    ];
+    const history = historySuggestions(rowsOf(entries), byLabel);
+    expect(history.get(nameKey('LOREM'))).toBe('std:transporte');
+    expect(history.get(nameKey('Ipsum'))).toBe('std:supermercado');
+    expect(history.get(nameKey('Dolor'))).toBeUndefined();
+  });
+
+  it('counts only expense rows with a Tricount category', () => {
+    const entries = [
+      entry({ id: 'a', description: 'Lorem', typeTransaction: 'INCOME', category: 'GROCERIES' }),
+      entry({ id: 'b', description: 'Lorem', typeTransaction: 'BALANCE', category: 'GROCERIES' }),
+      entry({ id: 'c', description: 'Lorem', category: 'UNCATEGORIZED' }),
+      entry({ id: 'd', description: 'Lorem', category: 'SHOPPING' }),
+      entry({ id: 'e', description: 'Lorem', category: '' }),
+    ];
+    expect(historySuggestions(rowsOf(entries), byLabel).size).toBe(0);
+  });
+
+  it('counts a SETTLED expense (D-17)', () => {
+    const entries = [
+      entry({ id: 'a', description: 'Lorem', status: 'SETTLED', category: 'HEALTHCARE' }),
+    ];
+    expect(suggestionOf(entries)).toBe('std:salud');
+  });
+
+  it('reads a custom label through the live custom categories', () => {
+    const mascotas: Category = { id: 'cus:1', label: 'Mascotas', color: 'teal' };
+    const entries = [
+      entry({ id: 'a', description: 'Lorem', category: 'OTHER', categoryCustom: 'Mascotas 🐶' }),
+    ];
+    expect(
+      historySuggestions(rowsOf(entries), resolveContext([mascotas]).byLabel).get('lorem'),
+    ).toBe('cus:1');
+    expect(historySuggestions(rowsOf(entries), byLabel).size).toBe(0);
+  });
+
+  it('suggests only on a row with no stored category, and a stored row keeps its own category', () => {
+    const resolved = categorizeRows(
+      rowsOf([
+        entry({ id: 'a', description: 'Lorem', category: 'GROCERIES' }),
+        entry({ id: 'b', description: 'Lorem', category: 'GROCERIES' }),
+        entry({ id: 'c', description: 'Lorem', category: 'TRANSPORT' }),
+        entry({ id: 'd', description: 'Lorem' }),
+      ]),
+      EMPTY_TAGS,
+    );
+    expect(resolved.map((r) => [r.id, r.categoryId, r.source])).toEqual([
+      ['a', 'std:supermercado', 'tricount'],
+      ['b', 'std:supermercado', 'tricount'],
+      ['c', 'std:transporte', 'tricount'],
+      ['d', 'std:supermercado', 'suggestion'],
+    ]);
+  });
+
+  it('shows the suggestion again on an expense written back as Sin categoría (RESEARCH Pitfall 7)', () => {
+    // UNCATEGORIZED with '' is what Tricount stores for Sin categoría; it reads as no stored category.
+    const resolved = categorizeRows(
+      rowsOf([
+        entry({ id: 'a', description: 'Lorem', category: 'GROCERIES' }),
+        entry({ id: 'b', description: 'Lorem', category: 'UNCATEGORIZED', categoryCustom: '' }),
+      ]),
+      EMPTY_TAGS,
+    );
+    expect(resolved[1]).toMatchObject({ categoryId: 'std:supermercado', source: 'suggestion' });
+    expect(storedCategoryId(resolved[1] as CategorizedRow)).toBeNull();
   });
 });
 
@@ -217,7 +326,7 @@ describe('scopeCount', () => {
   });
 });
 
-describe('Tricount category (D-02, D-03, D-04, D-15)', () => {
+describe('Tricount category (D-01, D-04, D-14, D-15)', () => {
   const resolveOne = (
     category: string,
     categoryCustom = '',
@@ -236,26 +345,22 @@ describe('Tricount category (D-02, D-03, D-04, D-15)', () => {
     ['ENTERTAINMENT', 'std:ocio'],
     ['HEALTHCARE', 'std:salud'],
     ['RENT_AND_UTILITIES', 'std:hogar'],
-  ])('maps %s to %s with source tricount, above an exception and a rule', (standard, id) => {
+  ])('maps %s to %s with source tricount, whatever the local tags say', (standard, id) => {
     expect(resolveOne(standard)).toMatchObject({ categoryId: id, source: 'tricount' });
-    const ruled = assignName(EMPTY_TAGS, nameKey('Lorem'), 'std:regalos');
-    const both = setException(ruled, 't-1', 'std:deporte');
-    expect(resolveOne(standard, '', both)).toMatchObject({ categoryId: id, source: 'tricount' });
+    expect(resolveOne(standard, '', LEGACY_TAGS)).toMatchObject({
+      categoryId: id,
+      source: 'tricount',
+    });
   });
 
   it.each(['UNCATEGORIZED', 'SHOPPING', 'INSURANCE', 'OTHER', 'WEIRD', ''])(
-    'lets %j fall through to the exception, the rule or none',
+    'reads %j with no custom text as no stored category',
     (standard) => {
       expect(resolveOne(standard)).toMatchObject({ categoryId: 'none', source: 'none' });
-      const ruled = assignName(EMPTY_TAGS, nameKey('Lorem'), 'std:regalos');
-      expect(resolveOne(standard, '', ruled)).toMatchObject({
-        categoryId: 'std:regalos',
-        source: 'rule',
-      });
-      const pinned = setException(ruled, 't-1', 'std:deporte');
-      expect(resolveOne(standard, '', pinned)).toMatchObject({
-        categoryId: 'std:deporte',
-        source: 'exception',
+      // A rule or an exception on the device decides nothing any more (D-01).
+      expect(resolveOne(standard, '', LEGACY_TAGS)).toMatchObject({
+        categoryId: 'none',
+        source: 'none',
       });
     },
   );
@@ -282,8 +387,16 @@ describe('Tricount category (D-02, D-03, D-04, D-15)', () => {
       categoryId: 'std:supermercado',
       source: 'tricount',
     });
+    expect(resolveOne('GROCERIES', 'PRUEBA-1')).toMatchObject({
+      categoryId: 'std:supermercado',
+      source: 'tricount',
+    });
     expect(resolveOne('OTHER', 'Ocio')).toMatchObject({
       categoryId: 'std:ocio',
+      source: 'tricount',
+    });
+    expect(resolveOne('OTHER', 'Regalos')).toMatchObject({
+      categoryId: 'std:regalos',
       source: 'tricount',
     });
   });
@@ -310,19 +423,14 @@ describe('Tricount category (D-02, D-03, D-04, D-15)', () => {
     expect(tags).toEqual(copy);
   });
 
-  it('keeps a Tricount-categorized row locked after a rule and an exception target it', () => {
+  it('keeps every expense of a name on its own stored category (no name level above it)', () => {
     const rows = rowsOf([
       entry({ id: 'a', description: 'Lorem', category: 'TRANSPORT' }),
       entry({ id: 'b', description: 'Lorem' }),
     ]);
-    const tags = setException(
-      assignName(EMPTY_TAGS, nameKey('Lorem'), 'std:ocio'),
-      'a',
-      'std:salud',
-    );
-    const resolved = categorizeRows(rows, tags);
+    const resolved = categorizeRows(rows, LEGACY_TAGS);
     expect(resolved[0]).toMatchObject({ categoryId: 'std:transporte', source: 'tricount' });
-    expect(resolved[1]).toMatchObject({ categoryId: 'std:ocio', source: 'rule' });
+    expect(resolved[1]).toMatchObject({ categoryId: 'std:transporte', source: 'suggestion' });
     expect(scopeCount(resolved, nameKey('Lorem'))).toBe(2);
   });
 
@@ -334,7 +442,7 @@ describe('Tricount category (D-02, D-03, D-04, D-15)', () => {
   });
 });
 
-describe('keyword suggestion level (CAT-05, D-02, D-16)', () => {
+describe('keyword suggestion level (CAT-05, D-04)', () => {
   const resolveOne = (
     description: string,
     tags: TagsData = EMPTY_TAGS,
@@ -342,14 +450,14 @@ describe('keyword suggestion level (CAT-05, D-02, D-16)', () => {
   ): ReturnType<typeof categorizeRows>[number] | undefined =>
     categorizeRows(rowsOf([entry({ id: 's-1', description, category })]), tags)[0];
 
-  it('gives an untagged keyword name its suggested id with source suggestion', () => {
+  it('gives a name with no stored category anywhere its keyword id with source suggestion', () => {
     expect(resolveOne('Mercadona')).toMatchObject({
       categoryId: 'std:supermercado',
       source: 'suggestion',
     });
   });
 
-  it('resolves a name without a keyword to none when nothing is tagged', () => {
+  it('resolves a name without a keyword to none when nothing is stored for it', () => {
     expect(resolveOne('Lorem')).toMatchObject({ categoryId: 'none', source: 'none' });
   });
 
@@ -360,25 +468,27 @@ describe('keyword suggestion level (CAT-05, D-02, D-16)', () => {
     });
   });
 
-  it('sits below an exception', () => {
-    const tags = setException(EMPTY_TAGS, 's-1', 'std:ocio');
-    expect(resolveOne('Mercadona', tags)).toMatchObject({
-      categoryId: 'std:ocio',
-      source: 'exception',
+  it('sits below the history of the name: the keyword only decides when the name has none', () => {
+    const rows = rowsOf([
+      entry({ id: 'a', description: 'Mercadona', category: 'TRANSPORT' }),
+      entry({ id: 'b', description: 'Mercadona' }),
+    ]);
+    expect(categorizeRows(rows, EMPTY_TAGS)[1]).toMatchObject({
+      categoryId: 'std:transporte',
+      source: 'suggestion',
     });
   });
 
-  it('sits below a name rule', () => {
-    const tags = assignName(EMPTY_TAGS, nameKey('Mercadona'), 'std:ocio');
+  it('ignores local rules and exceptions', () => {
+    const tags: TagsData = {
+      ...EMPTY_TAGS,
+      nameRules: { [nameKey('Mercadona')]: 'std:ocio' },
+      exceptions: { 's-1': 'std:salud' },
+    };
     expect(resolveOne('Mercadona', tags)).toMatchObject({
-      categoryId: 'std:ocio',
-      source: 'rule',
+      categoryId: 'std:supermercado',
+      source: 'suggestion',
     });
-  });
-
-  it("sits below an explicit 'none' rule", () => {
-    const tags = assignName(EMPTY_TAGS, nameKey('Mercadona'), 'none');
-    expect(resolveOne('Mercadona', tags)).toMatchObject({ categoryId: 'none', source: 'rule' });
   });
 
   it('never stores a suggestion: resolving leaves the tags unchanged', () => {
@@ -441,7 +551,7 @@ describe('pendingSuggestions (D-12, D-03)', () => {
     ]);
   });
 
-  it('counts a SETTLED row in count but not in totalMinor (D-17)', () => {
+  it('counts a SETTLED row that shows a suggestion in count but not in totalMinor (D-17)', () => {
     const [only] = pending([
       entry({ id: 'a', description: 'Taxi', amount: { value: '-3.00', currency: 'EUR' } }),
       entry({
@@ -460,26 +570,42 @@ describe('pendingSuggestions (D-12, D-03)', () => {
     );
   });
 
-  it('keeps a name with one locked row and one suggested row, counting both rows', () => {
+  it('counts only the expenses that show a suggestion: two stored rows and one suggested row make 1', () => {
     const result = pending([
       entry({ id: 'a', description: 'Mercadona', category: 'GROCERIES' }),
-      entry({ id: 'b', description: 'Mercadona' }),
+      entry({ id: 'b', description: 'Mercadona', category: 'GROCERIES' }),
+      entry({ id: 'c', description: 'Mercadona' }),
     ]);
     expect(result).toHaveLength(1);
-    expect(result[0]).toMatchObject({ nameKey: 'mercadona', count: 2, totalMinor: 2_000 });
+    expect(result[0]).toMatchObject({ nameKey: 'mercadona', count: 1, totalMinor: 1_000 });
   });
 
-  it('leaves out a name with a rule, including an explicit none rule', () => {
-    const ruled = assignName(EMPTY_TAGS, nameKey('Mercadona'), 'std:ocio');
-    const none = assignName(EMPTY_TAGS, nameKey('Mercadona'), 'none');
-    expect(pending([entry({ description: 'Mercadona' })], ruled)).toEqual([]);
-    expect(pending([entry({ description: 'Mercadona' })], none)).toEqual([]);
+  it('counts every expense of a name whose rows all show a suggestion', () => {
+    const [only] = pending([
+      entry({ id: 'a', description: 'Mercadona' }),
+      entry({ id: 'b', description: 'Mercadona' }),
+      entry({ id: 'c', description: 'Mercadona' }),
+    ]);
+    expect(only).toMatchObject({ count: 3, totalMinor: 3_000 });
   });
 
-  it('leaves out a name with no keyword and a name whose rows all carry exceptions', () => {
-    const pinned = setException(EMPTY_TAGS, 'a', 'std:ocio');
+  it('leaves out a name with no history and no keyword, and ignores local rules and exceptions', () => {
+    const legacy: TagsData = {
+      ...EMPTY_TAGS,
+      nameRules: { [nameKey('Lorem')]: 'std:ocio' },
+      exceptions: { a: 'std:ocio' },
+    };
     expect(pending([entry({ id: 'a', description: 'Lorem' })])).toEqual([]);
-    expect(pending([entry({ id: 'a', description: 'Mercadona' })], pinned)).toEqual([]);
+    expect(pending([entry({ id: 'a', description: 'Lorem' })], legacy)).toEqual([]);
+  });
+
+  it('lists a name whose suggestion comes from its Tricount history, not only from the keyword table', () => {
+    expect(
+      pending([
+        entry({ id: 'a', description: 'Lorem', category: 'FOOD_AND_DRINK' }),
+        entry({ id: 'b', description: 'Lorem' }),
+      ]),
+    ).toMatchObject([{ nameKey: 'lorem', categoryId: 'std:restaurantes', count: 1 }]);
   });
 
   it('never lists income and settle-up rows', () => {
@@ -511,38 +637,34 @@ describe('pendingSuggestions (D-12, D-03)', () => {
 });
 
 describe('categoryUsage', () => {
-  it('counts rule, exception, suggested and Tricount-locked rows under their ids', () => {
+  it('counts the expense rows of each category: stored and suggested alike', () => {
     const rows = rowsOf([
-      entry({ id: 'a', description: 'Lorem' }),
+      entry({ id: 'a', description: 'Lorem', category: 'ENTERTAINMENT' }),
       entry({ id: 'b', description: 'Lorem' }),
-      entry({ id: 'c', description: 'Ipsum' }),
+      entry({ id: 'c', description: 'Ipsum', category: 'OTHER', categoryCustom: 'Ocio' }),
       entry({ id: 'd', description: 'Mercadona' }),
       entry({ id: 'e', description: 'Otro', category: 'GROCERIES' }),
     ]);
-    const tags = setException(
-      assignName(EMPTY_TAGS, nameKey('Lorem'), 'std:ocio'),
-      'c',
-      'std:ocio',
-    );
-    const usage = categoryUsage(categorizeRows(rows, tags));
-    expect(usage.get('std:ocio')).toEqual({ total: 3, assigned: 3, tricount: 0 });
-    expect(usage.get('std:supermercado')).toEqual({ total: 2, assigned: 0, tricount: 1 });
+    const usage = categoryUsage(categorizeRows(rows, EMPTY_TAGS));
+    expect(usage.get('std:ocio')).toBe(3);
+    expect(usage.get('std:supermercado')).toBe(2);
+    expect([...usage.keys()].sort()).toEqual(['std:ocio', 'std:supermercado']);
   });
 
-  it('ignores income rows and rows resolved to none, even an explicit Sin categoría', () => {
+  it('ignores income rows and rows resolved to none, Sin categoría included', () => {
     const rows = rowsOf([
       entry({ id: 'a', description: 'Lorem' }),
-      entry({ id: 'b', description: 'Ipsum' }),
-      entry({ id: 'c', description: 'Salario', typeTransaction: 'INCOME' }),
+      entry({ id: 'b', description: 'Ipsum', category: 'UNCATEGORIZED' }),
+      entry({ id: 'c', description: 'Salario', typeTransaction: 'INCOME', category: 'GROCERIES' }),
     ]);
-    const tags = assignName(EMPTY_TAGS, nameKey('Ipsum'), 'none');
-    expect([...categoryUsage(categorizeRows(rows, tags)).keys()]).toEqual([]);
+    expect([...categoryUsage(categorizeRows(rows, LEGACY_TAGS)).keys()]).toEqual([]);
   });
 
   it('counts a SETTLED expense', () => {
-    const rows = rowsOf([entry({ id: 'a', description: 'Lorem', status: 'SETTLED' })]);
-    const tags = assignName(EMPTY_TAGS, nameKey('Lorem'), 'std:hogar');
-    expect(categoryUsage(categorizeRows(rows, tags)).get('std:hogar')).toBe(1);
+    const rows = rowsOf([
+      entry({ id: 'a', description: 'Lorem', status: 'SETTLED', category: 'RENT_AND_UTILITIES' }),
+    ]);
+    expect(categoryUsage(categorizeRows(rows, EMPTY_TAGS)).get('std:hogar')).toBe(1);
   });
 });
 
@@ -550,15 +672,11 @@ describe('storedCategoryId', () => {
   const rows = categorizeRows(
     rowsOf([
       entry({ id: 'a', description: 'Lorem', category: 'GROCERIES' }),
-      entry({ id: 'b', description: 'Ipsum' }),
+      entry({ id: 'b', description: 'Mercadona' }),
       entry({ id: 'c', description: 'Dolor' }),
       entry({ id: 'd', description: 'Sit', category: 'OTHER', categoryCustom: 'Ocio' }),
     ]),
-    {
-      ...EMPTY_TAGS,
-      nameRules: { [nameKey('Ipsum')]: 'std:ocio' },
-      exceptions: { c: 'std:hogar' },
-    },
+    LEGACY_TAGS,
   );
 
   it('is the category id when Tricount stores the category', () => {
@@ -566,16 +684,14 @@ describe('storedCategoryId', () => {
     expect(storedCategoryId(rows[3] as CategorizedRow)).toBe('std:ocio');
   });
 
-  it('is null when the category comes from a rule or an exception', () => {
-    expect(rows[1]?.source).toBe('rule');
-    expect(rows[2]?.source).toBe('exception');
+  it('is null when the category is only a suggestion', () => {
+    expect(rows[1]?.source).toBe('suggestion');
     expect(storedCategoryId(rows[1] as CategorizedRow)).toBeNull();
-    expect(storedCategoryId(rows[2] as CategorizedRow)).toBeNull();
   });
 
   it('is null when no level decides the row', () => {
-    const [row] = categorizeRows(rowsOf([entry({ id: 'z', description: 'Zzz' })]), EMPTY_TAGS);
-    expect(storedCategoryId(row as CategorizedRow)).toBeNull();
+    expect(rows[2]?.source).toBe('none');
+    expect(storedCategoryId(rows[2] as CategorizedRow)).toBeNull();
   });
 });
 
@@ -624,19 +740,16 @@ describe('writeSetForName (D-01, D-02, Pitfall 12)', () => {
     expect(ids(writeSetForName(rows, lorem, 'none'))).toEqual(['tagged']);
   });
 
-  it('keeps a row whose category comes from a local rule or exception, because Tricount does not store it', () => {
+  it('keeps a row that only shows a suggestion of the target, because Tricount does not store it', () => {
     const rows = categorizeRows(
       rowsOf([
-        entry({ id: 'by-rule', description: 'Lorem' }),
-        entry({ id: 'by-exception', description: 'Lorem' }),
+        entry({ id: 'stored', description: 'Lorem', category: 'ENTERTAINMENT' }),
+        entry({ id: 'suggested', description: 'Lorem' }),
       ]),
-      {
-        ...EMPTY_TAGS,
-        nameRules: { [lorem]: 'std:ocio' },
-        exceptions: { 'by-exception': 'std:ocio' },
-      },
+      EMPTY_TAGS,
     );
-    expect(ids(writeSetForName(rows, lorem, 'std:ocio'))).toEqual(['by-rule', 'by-exception']);
+    expect(rows[1]).toMatchObject({ categoryId: 'std:ocio', source: 'suggestion' });
+    expect(ids(writeSetForName(rows, lorem, 'std:ocio'))).toEqual(['suggested']);
   });
 
   it('is empty when every row of the name already sits on the target', () => {
