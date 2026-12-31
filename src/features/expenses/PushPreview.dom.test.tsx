@@ -68,8 +68,8 @@ const seed = snapshotOf([
 
 const legacy: TagsData = {
   customCategories: [{ id: MASCOTAS, label: 'Mascotas', color: 'teal' }],
-  nameRules: { lorem: 'std:restaurantes', dolor: MASCOTAS, sit: 'std:hogar' },
-  exceptions: { e3: 'std:ocio' },
+  nameRules: { lorem: 'FOOD_AND_DRINK', dolor: MASCOTAS, sit: 'RENT_AND_UTILITIES' },
+  exceptions: { e3: 'ENTERTAINMENT' },
   excluded: [],
 };
 
@@ -95,7 +95,7 @@ describe('PushPreview tracer (D-06)', () => {
     const lines = within(dialog)
       .getAllByRole('listitem')
       .map((item) => item.textContent);
-    expect(lines).toEqual(['Ocio1', 'Restaurantes2', 'Mascotas1']);
+    expect(lines).toEqual(['FOOD_AND_DRINK2', 'ENTERTAINMENT1', 'Mascotas1']);
     // Nothing is sent before the confirmation.
     expect(api.puts).toEqual([]);
 
@@ -167,7 +167,7 @@ describe('PushPreview failure, stop, cancel and decline (D-06, D-17, T-02.1-22)'
 
   it('keeps the local tags after a failed write, and Reintentar sends only that expense and then clears them', async () => {
     const user = userEvent.setup();
-    seedTags(rule('std:ocio'));
+    seedTags(rule('ENTERTAINMENT'));
     const api = installTricountApi({ snapshot: lorems });
     renderApp(lorems);
     // The second request fails and the third one lands.
@@ -181,7 +181,7 @@ describe('PushPreview failure, stop, cancel and decline (D-06, D-17, T-02.1-22)'
 
     expect(await screen.findByText('2 guardados, 1 falló')).toBeInTheDocument();
     expect(api.puts.map((put) => put.entryId)).toEqual(['x-1', 'x-3']);
-    expect(useTagsStore.getState().byToken[TOKEN]?.nameRules).toEqual({ lorem: 'std:ocio' });
+    expect(useTagsStore.getState().byToken[TOKEN]?.nameRules).toEqual({ lorem: 'ENTERTAINMENT' });
 
     await user.click(screen.getByRole('button', { name: 'Reintentar' }));
     expect(await screen.findByText('1 guardado')).toBeInTheDocument();
@@ -193,7 +193,7 @@ describe('PushPreview failure, stop, cancel and decline (D-06, D-17, T-02.1-22)'
 
   it('Reintentar with nothing left to write completes the push', async () => {
     const user = userEvent.setup();
-    seedTags(rule('std:ocio'));
+    seedTags(rule('ENTERTAINMENT'));
     const api = installTricountApi({ snapshot: lorems });
     renderApp(lorems);
     let gaps = 0;
@@ -218,7 +218,7 @@ describe('PushPreview failure, stop, cancel and decline (D-06, D-17, T-02.1-22)'
 
   it('keeps the local tags when Tricount asks for a pause, and the banner counts only what is still missing', async () => {
     const user = userEvent.setup();
-    seedTags(rule('std:ocio'));
+    seedTags(rule('ENTERTAINMENT'));
     const api = installTricountApi({ snapshot: lorems });
     renderApp(lorems);
     vi.spyOn(bulkTiming, 'sleep').mockImplementation(async () => {
@@ -232,7 +232,7 @@ describe('PushPreview failure, stop, cancel and decline (D-06, D-17, T-02.1-22)'
       ),
     ).toBeInTheDocument();
     expect(api.puts.map((put) => put.entryId)).toEqual(['x-1']);
-    expect(useTagsStore.getState().byToken[TOKEN]?.nameRules).toEqual({ lorem: 'std:ocio' });
+    expect(useTagsStore.getState().byToken[TOKEN]?.nameRules).toEqual({ lorem: 'ENTERTAINMENT' });
     await closeProgress(user);
 
     // The banner plans from the refreshed data: the written expense is no longer counted.
@@ -242,7 +242,7 @@ describe('PushPreview failure, stop, cancel and decline (D-06, D-17, T-02.1-22)'
 
   it('keeps the local tags when the run is stopped mid-run with Detener', async () => {
     const user = userEvent.setup();
-    seedTags(rule('std:ocio'));
+    seedTags(rule('ENTERTAINMENT'));
     const api = installTricountApi({ snapshot: lorems });
     renderApp(lorems);
     const release = holdWrites();
@@ -261,13 +261,13 @@ describe('PushPreview failure, stop, cancel and decline (D-06, D-17, T-02.1-22)'
     await new Promise((resolve) => setTimeout(resolve, 50));
 
     expect(api.puts).toHaveLength(1);
-    expect(useTagsStore.getState().byToken[TOKEN]?.nameRules).toEqual({ lorem: 'std:ocio' });
+    expect(useTagsStore.getState().byToken[TOKEN]?.nameRules).toEqual({ lorem: 'ENTERTAINMENT' });
     expect(banner()).not.toBeNull();
   });
 
   it('sends nothing and keeps the banner and the tags on Ahora no', async () => {
     const user = userEvent.setup();
-    seedTags(rule('std:ocio'));
+    seedTags(rule('ENTERTAINMENT'));
     const api = installTricountApi({ snapshot: lorems });
     renderApp(lorems);
     const dialog = await openPreview(user);
@@ -277,12 +277,12 @@ describe('PushPreview failure, stop, cancel and decline (D-06, D-17, T-02.1-22)'
     expect(api.puts).toEqual([]);
     expect(api.upstreamCalls().filter((call) => call.method === 'PUT')).toEqual([]);
     expect(banner()).not.toBeNull();
-    expect(useTagsStore.getState().byToken[TOKEN]?.nameRules).toEqual({ lorem: 'std:ocio' });
+    expect(useTagsStore.getState().byToken[TOKEN]?.nameRules).toEqual({ lorem: 'ENTERTAINMENT' });
   });
 
   it('says one expense in the singular and writes it', async () => {
     const user = userEvent.setup();
-    seedTags(rule('std:ocio'));
+    seedTags(rule('ENTERTAINMENT'));
     const one = snapshotOf([entry('x-1', 'Lorem', '2026-12-03')]);
     const api = installTricountApi({ snapshot: one });
     renderApp(one);
@@ -298,7 +298,7 @@ describe('PushPreview failure, stop, cancel and decline (D-06, D-17, T-02.1-22)'
     const user = userEvent.setup();
     // The only expense of the name already has a Tricount category, so the rule has nothing to write.
     const done = snapshotOf([entry('x-1', 'Lorem', '2026-12-03', 'GROCERIES')]);
-    seedTags({ ...rule('std:ocio'), customCategories: legacy.customCategories });
+    seedTags({ ...rule('ENTERTAINMENT'), customCategories: legacy.customCategories });
     const api = installTricountApi({ snapshot: done });
     renderApp(done);
     const dialog = await openPreview(user);

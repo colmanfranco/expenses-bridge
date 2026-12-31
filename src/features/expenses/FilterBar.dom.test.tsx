@@ -179,8 +179,8 @@ describe('filter panel (EXP-02)', () => {
     expect(labels('Categoría').slice(0, 4)).toEqual([
       'Todas las categorías',
       'Sin categoría',
-      'Transporte',
-      'Viajes y alojamiento',
+      'GROCERIES',
+      'FOOD_AND_DRINK',
     ]);
     expect(labels('Pagó')).toEqual(['Todos', 'Persona A', 'Persona B']);
     expect(labels('Período')).toEqual([
@@ -222,7 +222,7 @@ describe('filter panel (EXP-02)', () => {
     expect(within(items[0] as HTMLElement).getAllByText('Supermercado')[0]).toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText('Período'), 'Todo el período');
-    await user.selectOptions(screen.getByLabelText('Categoría'), 'Supermercado');
+    await user.selectOptions(screen.getByLabelText('Categoría'), 'GROCERIES');
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Filtros (1)' })).toBeInTheDocument();
 

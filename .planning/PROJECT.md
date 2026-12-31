@@ -21,7 +21,7 @@ Paste the Tricount link and immediately see up-to-date, categorized spending —
 - [ ] Expenses tab lists expenses with search/filter and the category of each
 - [ ] User can assign a category to an expense name ("concepto"); it applies to every expense with that name, including future ones
 - [ ] User can override the category of a single expense as an exception
-- [ ] Predefined category list (seeded from the artifact: transporte, viajes y alojamiento, ocio, regalos, supermercado, restaurantes, hogar, deporte, salud, otros)
+- [ ] Predefined category list: Tricount's 10 built-in categories, 1-to-1, labelled with their codes (GROCERIES, FOOD_AND_DRINK, TRANSPORT, TRAVEL, ENTERTAINMENT, HEALTHCARE, RENT_AND_UTILITIES, SHOPPING, INSURANCE, OTHER), no mapping table (D-22)
 - [ ] User can create, rename and delete custom categories and assign them like predefined ones
 - [ ] App suggests a category for untagged names via keyword rules; user can confirm suggestions in bulk; insights use suggestions until confirmed
 - [ ] Insights tab: spending by category, spending over time (monthly), spending by who paid, with filters (period, category)

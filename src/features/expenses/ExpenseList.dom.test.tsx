@@ -213,7 +213,7 @@ describe('ExpenseList', () => {
       />,
     );
     for (const name of ['Lorem', 'lorém']) {
-      const pill = within(rowNamed(name)).getByText('Restaurantes').parentElement as HTMLElement;
+      const pill = within(rowNamed(name)).getByText('FOOD_AND_DRINK').parentElement as HTMLElement;
       expect(pill).toHaveClass('bg-(--cat)');
       expect(pill).toHaveAttribute('data-cat', 'orange');
     }
@@ -252,9 +252,10 @@ describe('ExpenseList', () => {
           token={TOKEN}
         />,
       );
-      const first = within(rowNamed('Lorem')).getByText('Restaurantes')
+      const first = within(rowNamed('Lorem')).getByText('FOOD_AND_DRINK')
         .parentElement as HTMLElement;
-      const second = within(rowNamed('lorem')).getByText('Ocio').parentElement as HTMLElement;
+      const second = within(rowNamed('lorem')).getByText('ENTERTAINMENT')
+        .parentElement as HTMLElement;
       expect(first).toHaveAttribute('data-cat', 'orange');
       expect(second).toHaveAttribute('data-cat', 'purple');
       expect(second.querySelector('.bg-white')).toBeNull();
@@ -279,11 +280,11 @@ describe('ExpenseList', () => {
       const pill = row.querySelector('[data-cat]') as HTMLElement;
       expect(pill).toHaveAttribute('data-cat', 'green');
       expect(pill).toHaveClass('bg-(--cat)');
-      expect(pill.textContent).toBe('Supermercado');
+      expect(pill.textContent).toBe('GROCERIES');
       expect(pill.querySelector('svg')).toBeNull();
       expect(
         within(row).getByRole('button', {
-          name: 'Supermercado, confirmada. Cambiar categoría de Supermercado',
+          name: 'GROCERIES, confirmada. Cambiar categoría de Supermercado',
         }),
       ).toBeInTheDocument();
       // Nothing on screen says a category is locked or where it came from.
@@ -326,7 +327,7 @@ describe('keyword suggestion pill (CAT-05, D-13)', () => {
     await user.click(await screen.findByRole('radio', { name: 'Todos' }));
     const row = rowNamed('Mercadona');
     const button = within(row).getByRole('button', { name: /sugerida sin confirmar/ });
-    const pill = within(button).getByText('Supermercado').parentElement as HTMLElement;
+    const pill = within(button).getByText('GROCERIES').parentElement as HTMLElement;
     expect(pill).toHaveClass('border-dashed');
     expect(pill).toHaveAttribute('data-cat', 'green');
     expect(pill).not.toHaveClass('bg-(--cat)');
@@ -341,14 +342,13 @@ describe('keyword suggestion pill (CAT-05, D-13)', () => {
     expect(chips.filter((chip) => chip.getAttribute('aria-pressed') === 'true')).toHaveLength(0);
 
     // 'Todos' on a name with one expense is one write, sent after 'Guardar' (D-02).
-    await user.click(within(dialog).getByRole('button', { name: 'Supermercado' }));
+    await user.click(within(dialog).getByRole('button', { name: 'GROCERIES' }));
     await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
     await waitFor(() =>
       expect(api.puts).toEqual([{ entryId: 'x-1', category: 'GROCERIES', categoryCustom: '' }]),
     );
     expect(useTagsStore.getState().byToken[TOKEN]?.nameRules ?? {}).toEqual({});
-    const after = within(rowNamed('Mercadona')).getByText('Supermercado')
-      .parentElement as HTMLElement;
+    const after = within(rowNamed('Mercadona')).getByText('GROCERIES').parentElement as HTMLElement;
     expect(after).not.toHaveClass('border-dashed');
     expect(after).toHaveClass('bg-(--cat)');
     expect(within(after).queryByText('?')).toBeNull();
@@ -379,7 +379,7 @@ describe('Tricount-history suggestion (D-03, D-04, D-05, SYNC-03)', () => {
     await user.click(await screen.findByRole('radio', { name: 'Todos' }));
 
     const button = await screen.findByRole('button', { name: /sugerida sin confirmar/ });
-    const pill = within(button).getByText('Restaurantes').parentElement as HTMLElement;
+    const pill = within(button).getByText('FOOD_AND_DRINK').parentElement as HTMLElement;
     expect(pill).toHaveClass('border-dashed');
     expect(pill).toHaveAttribute('data-cat', 'orange');
     expect(
@@ -390,7 +390,7 @@ describe('Tricount-history suggestion (D-03, D-04, D-05, SYNC-03)', () => {
 
   it('puts the history above the keyword table (D-04)', async () => {
     const user = userEvent.setup();
-    // 'Mercadona' alone would suggest Supermercado; the tricount already filed it under Transporte.
+    // 'Mercadona' alone would suggest GROCERIES; the tricount already filed it under TRANSPORT.
     const seed = seedOf([
       stored('x-1', 'Mercadona', '2026-12-01 10:00:00.000000', 'TRANSPORT'),
       entry('x-2', 'Mercadona', '2026-12-02 10:00:00.000000'),
@@ -399,7 +399,7 @@ describe('Tricount-history suggestion (D-03, D-04, D-05, SYNC-03)', () => {
     renderApp(seed);
     await user.click(await screen.findByRole('radio', { name: 'Todos' }));
     const button = await screen.findByRole('button', { name: /sugerida sin confirmar/ });
-    expect(within(button).getByText('Transporte')).toBeInTheDocument();
+    expect(within(button).getByText('TRANSPORT')).toBeInTheDocument();
   });
 });
 

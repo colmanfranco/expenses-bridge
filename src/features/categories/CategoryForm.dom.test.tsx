@@ -162,7 +162,7 @@ describe('CategoryForm in the tagging sheet', () => {
       .getAllByRole('button')
       .filter((button) => button.hasAttribute('aria-pressed'))
       .map((button) => button.textContent);
-    expect(labels.slice(-3)).toEqual(['Otros', 'Mascotas 🐶', 'Plantas']);
+    expect(labels.slice(-3)).toEqual(['OTHER', 'Mascotas 🐶', 'Plantas']);
 
     // Survives a reload.
     await useTagsStore.persist.rehydrate();
@@ -185,7 +185,7 @@ describe('CategoryForm validation and scope', () => {
     renderAll(<ExpenseList ledger={ledger} token={TOKEN} />);
     const dialog = await openNewCategoryForm(user, 'Alquiler');
     const input = within(dialog).getByRole('textbox', { name: 'Nombre de la categoría' });
-    await user.type(input, 'ócio 🎉');
+    await user.type(input, 'entertainment 🎉');
     await submit(user, dialog);
     expect(within(dialog).getByText('Ya existe una categoría con ese nombre.')).toBeInTheDocument();
     expect(input).toHaveAttribute('aria-invalid', 'true');
@@ -392,7 +392,7 @@ describe('CategoryForm validation and scope', () => {
     createCategory(TOKEN, make(1, 'Mascotas'));
     createCategory(TOKEN, make(2, ' MASCOTAS '));
     createCategory(TOKEN, make(3, 'a'.repeat(41)));
-    createCategory(TOKEN, make(4, 'Ocio'));
+    createCategory(TOKEN, make(4, 'Entertainment'));
     expect(customCount()).toBe(1);
   });
 });

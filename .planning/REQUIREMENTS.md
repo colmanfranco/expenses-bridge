@@ -28,7 +28,7 @@
 
 ### Categorization
 
-- [x] **CAT-01**: App ships 10 predefined categories with stable IDs (transporte, viajes y alojamiento, ocio, regalos, supermercado, restaurantes, hogar, deporte, salud, otros)
+- [x] **CAT-01**: App ships Tricount's 10 built-in categories as its predefined categories, 1-to-1, labelled with their codes (GROCERIES, FOOD_AND_DRINK, TRANSPORT, TRAVEL, ENTERTAINMENT, HEALTHCARE, RENT_AND_UTILITIES, SHOPPING, INSURANCE, OTHER); no mapping table (D-22)
 - [x] **CAT-02**: "Todos con este nombre" writes the chosen category to every expense with that normalized name in Tricount now, overwriting existing categories; future expenses with that name get it as a suggestion (SYNC-03), never through a stored rule
 - [x] **CAT-03**: User can override the category of a single expense; when changing a category the app asks "solo este / todos con este nombre"
 - [x] **CAT-04**: Precedence is the category stored in Tricount (editable in the app) > the most used Tricount category among expenses with the same name > keyword suggestion > Sin categoría
@@ -109,7 +109,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | EXP-03 | Phase 1 | Complete |
 | EXP-04 | Phase 2 | Dropped (quick 261230-olv) |
 | EXP-05 | Phase 3 | Pending |
-| CAT-01 | Phase 2 | Complete |
+| CAT-01 | Phase 2, revised in 02.1 | Complete |
 | CAT-02 | Phase 2, revised in 02.1 | Complete |
 | CAT-03 | Phase 2 | Complete |
 | CAT-04 | Phase 2, revised in 02.1 | Complete |

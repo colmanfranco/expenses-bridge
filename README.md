@@ -15,7 +15,7 @@ The UI is in Spanish. It's built for a two-person tricount (household expenses).
 - **Expenses tab:** every expense with date, amount and who paid. Categories are
   written to Tricount, so both partners and the Tricount app show the same
   categories. "Solo este" tags one expense; "Todos con este nombre" writes every
-  expense with that name right now (e.g. "Mercadona" → Supermercado). Future
+  expense with that name right now (e.g. "Mercadona" → GROCERIES). Future
   expenses with a known name get the category as a suggestion. Predefined
   categories, custom categories, and keyword-based suggestions you can confirm in
   bulk.

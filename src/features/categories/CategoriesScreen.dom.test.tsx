@@ -78,14 +78,14 @@ describe('CategoriesScreen', () => {
   });
 
   it('counts the expenses of a category, whatever the source', () => {
-    // Supermercado and Transporte are stored in Tricount; Alquiler shows the keyword suggestion Hogar.
+    // GROCERIES and TRANSPORT are stored in Tricount; Alquiler shows the keyword suggestion RENT_AND_UTILITIES.
     renderScreen(ledgerWith({ 'e-12': { category: 'TRANSPORT' } }));
     const predefined = section('Predefinidas');
     const row = (label: string) => within(predefined).getByText(label).closest('li');
-    expect(row('Transporte')).toHaveTextContent('1 movimiento');
-    expect(row('Hogar')).toHaveTextContent('1 movimiento');
-    expect(row('Supermercado')).toHaveTextContent('1 movimiento');
-    expect(row('Deporte')).toHaveTextContent('Sin movimientos');
+    expect(row('TRANSPORT')).toHaveTextContent('1 movimiento');
+    expect(row('RENT_AND_UTILITIES')).toHaveTextContent('1 movimiento');
+    expect(row('GROCERIES')).toHaveTextContent('1 movimiento');
+    expect(row('INSURANCE')).toHaveTextContent('Sin movimientos');
   });
 
   it('shows the empty message while there are no custom categories', () => {
@@ -134,7 +134,7 @@ describe('CategoriesScreen', () => {
     const user = userEvent.setup();
     renderScreen();
     await user.click(screen.getByRole('button', { name: 'Nueva categoría' }));
-    await user.type(screen.getByLabelText('Nombre de la categoría'), 'hogar');
+    await user.type(screen.getByLabelText('Nombre de la categoría'), 'rent and utilities');
     await user.click(screen.getByRole('button', { name: 'Crear categoría' }));
     expect(screen.getByText('Ya existe una categoría con ese nombre.')).toBeVisible();
     expect(useTagsStore.getState().byToken[TOKEN]).toBeUndefined();
@@ -216,7 +216,7 @@ describe('CategoriesScreen', () => {
       renderScreen();
       await user.click(screen.getByRole('button', { name: 'Editar categoría «Plantas»' }));
       await user.clear(screen.getByLabelText('Nombre de la categoría'));
-      await user.type(screen.getByLabelText('Nombre de la categoría'), 'Ocio');
+      await user.type(screen.getByLabelText('Nombre de la categoría'), 'ENTERTAINMENT');
       await user.click(screen.getByRole('button', { name: 'Guardar nombre' }));
       expect(screen.getByText('Ya existe una categoría con ese nombre.')).toBeVisible();
       expect(useTagsStore.getState().byToken[TOKEN]?.customCategories[0]?.label).toBe('Plantas');
@@ -299,16 +299,16 @@ describe('CategoriesScreen', () => {
       expect(select).toHaveValue('none');
       expect(within(select).getAllByRole('option')[0]).toHaveTextContent('Sin categoría');
       expect(within(select).queryByRole('option', { name: 'Mascotas' })).not.toBeInTheDocument();
-      await user.selectOptions(select, 'Hogar');
+      await user.selectOptions(select, 'RENT_AND_UTILITIES');
       await user.click(within(dialog).getByRole('button', { name: 'Eliminar categoría' }));
-      expect(confirmed).toEqual(['std:hogar']);
+      expect(confirmed).toEqual(['RENT_AND_UTILITIES']);
     });
 
     it('lists a category whose text Tricount refuses as a disabled option (D-11)', () => {
       renderDialog(2);
       const select = within(screen.getByRole('dialog')).getByLabelText('Mover a');
       expect(within(select).getByRole('option', { name: LONG.label })).toBeDisabled();
-      expect(within(select).getByRole('option', { name: 'Hogar' })).toBeEnabled();
+      expect(within(select).getByRole('option', { name: 'RENT_AND_UTILITIES' })).toBeEnabled();
     });
 
     it('uses the singular copy for one expense, and says how many Tricount rewrites', () => {
@@ -459,7 +459,7 @@ describe('deleting and renaming around Tricount rewrites (D-13, D-17, CAT-08)', 
 
     await user.click(screen.getByRole('button', { name: 'Eliminar categoría «Mascotas 🐶»' }));
     const dialog = screen.getByRole('dialog', { name: 'Eliminar «Mascotas 🐶»' });
-    await user.selectOptions(within(dialog).getByLabelText('Mover a'), 'Supermercado');
+    await user.selectOptions(within(dialog).getByLabelText('Mover a'), 'GROCERIES');
     await user.click(within(dialog).getByRole('button', { name: 'Eliminar categoría' }));
     await waitFor(() =>
       expect(api.puts).toEqual([{ entryId: 'e-11', category: 'GROCERIES', categoryCustom: '' }]),

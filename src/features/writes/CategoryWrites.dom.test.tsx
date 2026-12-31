@@ -97,7 +97,7 @@ async function startPush() {
     byToken: {
       [TOKEN]: {
         customCategories: [],
-        nameRules: { lorem: 'std:ocio' },
+        nameRules: { lorem: 'ENTERTAINMENT' },
         exceptions: {},
         excluded: [],
       },
@@ -143,7 +143,7 @@ describe('the progress modal blocks the run (WR-04)', () => {
     expect(screen.getByRole('button', { name: 'Reintentar' })).toBeVisible();
     // The header's icon button and the footer's button.
     expect(screen.getAllByRole('button', { name: 'Cerrar' })).toHaveLength(2);
-    expect(useTagsStore.getState().byToken[TOKEN]?.nameRules).toEqual({ lorem: 'std:ocio' });
+    expect(useTagsStore.getState().byToken[TOKEN]?.nameRules).toEqual({ lorem: 'ENTERTAINMENT' });
   });
 
   it('Reintentar after Detener writes only what is still missing', async () => {
@@ -241,7 +241,9 @@ describe('a confirmed write and a refresh from another proxy instance (WR-02)', 
 
     await user.click(within(screen.getAllByRole('listitem')[0] as HTMLElement).getByRole('button'));
     await user.click(screen.getByRole('radio', { name: 'Solo este' }));
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Ocio' }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'ENTERTAINMENT' }),
+    );
     await waitFor(() =>
       expect(api.puts).toEqual([{ entryId: 'x-1', category: 'ENTERTAINMENT', categoryCustom: '' }]),
     );
@@ -250,7 +252,9 @@ describe('a confirmed write and a refresh from another proxy instance (WR-02)', 
 
     const first = screen.getAllByRole('listitem')[0] as HTMLElement;
     expect(
-      within(first).getByRole('button', { name: 'Ocio, confirmada. Cambiar categoría de Lorem' }),
+      within(first).getByRole('button', {
+        name: 'ENTERTAINMENT, confirmada. Cambiar categoría de Lorem',
+      }),
     ).toBeInTheDocument();
     const stored = JSON.parse(localStorage.getItem(`eb:snap:${TOKEN}`) as string) as {
       data: { snapshot: Snapshot };
@@ -289,7 +293,7 @@ describe('Reintentar and queued writes against an older instance (WR-02)', () =>
       byToken: {
         [TOKEN]: {
           customCategories: [],
-          nameRules: { lorem: 'std:ocio' },
+          nameRules: { lorem: 'ENTERTAINMENT' },
           exceptions: {},
           excluded: [],
         },
@@ -330,8 +334,8 @@ describe('Reintentar and queued writes against an older instance (WR-02)', () =>
         <CategoryWritesProvider token={TOKEN}>
           <Writes
             writes={[
-              ['x-1', 'std:ocio', 'Ocio'],
-              ['x-2', 'std:ocio', 'Ocio'],
+              ['x-1', 'ENTERTAINMENT', 'ENTERTAINMENT'],
+              ['x-2', 'ENTERTAINMENT', 'ENTERTAINMENT'],
             ]}
           />
         </CategoryWritesProvider>
@@ -352,8 +356,8 @@ describe('Reintentar and queued writes against an older instance (WR-02)', () =>
     await settle();
 
     expect(instance.reads()).toBe(2);
-    const afterOcio = seen.slice(seen.indexOf('ENTERTAINMENT'));
-    expect(afterOcio).not.toContain('UNCATEGORIZED');
+    const afterEntertainment = seen.slice(seen.indexOf('ENTERTAINMENT'));
+    expect(afterEntertainment).not.toContain('UNCATEGORIZED');
     expect(categoryOf('x-1')).toBe('ENTERTAINMENT');
     expect(categoryOf('x-2')).toBe('ENTERTAINMENT');
   });
@@ -379,8 +383,8 @@ describe('rollback of queued single writes (WR-05)', () => {
     const api = installTricountApi({ snapshot: lorems });
     api.failPuts(503);
     const { client, x1 } = renderWrites([
-      ['x-1', 'std:ocio', 'Ocio'],
-      ['x-1', 'std:transporte', 'Transporte'],
+      ['x-1', 'ENTERTAINMENT', 'ENTERTAINMENT'],
+      ['x-1', 'TRANSPORT', 'TRANSPORT'],
     ]);
 
     await userEvent.setup().click(screen.getByRole('button', { name: 'Write' }));
@@ -396,7 +400,7 @@ describe('rollback of queued single writes (WR-05)', () => {
   it('keeps the confirmed value when a later queued write is refused before it is sent', async () => {
     const api = installTricountApi({ snapshot: lorems });
     const { client, x1 } = renderWrites([
-      ['x-1', 'std:ocio', 'Ocio'],
+      ['x-1', 'ENTERTAINMENT', 'ENTERTAINMENT'],
       ['x-1', 'cus:mascotas', 'Mas\tcotas'],
     ]);
 
