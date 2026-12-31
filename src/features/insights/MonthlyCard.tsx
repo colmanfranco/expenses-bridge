@@ -1,10 +1,10 @@
 import { useId, useState } from 'react';
-import { Bar, BarChart, CartesianGrid, usePlotArea, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Tooltip, usePlotArea, XAxis, YAxis } from 'recharts';
 import { type Category, categoryById, UNCATEGORIZED_ID } from '../../domain/categories.ts';
 import { formatAxisEur, formatEur, monthLabel, monthName } from '../../domain/format.ts';
 import type { MonthBucket } from '../../domain/insights.ts';
 import { es } from '../../i18n/es.ts';
-import { fadeOpacity, HatchPattern, monthTickFormatter, TICK } from './chartParts.tsx';
+import { fadeOpacity, HatchPattern, monthTickFormatter, sentence, TICK } from './chartParts.tsx';
 import { MonthSheet } from './MonthSheet.tsx';
 
 type Segment = { x?: number; y?: number; width?: number; height?: number };
@@ -88,8 +88,27 @@ function MonthHits({
   );
 }
 
-// The month name opens a sentence, so its first letter is upper case.
-const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+// The hover tooltip: «{mes} · {importe}», plus « · en curso» for the running month. It repeats what
+// the month sheet and the select already give, so it is a pointer convenience only. `label` is the
+// month key of the hovered column.
+export function MonthTooltip({
+  active,
+  label,
+  months,
+}: {
+  active?: boolean;
+  label?: string | number;
+  months: readonly MonthBucket[];
+}) {
+  const bucket = months.find((candidate) => candidate.month === label);
+  if (!active || bucket === undefined) return null;
+  return (
+    <div className="rounded-lg border border-gray-300 bg-surface p-3 text-sm">
+      {monthLabel(bucket.month)} · {formatEur(bucket.totalMinor)}
+      {bucket.status === 'running' && es.tooltipRunning}
+    </div>
+  );
+}
 
 // Gasto por mes (INS-01): stacked bars, one segment per category, largest category at the bottom.
 // `order` is the category stack order from categoryTotals; chart data keys are indexes (c0, c1, ...)
@@ -195,6 +214,13 @@ export function MonthlyCard({
               />
             );
           })}
+          <Tooltip
+            isAnimationActive={false}
+            cursor={{ fill: 'var(--color-gray-100)' }}
+            content={(props) => (
+              <MonthTooltip active={props.active} label={props.label} months={months} />
+            )}
+          />
           <MonthHits months={months} onPick={setOpenMonth} />
         </BarChart>
       </div>
@@ -206,6 +232,7 @@ export function MonthlyCard({
           months={months}
           month={openMonth}
           custom={custom}
+          onStep={setOpenMonth}
           onSeeExpenses={(month) => {
             setOpenMonth(null);
             onMonthDrill(month);

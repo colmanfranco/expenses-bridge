@@ -1,8 +1,13 @@
 import { type Category, categoryById, UNCATEGORIZED_ID } from '../../domain/categories.ts';
-import { formatEur, formatShare, monthLabel } from '../../domain/format.ts';
+import { formatEur, formatShare, monthLabel, monthName } from '../../domain/format.ts';
 import { type MonthBucket, share } from '../../domain/insights.ts';
 import { es } from '../../i18n/es.ts';
+import { ChevronLeftIcon, ChevronRightIcon } from '../../ui/icons.tsx';
 import { Sheet } from '../../ui/Sheet.tsx';
+import { sentence } from './chartParts.tsx';
+
+const STEP_BUTTON =
+  'inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded motion-safe:transition-colors enabled:hover:bg-gray-100 enabled:active:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 
 // Sin categoría is never a solid grey (D-17): the same 45-degree hatch as the other charts, a module
 // constant so no data reaches a style string.
@@ -19,22 +24,34 @@ export function MonthSheet({
   months,
   month,
   custom,
+  onStep,
   onSeeExpenses,
   onClose,
 }: {
   months: readonly MonthBucket[];
   month: string;
   custom: readonly Category[];
+  onStep(month: string): void;
   onSeeExpenses(month: string): void;
   onClose(): void;
 }) {
-  const bucket = months.find((candidate) => candidate.month === month);
+  const index = months.findIndex((candidate) => candidate.month === month);
+  const bucket = months[index];
   if (bucket === undefined) return null;
+  const before = months[index - 1];
+  const after = months[index + 1];
 
   const name = monthLabel(month);
   const rows = [...bucket.byCategory]
     .filter(([, amount]) => amount > 0)
     .sort(([idA, a], [idB, b]) => b - a || (idA < idB ? -1 : idA > idB ? 1 : 0));
+
+  const note =
+    bucket.status === 'running'
+      ? sentence(es.monthRunning(monthName(month)))
+      : bucket.status === 'cut'
+        ? sentence(es.monthCut(monthName(month)))
+        : null;
 
   return (
     <Sheet
@@ -45,6 +62,7 @@ export function MonthSheet({
         <button
           type="button"
           aria-label={es.seeExpensesOf(name)}
+          disabled={bucket.totalMinor <= 0}
           onClick={() => onSeeExpenses(month)}
           className="min-h-11 w-full cursor-pointer rounded bg-accent px-4 font-semibold text-on-accent motion-safe:transition-colors enabled:hover:bg-gray-700 enabled:active:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
@@ -52,8 +70,32 @@ export function MonthSheet({
         </button>
       }
     >
-      <p className="text-2xl font-semibold tabular-nums">{formatEur(bucket.totalMinor)}</p>
-      <p className="text-sm text-gray-600">{es.statCount(bucket.count)}</p>
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          aria-label={es.prevMonth}
+          disabled={before === undefined}
+          onClick={() => before !== undefined && onStep(before.month)}
+          className={STEP_BUTTON}
+        >
+          <ChevronLeftIcon />
+        </button>
+        <div className="text-center">
+          <p className="text-2xl font-semibold tabular-nums">{formatEur(bucket.totalMinor)}</p>
+          <p className="text-sm text-gray-600">{es.statCount(bucket.count)}</p>
+        </div>
+        <button
+          type="button"
+          aria-label={es.nextMonth}
+          disabled={after === undefined}
+          onClick={() => after !== undefined && onStep(after.month)}
+          className={STEP_BUTTON}
+        >
+          <ChevronRightIcon />
+        </button>
+      </div>
+      {note !== null && <p className="mt-2 text-sm text-gray-600">{note}</p>}
+      {rows.length === 0 && <p className="mt-3 text-sm text-gray-600">{es.monthEmpty}</p>}
       <ul className="mt-3 space-y-2">
         {rows.map(([categoryId, amount]) => {
           const category =

@@ -272,4 +272,8 @@ export const es = {
   runningSuffix: ' (en curso)',
   seeExpenses: 'Ver gastos',
   seeExpensesOf: (month: string) => `Ver gastos de ${month}`,
+  prevMonth: 'Mes anterior',
+  nextMonth: 'Mes siguiente',
+  monthEmpty: 'Sin gastos este mes.',
+  tooltipRunning: ' · en curso',
 };

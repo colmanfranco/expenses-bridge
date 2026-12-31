@@ -3,6 +3,9 @@ import type { MonthStatus } from '../../domain/insights.ts';
 
 // Pieces both Resumen charts (monthly stacked bars, payer trend) draw the same way.
 
+// The month name opens a sentence, so its first letter is upper case.
+export const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 // Axis tick text: small and gray, like the rest of the secondary copy.
 export const TICK = { className: 'text-sm', fill: 'var(--color-gray-600)' };
 
