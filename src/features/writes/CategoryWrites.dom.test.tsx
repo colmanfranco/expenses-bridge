@@ -205,3 +205,54 @@ describe('bulk run registration (WR-03)', () => {
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 });
+
+// Another proxy instance: every read after the first answers with the body the first read returned,
+// the snapshot that instance cached before anything was written. Writes still reach the real in-memory
+// proxy. Call it after installTricountApi and before rendering.
+function readsFromOtherInstance(): { reads(): number } {
+  const harness = globalThis.fetch;
+  let reads = 0;
+  let kept: string | null = null;
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    if ((init?.method ?? 'GET') !== 'GET') return harness(input, init);
+    reads += 1;
+    if (kept === null) {
+      const response = await harness(input, init);
+      kept = await response.clone().text();
+      return response;
+    }
+    return new Response(kept, { status: 200, headers: { 'Content-Type': 'application/json' } });
+  });
+  return { reads: () => reads };
+}
+
+describe('a confirmed write and a refresh from another proxy instance (WR-02)', () => {
+  it('keeps the new category on the pill and in the stored snapshot', async () => {
+    const user = userEvent.setup();
+    const api = installTricountApi({ snapshot: lorems });
+    const instance = readsFromOtherInstance();
+    renderApp(lorems);
+    await user.click(screen.getByRole('radio', { name: 'Todos' }));
+    await waitFor(() => expect(instance.reads()).toBe(1));
+
+    await user.click(within(screen.getAllByRole('listitem')[0] as HTMLElement).getByRole('button'));
+    await user.click(screen.getByRole('radio', { name: 'Solo este' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Ocio' }));
+    await waitFor(() =>
+      expect(api.puts).toEqual([{ entryId: 'x-1', category: 'ENTERTAINMENT', categoryCustom: '' }]),
+    );
+    await waitFor(() => expect(instance.reads()).toBe(2));
+    await settle();
+
+    const first = screen.getAllByRole('listitem')[0] as HTMLElement;
+    expect(
+      within(first).getByRole('button', { name: 'Ocio, confirmada. Cambiar categoría de Lorem' }),
+    ).toBeInTheDocument();
+    const stored = JSON.parse(localStorage.getItem(`eb:snap:${TOKEN}`) as string) as {
+      data: { snapshot: Snapshot };
+    };
+    expect(stored.data.snapshot.entries.find((item) => item.id === 'x-1')?.category).toBe(
+      'ENTERTAINMENT',
+    );
+  });
+});
