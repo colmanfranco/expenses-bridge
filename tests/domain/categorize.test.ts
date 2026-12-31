@@ -577,7 +577,8 @@ describe('pendingSuggestions (D-12, D-03)', () => {
       entry({ id: 'c', description: 'Mercadona' }),
     ]);
     expect(result).toHaveLength(1);
-    expect(result[0]).toMatchObject({ nameKey: 'mercadona', count: 1, totalMinor: 1_000 });
+    // `totalMinor` keeps its meaning: the sum of the name's rows that count.
+    expect(result[0]).toMatchObject({ nameKey: 'mercadona', count: 1, totalMinor: 3_000 });
   });
 
   it('counts every expense of a name whose rows all show a suggestion', () => {

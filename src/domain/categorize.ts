@@ -66,33 +66,46 @@ const NO_CATEGORY: Resolved = Object.freeze({ categoryId: UNCATEGORIZED_ID, sour
 
 // D-03: the most used Tricount category among the expenses with the same normalized name, for every
 // name that has one. Only expense rows with a stored category count; income and settle-up rows, and
-// rows Tricount has no category for, are left out. Derived on every call and never stored (D-05).
+// rows Tricount has no category for, are left out. A tie goes to the category whose newest expense is
+// newer (greater `sortKey`), then to the smaller category id by code point, so the result does not
+// depend on the row order and both phones show the same suggestion (RESEARCH Pitfall 13). Derived on
+// every call and never stored (D-05).
 export function historySuggestions(
   rows: readonly LedgerRow[],
   byLabel: ReadonlyMap<string, string>,
 ): ReadonlyMap<string, string> {
-  const counts = new Map<string, Map<string, number>>();
+  type Tally = { count: number; newest: string };
+  const tallies = new Map<string, Map<string, Tally>>();
   for (const row of rows) {
     if (row.kind !== 'expense') continue;
     const categoryId = tricountCategoryId(row.tricount, byLabel);
     if (categoryId === null) continue;
-    const byCategory = counts.get(row.nameKey) ?? new Map<string, number>();
-    byCategory.set(categoryId, (byCategory.get(categoryId) ?? 0) + 1);
-    counts.set(row.nameKey, byCategory);
+    const byCategory = tallies.get(row.nameKey) ?? new Map<string, Tally>();
+    const tally = byCategory.get(categoryId) ?? { count: 0, newest: row.sortKey };
+    tally.count += 1;
+    if (row.sortKey > tally.newest) tally.newest = row.sortKey;
+    byCategory.set(categoryId, tally);
+    tallies.set(row.nameKey, byCategory);
   }
   const history = new Map<string, string>();
-  for (const [nameKey, byCategory] of counts) {
-    let best: string | null = null;
-    let bestCount = 0;
-    for (const [categoryId, count] of byCategory) {
-      if (count > bestCount) {
-        best = categoryId;
-        bestCount = count;
-      }
+  for (const [nameKey, byCategory] of tallies) {
+    let best: { categoryId: string; tally: Tally } | null = null;
+    for (const [categoryId, tally] of byCategory) {
+      if (best === null || beats({ categoryId, tally }, best)) best = { categoryId, tally };
     }
-    if (best !== null) history.set(nameKey, best);
+    if (best !== null) history.set(nameKey, best.categoryId);
   }
   return history;
+}
+
+// More expenses, then a newer newest expense, then the smaller id (plain code-point comparison).
+function beats(
+  a: { categoryId: string; tally: { count: number; newest: string } },
+  b: { categoryId: string; tally: { count: number; newest: string } },
+): boolean {
+  if (a.tally.count !== b.tally.count) return a.tally.count > b.tally.count;
+  if (a.tally.newest !== b.tally.newest) return a.tally.newest > b.tally.newest;
+  return a.categoryId < b.categoryId;
 }
 
 // D-01, D-03, D-04, D-07: the category Tricount stores is the category. Without one the suggestion is
@@ -144,8 +157,9 @@ const collator = new Intl.Collator('es');
 
 // One entry per name with at least one expense row currently showing a suggestion; a name whose
 // expenses all have a Tricount category is never pending (D-03, RESEARCH Pitfall 4). `count` is the
-// name's expense rows; `totalMinor` sums the rows that count, so a SETTLED row is in `count` but not
-// in `totalMinor` (D-17). Largest total first, ties by label.
+// number of the name's expense rows that show a suggestion, which is what a confirm writes (D-05);
+// `totalMinor` sums the name's rows that count, so a SETTLED row is in `count` but not in `totalMinor`
+// (D-17). Largest total first, ties by label.
 export function pendingSuggestions(rows: readonly CategorizedRow[]): PendingName[] {
   const byName = new Map<string, CategorizedRow[]>();
   for (const row of rows) {
@@ -162,7 +176,7 @@ export function pendingSuggestions(rows: readonly CategorizedRow[]): PendingName
       nameKey,
       label: displayLabel(group),
       categoryId: suggested.categoryId,
-      count: group.length,
+      count: group.filter((row) => row.source === 'suggestion').length,
       totalMinor: group.reduce((sum, row) => sum + (row.counts ? row.amountMinor : 0), 0),
     });
   }
