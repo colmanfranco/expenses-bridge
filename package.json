@@ -11,6 +11,7 @@
     "preview": "vite preview",
     "register": "node scripts/register.ts",
     "capture": "node scripts/capture.ts",
+    "join:tricount": "node scripts/join-tricount.ts",
     "spike:write": "node scripts/spike-write.ts",
     "smoke": "node scripts/smoke.ts",
     "check:bundle": "vite build && node scripts/check-bundle.ts",
