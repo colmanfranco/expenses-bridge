@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { todayIso } from '../../../shared/clock.ts';
 import { EMPTY_FILTERS, type Filters } from '../../domain/filter.ts';
 import { EMPTY_INSIGHT_FILTERS, type InsightFilters } from '../../domain/insights.ts';
@@ -28,8 +28,12 @@ export function Shell({ ledger, token, today }: { ledger: Ledger; token: string;
     filters: EMPTY_FILTERS,
   });
 
+  // One-shot request, read by the Gastos summary's callback ref: focus follows a drill-down only.
+  const focusSummary = useRef(false);
+
   // A drill-down from Resumen (INS-09, D-04): local state only, no request and no write.
   const drill = (filters: Filters) => {
+    focusSummary.current = true;
     setTab('gastos');
     setGastos({ view: 'all', filters });
     window.scrollTo({ top: 0 });
@@ -37,6 +41,7 @@ export function Shell({ ledger, token, today }: { ledger: Ledger; token: string;
 
   // The scroll runs in the handler, not in an effect: switching tab is a user action.
   const select = (next: Tab) => {
+    focusSummary.current = false;
     setTab(next);
     window.scrollTo({ top: 0 });
   };
@@ -62,6 +67,7 @@ export function Shell({ ledger, token, today }: { ledger: Ledger; token: string;
           onViewChange={(view) => setGastos((current) => ({ ...current, view }))}
           filters={gastos.filters}
           onFiltersChange={(filters) => setGastos((current) => ({ ...current, filters }))}
+          focusSummary={focusSummary}
         />
       ) : (
         <InsightsPage

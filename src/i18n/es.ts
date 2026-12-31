@@ -221,6 +221,7 @@ export const es = {
   periodSince: (a: string) => `desde ${a}`,
   periodUntil: (b: string) => `hasta ${b}`,
   periodAll: 'todo el periodo',
+  searchPart: (text: string) => `búsqueda «${text}»`,
   categoriesAll: 'todas las categorías',
   summaryEmptyTitle: 'Nada que mostrar con estos filtros',
   summaryEmptyBody:

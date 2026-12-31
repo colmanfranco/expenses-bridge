@@ -24,6 +24,7 @@ export function FilteredExpenses({
   singleMonth = false,
   filters: controlled,
   onFiltersChange,
+  focusSummary,
   onTag,
 }: {
   rows: readonly CategorizedRow[];
@@ -32,6 +33,7 @@ export function FilteredExpenses({
   // Optionally controlled (the Shell keeps the Todos filters across tabs, D-05); both absent: own state.
   filters?: Filters;
   onFiltersChange?(filters: Filters): void;
+  focusSummary?: { current: boolean };
   onTag(row: CategorizedRow): void;
 }) {
   // Search and filters are plain state of the list: never persisted, reset on reload (D-07).
@@ -61,6 +63,7 @@ export function FilteredExpenses({
         custom={custom}
         summary={filtering ? es.rowsSummary(shown.count, formatEur(shown.totalMinor)) : null}
         showPeriod={!singleMonth}
+        focusSummary={focusSummary}
       />
       {visible.length === 0 ? (
         <div className="space-y-2 py-6">

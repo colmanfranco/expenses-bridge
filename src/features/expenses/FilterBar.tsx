@@ -1,6 +1,12 @@
 import { type ReactNode, useId, useRef, useState } from 'react';
-import { allCategories, type Category, UNCATEGORIZED_ID } from '../../domain/categories.ts';
+import {
+  allCategories,
+  type Category,
+  categoryById,
+  UNCATEGORIZED_ID,
+} from '../../domain/categories.ts';
 import { activeFilterCount, EMPTY_FILTERS, type Filters } from '../../domain/filter.ts';
+import { numericDay } from '../../domain/format.ts';
 import { es } from '../../i18n/es.ts';
 import { DateRangeFields } from '../../ui/DateRangeFields.tsx';
 import { CloseIcon, FilterIcon, SearchIcon } from '../../ui/icons.tsx';
@@ -15,6 +21,24 @@ function samePanel(a: PanelValues, b: PanelValues): boolean {
   return (
     a.categoryId === b.categoryId && a.period.from === b.period.from && a.period.to === b.period.to
   );
+}
+
+// What the applied filters are, in words: category, period, search. Empty when none is set.
+function filterParts(filters: Filters, custom: readonly Category[]): string {
+  const parts: string[] = [];
+  if (filters.categoryId !== null) {
+    parts.push(
+      filters.categoryId === UNCATEGORIZED_ID
+        ? es.uncategorized
+        : (categoryById(filters.categoryId, custom)?.label ?? es.uncategorized),
+    );
+  }
+  const { from, to } = filters.period;
+  if (from !== null && to !== null) parts.push(es.periodBetween(numericDay(from), numericDay(to)));
+  else if (from !== null) parts.push(es.periodSince(numericDay(from)));
+  else if (to !== null) parts.push(es.periodUntil(numericDay(to)));
+  if (filters.query.trim() !== '') parts.push(es.searchPart(filters.query.trim()));
+  return parts.join(' · ');
 }
 
 function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) {
@@ -39,6 +63,7 @@ export function FilterBar({
   custom,
   summary,
   showPeriod = true,
+  focusSummary,
 }: {
   filters: Filters;
   onChange(filters: Filters): void;
@@ -46,6 +71,8 @@ export function FilterBar({
   summary: string | null;
   // False inside a single month, where a period filter has nothing to choose.
   showPeriod?: boolean;
+  // A one-shot request from the Shell after a drill-down: the summary takes keyboard focus once.
+  focusSummary?: { current: boolean };
 }) {
   // null means the panel is closed. `base` is the applied panel values the draft was last written against.
   const [draft, setDraft] = useState<{ base: PanelValues; value: PanelValues } | null>(null);
@@ -61,6 +88,15 @@ export function FilterBar({
   function edit(patch: Partial<PanelValues>) {
     setDraft({ base: applied, value: { ...shown, ...patch } });
   }
+  // A callback ref, not an effect: focusing a DOM node is the external system, and the node only
+  // exists once rendered. It consumes the request, so a later render or tab switch never refocuses.
+  const summaryRef = (node: HTMLDivElement | null) => {
+    if (node !== null && focusSummary?.current === true) {
+      focusSummary.current = false;
+      node.focus();
+    }
+  };
+  const parts = summary !== null ? filterParts(filters, custom) : '';
   const searchId = useId();
   const panelId = useId();
   const categoryId = useId();
@@ -156,16 +192,23 @@ export function FilterBar({
         </div>
       )}
       {summary !== null && (
-        <p className="flex flex-wrap items-center gap-x-3 text-sm text-gray-600">
-          <span>{summary}</span>
-          <button
-            type="button"
-            onClick={() => onChange(EMPTY_FILTERS)}
-            className="min-h-11 -mx-2 cursor-pointer rounded px-2 font-semibold text-accent underline motion-safe:transition-colors hover:bg-gray-100 active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          >
-            {es.clearFilters}
-          </button>
-        </p>
+        <div
+          tabIndex={-1}
+          ref={summaryRef}
+          className="rounded text-sm text-gray-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          {parts !== '' && <p className="text-gray-900 wrap-break-word">{parts}</p>}
+          <p className="flex flex-wrap items-center gap-x-3">
+            <span>{summary}</span>
+            <button
+              type="button"
+              onClick={() => onChange(EMPTY_FILTERS)}
+              className="min-h-11 -mx-2 cursor-pointer rounded px-2 font-semibold text-accent underline motion-safe:transition-colors hover:bg-gray-100 active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              {es.clearFilters}
+            </button>
+          </p>
+        </div>
       )}
     </div>
   );

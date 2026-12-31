@@ -44,6 +44,7 @@ export function ExpenseList({
   onViewChange,
   filters,
   onFiltersChange,
+  focusSummary,
 }: {
   ledger: Ledger;
   token: string;
@@ -54,6 +55,7 @@ export function ExpenseList({
   onViewChange?(view: View): void;
   filters?: Filters;
   onFiltersChange?(filters: Filters): void;
+  focusSummary?: { current: boolean };
 }) {
   // Plain state: the view, the year and the open month are never persisted.
   const [ownView, setOwnView] = useState<View>('month');
@@ -174,6 +176,7 @@ export function ExpenseList({
           custom={custom}
           filters={filters}
           onFiltersChange={onFiltersChange}
+          focusSummary={focusSummary}
           onTag={setTarget}
         />
       ) : (
