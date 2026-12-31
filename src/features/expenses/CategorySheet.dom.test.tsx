@@ -10,8 +10,10 @@ import {
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { WRITE_GAP_MS } from '../../../shared/categoryWrite.ts';
 import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
+import { bulkTiming } from '../../data/bulkWrite.ts';
 import { type Ledger, normalize } from '../../domain/normalize.ts';
 import { useTagsStore } from '../../state/tagsStore.ts';
 import { installTricountApi, renderApp } from '../../test-utils/tricountApi.tsx';
@@ -626,5 +628,70 @@ describe('Solo este failures and create-and-write (D-16, D-18)', () => {
     expect(tags.customCategories.map((c: { label: string }) => c.label)).toEqual(['Mascotas']);
     expect(tags.exceptions).toEqual({});
     expect(await within(rowNamed('Café')).findByText('Mascotas')).toBeInTheDocument();
+  });
+});
+
+describe('Todos writes every expense of a name to Tricount (tracer)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  // Three 'Café' expenses, newest first; the oldest is already GROCERIES in Tricount.
+  const cafes = () => [
+    entry('c-1', 'Café', '2026-12-03'),
+    entry('c-2', 'Café', '2026-12-02'),
+    { ...entry('c-3', 'Café', '2026-12-01'), category: 'GROCERIES' },
+  ];
+
+  it('counts the write set of the selected chip, writes it after Guardar at the measured pace and stores no rule', async () => {
+    const user = userEvent.setup();
+    const sleeps: number[] = [];
+    vi.spyOn(bulkTiming, 'sleep').mockImplementation(async (ms) => {
+      sleeps.push(ms);
+    });
+    const api = await renderWithTricount(user, snapshotOf(cafes()));
+    const release = holdWrites();
+
+    await user.click(within(screen.getAllByRole('listitem')[0] as HTMLElement).getByRole('button'));
+    const dialog = screen.getByRole('dialog', { name: 'Categoría de «Café»' });
+    const save = within(dialog).getByRole('button', { name: 'Guardar' });
+    expect(within(dialog).getByRole('radio', { name: 'Todos "Café" (3)' })).toBeChecked();
+    expect(save).toBeDisabled();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Supermercado' }));
+    expect(within(dialog).getByRole('radio', { name: 'Todos "Café" (2)' })).toBeChecked();
+    expect(save).toBeEnabled();
+    expect(api.puts).toEqual([]);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Sin categoría' }));
+    expect(within(dialog).getByRole('radio', { name: 'Todos "Café" (1)' })).toBeChecked();
+    expect(api.puts).toEqual([]);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Supermercado' }));
+    expect(within(dialog).getByRole('radio', { name: 'Todos "Café" (2)' })).toBeChecked();
+    await user.click(save);
+
+    // The first request is held: the progress sheet counts the same N the toggle showed.
+    expect(await screen.findByText('Guardando 1 de 2…')).toBeInTheDocument();
+    expect(api.puts).toEqual([]);
+    release();
+    expect(await screen.findByText('2 guardados')).toBeInTheDocument();
+
+    expect(api.puts.map((put) => put.entryId).sort()).toEqual(['c-1', 'c-2']);
+    for (const put of api.puts) {
+      expect(put).toMatchObject({ category: 'GROCERIES', categoryCustom: '' });
+    }
+    expect(sleeps).toEqual([WRITE_GAP_MS]);
+
+    const progress = screen.getByRole('dialog');
+    const buttons = within(progress).getAllByRole('button', { name: 'Cerrar' });
+    await user.click(buttons[buttons.length - 1] as HTMLElement);
+    await waitFor(() => {
+      for (const item of screen.getAllByRole('listitem')) {
+        expect(within(item).getByText('Supermercado')).toBeInTheDocument();
+      }
+    });
+    const blob = localStorage.getItem('eb:tags');
+    expect(blob === null || !JSON.parse(blob).state.byToken[TOKEN]?.nameRules?.cafe).toBe(true);
   });
 });

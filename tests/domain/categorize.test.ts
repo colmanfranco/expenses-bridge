@@ -204,6 +204,17 @@ describe('scopeCount', () => {
     expect(scopeCount(resolved, nameKey('Ipsum'))).toBe(1);
     expect(scopeCount(resolved, nameKey('Nada'))).toBe(0);
   });
+
+  it('counts every expense of the name, Tricount-stored ones included, and no settle-up row (D-02)', () => {
+    const rows = rowsOf([
+      entry({ id: 'a', description: 'Lorem', category: 'GROCERIES' }),
+      entry({ id: 'b', description: 'Lorem', category: 'TRANSPORT' }),
+      entry({ id: 'c', description: 'Lorem' }),
+      entry({ id: 'd', description: 'Lorem', typeTransaction: 'BALANCE' }),
+      entry({ id: 'e', description: 'Lorem', typeTransaction: 'INCOME' }),
+    ]);
+    expect(scopeCount(categorizeRows(rows, EMPTY_TAGS), nameKey('Lorem'))).toBe(3);
+  });
 });
 
 describe('Tricount category (D-02, D-03, D-04, D-15)', () => {
@@ -308,7 +319,7 @@ describe('Tricount category (D-02, D-03, D-04, D-15)', () => {
     const resolved = categorizeRows(rows, tags);
     expect(resolved[0]).toMatchObject({ categoryId: 'std:transporte', source: 'tricount' });
     expect(resolved[1]).toMatchObject({ categoryId: 'std:ocio', source: 'rule' });
-    expect(scopeCount(resolved, nameKey('Lorem'))).toBe(1);
+    expect(scopeCount(resolved, nameKey('Lorem'))).toBe(2);
   });
 
   it("maps an upstream standard of 'constructor' or '__proto__' to no category", () => {
