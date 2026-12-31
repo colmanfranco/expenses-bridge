@@ -94,6 +94,23 @@ export function createProxy(deps: ProxyDeps) {
   const cache = new Map<string, { atMs: number; promise: Promise<Snapshot> }>();
   // Entry uuid -> integer id, rebuilt from the raw registry on every read. It never leaves memory.
   const indexes = new Map<string, { atMs: number; index: EntryIndex }>();
+  // Forced index reloads: one in flight per token, shared by every write that needs it, and the
+  // attempt time is recorded before the upstream call so a failed reload still spaces the next one.
+  const reloads = new Map<string, { atMs: number; pending: Promise<unknown> | null }>();
+
+  function reloadIndex(token: string, creds: Credentials): Promise<unknown> {
+    const current = reloads.get(token);
+    if (current?.pending) return current.pending;
+    const attempt: { atMs: number; pending: Promise<unknown> | null } = {
+      atMs: now(),
+      pending: null,
+    };
+    reloads.set(token, attempt);
+    attempt.pending = snapshotFor(token, creds, true).finally(() => {
+      attempt.pending = null;
+    });
+    return attempt.pending;
+  }
   // After any 429 every write fails fast until this instant (D-17). Per instance, never retried.
   let lockedUntilMs = 0;
 
@@ -214,12 +231,17 @@ export function createProxy(deps: ProxyDeps) {
       // reloads it at most once per SNAPSHOT_TTL_MS, so repeated bad uuids cannot hammer Tricount.
       let known = indexes.get(token);
       let entry = known?.index.entries.get(entryId);
+      const lastReloadMs = Math.max(
+        known?.atMs ?? Number.NEGATIVE_INFINITY,
+        reloads.get(token)?.atMs ?? Number.NEGATIVE_INFINITY,
+      );
       if (
+        reloads.get(token)?.pending ||
         known === undefined ||
         now() - known.atMs >= INDEX_TTL_MS ||
-        (entry === undefined && now() - known.atMs >= SNAPSHOT_TTL_MS)
+        (entry === undefined && now() - lastReloadMs >= SNAPSHOT_TTL_MS)
       ) {
-        await snapshotFor(token, creds, true);
+        await reloadIndex(token, creds);
         known = indexes.get(token);
         entry = known?.index.entries.get(entryId);
       }
