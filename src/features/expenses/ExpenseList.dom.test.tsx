@@ -64,6 +64,17 @@ function entry(id: string, description: string, date: string): Snapshot['entries
   };
 }
 
+// An entry whose category is already stored in Tricount (what the app reads back, D-01).
+function stored(
+  id: string,
+  description: string,
+  date: string,
+  category: string,
+  categoryCustom = '',
+): Snapshot['entries'][number] {
+  return { ...entry(id, description, date), category, categoryCustom };
+}
+
 // Writes eb:tags the way the persist middleware does and reads it back through the real store.
 async function seedTags(tags: Partial<TagsData>): Promise<void> {
   localStorage.setItem(
@@ -190,13 +201,12 @@ describe('ExpenseList', () => {
     expect(screen.queryAllByRole('heading', { level: 2 })).toHaveLength(0);
   });
 
-  it('colors every row of a stored name rule, also after a rehydrate (CAT-02, STOR-01)', async () => {
-    await seedTags({ nameRules: { lorem: 'std:restaurantes' } });
+  it('colors every row of a Tricount-stored category, whatever the name rules say (CAT-02, CAT-04)', () => {
     renderAll(
       <ExpenseList
         ledger={inline([
-          entry('x-1', 'Lorem', '2026-12-02 10:00:00.000000'),
-          entry('x-2', 'lorém ', '2026-11-15 10:00:00.000000'),
+          stored('x-1', 'Lorem', '2026-12-02 10:00:00.000000', 'FOOD_AND_DRINK'),
+          stored('x-2', 'lorém ', '2026-11-15 10:00:00.000000', 'FOOD_AND_DRINK'),
           entry('x-3', 'Ipsum', '2026-12-01 10:00:00.000000'),
         ])}
         token={TOKEN}
@@ -232,30 +242,25 @@ describe('ExpenseList', () => {
   });
 
   describe('pill states (D-03, D-11, D-13, D-16, D-17)', () => {
-    it('marks an exception with a white dot and leaves the rule pill without one', async () => {
-      await seedTags({
-        nameRules: { lorem: 'std:restaurantes' },
-        exceptions: { 'x-2': 'std:ocio' },
-      });
+    it('shows each expense its own stored category: no name rule or exception marker decides (D-01, D-07)', () => {
       renderAll(
         <ExpenseList
           ledger={inline([
-            entry('x-1', 'Lorem', '2026-12-02 10:00:00.000000'),
-            entry('x-2', 'lorem', '2026-12-01 10:00:00.000000'),
+            stored('x-1', 'Lorem', '2026-12-02 10:00:00.000000', 'FOOD_AND_DRINK'),
+            stored('x-2', 'lorem', '2026-12-01 10:00:00.000000', 'ENTERTAINMENT'),
           ])}
           token={TOKEN}
         />,
       );
-      const pinned = within(rowNamed('lorem')).getByText('Ocio').parentElement as HTMLElement;
-      expect(pinned).toHaveAttribute('data-cat', 'purple');
-      expect(pinned.querySelector('[aria-hidden="true"]')).toHaveClass('size-2', 'bg-white');
-      const ruled = within(rowNamed('Lorem')).getByText('Restaurantes')
+      const first = within(rowNamed('Lorem')).getByText('Restaurantes')
         .parentElement as HTMLElement;
-      expect(ruled.querySelector('[aria-hidden="true"]')).toBeNull();
+      const second = within(rowNamed('lorem')).getByText('Ocio').parentElement as HTMLElement;
+      expect(first).toHaveAttribute('data-cat', 'orange');
+      expect(second).toHaveAttribute('data-cat', 'purple');
+      expect(second.querySelector('.bg-white')).toBeNull();
     });
 
-    it('shows the neutral Sin categoría pill for an explicit none rule', async () => {
-      await seedTags({ nameRules: { ipsum: 'none' } });
+    it('shows the neutral Sin categoría pill for an expense Tricount has no category for', () => {
       renderAll(
         <ExpenseList
           ledger={inline([entry('x-1', 'Ipsum', '2026-12-01 10:00:00.000000')])}
@@ -347,19 +352,65 @@ describe('keyword suggestion pill (CAT-05, D-13)', () => {
   });
 });
 
+describe('Tricount-history suggestion (D-03, D-04, D-05, SYNC-03)', () => {
+  function seedOf(entries: Snapshot['entries']): Snapshot {
+    return {
+      ...snapshot,
+      entries,
+      diagnostics: { dropped: 0, totalUpstreamEntries: entries.length },
+    };
+  }
+
+  // Tracer: a new expense shows its name's most used Tricount category as a dashed suggestion, the
+  // strip counts it, and nothing is written without a confirmation. 'Lorem' has no keyword, so only
+  // the history can produce the pill.
+  it('suggests the most used Tricount category of the name on an untagged expense and writes nothing', async () => {
+    const user = userEvent.setup();
+    const seed = seedOf([
+      stored('x-1', 'Lorem', '2026-12-01 10:00:00.000000', 'FOOD_AND_DRINK'),
+      stored('x-2', 'Lorem', '2026-12-02 10:00:00.000000', 'FOOD_AND_DRINK'),
+      entry('x-3', 'Lorem', '2026-12-03 10:00:00.000000'),
+    ]);
+    const api = installTricountApi({ snapshot: seed });
+    renderApp(seed);
+    await user.click(await screen.findByRole('radio', { name: 'Todos' }));
+
+    const button = await screen.findByRole('button', { name: /sugerida sin confirmar/ });
+    const pill = within(button).getByText('Restaurantes').parentElement as HTMLElement;
+    expect(pill).toHaveClass('border-dashed');
+    expect(pill).toHaveAttribute('data-cat', 'orange');
+    expect(
+      screen.getByRole('button', { name: 'Revisar sugerencias pendientes' }),
+    ).toHaveTextContent('1 sugerencia pendiente · Revisar');
+    expect(api.puts).toEqual([]);
+  });
+
+  it('puts the history above the keyword table (D-04)', async () => {
+    const user = userEvent.setup();
+    // 'Mercadona' alone would suggest Supermercado; the tricount already filed it under Transporte.
+    const seed = seedOf([
+      stored('x-1', 'Mercadona', '2026-12-01 10:00:00.000000', 'TRANSPORT'),
+      entry('x-2', 'Mercadona', '2026-12-02 10:00:00.000000'),
+    ]);
+    installTricountApi({ snapshot: seed });
+    renderApp(seed);
+    await user.click(await screen.findByRole('radio', { name: 'Todos' }));
+    const button = await screen.findByRole('button', { name: /sugerida sin confirmar/ });
+    expect(within(button).getByText('Transporte')).toBeInTheDocument();
+  });
+});
+
 describe('a category filter whose category was deleted (WR-02)', () => {
   const CUSTOM_ID = 'cus:00000000-0000-4000-8000-000000000001';
 
   it('falls back to all categories, in the select, the count and the list', async () => {
     const user = userEvent.setup();
-    await seedTags({
-      customCategories: [{ id: CUSTOM_ID, label: 'Mascotas', color: 'blue' }],
-      nameRules: { lorem: CUSTOM_ID },
-    });
+    // The custom category exists on this device; the expense carries its label as Tricount custom text.
+    await seedTags({ customCategories: [{ id: CUSTOM_ID, label: 'Mascotas', color: 'blue' }] });
     renderAll(
       <ExpenseList
         ledger={inline([
-          entry('x-1', 'Lorem', '2026-12-02 10:00:00.000000'),
+          stored('x-1', 'Lorem', '2026-12-02 10:00:00.000000', 'OTHER', 'Mascotas'),
           entry('x-2', 'Ipsum', '2026-12-01 10:00:00.000000'),
         ])}
         token={TOKEN}

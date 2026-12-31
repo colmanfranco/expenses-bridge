@@ -71,3 +71,54 @@ describe('toTricount is the exact inverse of the read mapping (D-09, D-10)', () 
     expect(asType).toBe(asText);
   });
 });
+
+// The upstream API cannot clear `category_custom` (02.1-SPIKE.md): a write with '' keeps whatever text
+// was there, and the Tricount app hides that leftover while the category is a built-in type. The read
+// mapping must therefore let a mapped built-in type win over any custom text (D-20).
+describe('a built-in type wins over leftover custom text (SPIKE App display, D-20)', () => {
+  const read = (standard: string, custom: string) =>
+    tricountCategoryId({ standard, custom }, byLabel);
+
+  it('reads GROCERIES over the leftover custom text "PRUEBA-1" as Supermercado', () => {
+    expect(read('GROCERIES', 'PRUEBA-1')).toBe('std:supermercado');
+  });
+
+  it('ignores leftover text even when it matches a predefined or custom label', () => {
+    expect(read('GROCERIES', 'Regalos')).toBe('std:supermercado');
+    expect(read('TRANSPORT', 'Mascotas')).toBe('std:transporte');
+    expect(read('GROCERIES', 'Ocio 🎉')).toBe('std:supermercado');
+  });
+
+  it('keeps reading the custom text of OTHER, and of the unmapped and unknown values', () => {
+    expect(read('OTHER', 'Regalos')).toBe('std:regalos');
+    expect(read('OTHER', 'Mascotas')).toBe(MASCOTAS.id);
+    expect(read('SHOPPING', 'Regalos')).toBe('std:regalos');
+    expect(read('WEIRD', 'Regalos')).toBe('std:regalos');
+    expect(read('', 'Regalos')).toBe('std:regalos');
+  });
+
+  it('keeps the custom-text-first reading for UNCATEGORIZED plus text (the app was not observed there)', () => {
+    expect(read('UNCATEGORIZED', 'Regalos')).toBe('std:regalos');
+    expect(read('UNCATEGORIZED', 'PRUEBA-1')).toBeNull();
+  });
+
+  // What upstream stores after a write over an entry that already carried `leftover` custom text:
+  // the new text when one is sent, otherwise the old one stays.
+  const stored = (categoryId: string, label: string, leftover: string) => {
+    const { category, categoryCustom } = toTricount(categoryId, label);
+    return { standard: category, custom: categoryCustom !== '' ? categoryCustom : leftover };
+  };
+  const leftovers = ['', 'PRUEBA-1', ...[...PREDEFINED_CATEGORIES, MASCOTAS].map((c) => c.label)];
+
+  it.each([...PREDEFINED_CATEGORIES, MASCOTAS])(
+    'writes $label and reads it back as the same category over any leftover custom text',
+    ({ id, label }) => {
+      for (const leftover of leftovers) {
+        expect(
+          tricountCategoryId(stored(id, label, leftover), byLabel),
+          `leftover ${leftover}`,
+        ).toBe(id);
+      }
+    },
+  );
+});

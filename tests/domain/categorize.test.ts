@@ -277,8 +277,12 @@ describe('Tricount category (D-02, D-03, D-04, D-15)', () => {
     });
   });
 
-  it('tries the custom text before the enum', () => {
+  it('lets a mapped built-in type win over leftover custom text, as the Tricount app shows it (D-20)', () => {
     expect(resolveOne('GROCERIES', 'Ocio')).toMatchObject({
+      categoryId: 'std:supermercado',
+      source: 'tricount',
+    });
+    expect(resolveOne('OTHER', 'Ocio')).toMatchObject({
       categoryId: 'std:ocio',
       source: 'tricount',
     });
