@@ -11,6 +11,7 @@ import {
   type InsightFilters,
   monthOverMonth,
   monthStats,
+  payerTotals,
   yearOverYear,
 } from '../../domain/insights.ts';
 import type { Ledger } from '../../domain/normalize.ts';
@@ -19,6 +20,7 @@ import { useCategorized } from '../shell/useCategorized.ts';
 import { CategoryList } from './CategoryList.tsx';
 import { FilterBlock } from './FilterBlock.tsx';
 import { MonthlyCard } from './MonthlyCard.tsx';
+import { PayerCard } from './PayerCard.tsx';
 import { StatsRow } from './StatsRow.tsx';
 
 // A category that disappeared (deleted elsewhere) reads as no category filter. Derived at render,
@@ -71,6 +73,7 @@ export function InsightsPage({
   const yoy = useMemo(() => yearOverYear(rows, filters, months), [rows, filters, months]);
   const shown = useMemo(() => summarize(counted), [counted]);
   const order = useMemo(() => categoryTotals(counted), [counted]);
+  const payers = useMemo(() => payerTotals(counted), [counted]);
   // No counted spending in the whole tricount: there is nothing to chart (the months over the empty
   // filters would be []).
   const hasSpending = useMemo(() => countedRows(rows, EMPTY_INSIGHT_FILTERS).length > 0, [rows]);
@@ -136,6 +139,7 @@ export function InsightsPage({
             custom={custom}
             onPick={(id) => onDrill(categoryDrill(filters, id))}
           />
+          <PayerCard payers={payers} />
         </>
       )}
     </div>

@@ -134,6 +134,25 @@ export function categoryTotals(
     );
 }
 
+// Payer totals of a counted row set, largest first, ties by payer name ascending (code-unit order).
+// Payers are grouped by display name: the rows carry no payer id, and two members who share a name
+// would merge (accepted for a two-person tricount). The unknown payer is the literal '—'.
+export function payerTotals(
+  counted: readonly CategorizedRow[],
+): { payerName: string; totalMinor: number }[] {
+  const totals = new Map<string, number>();
+  for (const row of counted) {
+    totals.set(row.payerName, (totals.get(row.payerName) ?? 0) + row.amountMinor);
+  }
+  return [...totals.entries()]
+    .map(([payerName, totalMinor]) => ({ payerName, totalMinor }))
+    .sort(
+      (a, b) =>
+        b.totalMinor - a.totalMinor ||
+        (a.payerName < b.payerName ? -1 : a.payerName > b.payerName ? 1 : 0),
+    );
+}
+
 // A part's share of a total, 0 to 1; null when the total is 0 (nothing to divide). The counted rows
 // are spending only (D-18), so neither argument is negative and there is no rule for a negative part.
 export function share(part: number, total: number): number | null {

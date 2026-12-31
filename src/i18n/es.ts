@@ -212,6 +212,8 @@ export const es = {
   tabSummary: 'Resumen',
   monthlyTitle: 'Gasto por mes',
   categoryTitle: 'Gasto por categoría',
+  payerTitle: 'Pagado por',
+  payerShare: (share: string, amount: string) => `${share} · ${amount}`,
   categoryRowLabel: (label: string, amount: string, share: string) =>
     `${label}: ${amount}, ${share}. Ver gastos`,
   monthlyChartLabel: (n: number, first: string, last: string, total: string) =>
