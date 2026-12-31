@@ -137,7 +137,8 @@ describe('the progress modal blocks the run (WR-04)', () => {
     await settle();
     expect(api.puts).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Reintentar' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Cerrar' })).toBeVisible();
+    // The header's icon button and the footer's button.
+    expect(screen.getAllByRole('button', { name: 'Cerrar' })).toHaveLength(2);
     expect(useTagsStore.getState().byToken[TOKEN]?.nameRules).toEqual({ lorem: 'std:ocio' });
   });
 

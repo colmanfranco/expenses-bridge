@@ -28,7 +28,8 @@ export async function runBulk<T extends { entryId: string }>(
       break;
     }
     if (index > 0) {
-      await options.sleep(options.gapMs);
+      // Stopping ends the wait at once, so 'Detener' answers without waiting out the gap.
+      await sleepUnlessAborted(options.sleep, options.gapMs, options.signal);
       // The run may have been stopped while it waited: send nothing more.
       if (options.signal.aborted) {
         result.stoppedBy = 'aborted';
@@ -39,6 +40,11 @@ export async function runBulk<T extends { entryId: string }>(
       await options.post(item);
       result.done += 1;
     } catch (error) {
+      // A request cut short by the stop is neither saved nor failed: the next run plans from fresh data.
+      if (options.signal.aborted) {
+        result.stoppedBy = 'aborted';
+        break;
+      }
       const code = error instanceof ApiError ? error.code : 'UNKNOWN';
       result.failed.push({ entryId: item.entryId, code });
       if (code === 'UPSTREAM_RATE_LIMITED') {
@@ -49,6 +55,24 @@ export async function runBulk<T extends { entryId: string }>(
     options.onProgress(result.done + result.failed.length, items.length);
   }
   return result;
+}
+
+async function sleepUnlessAborted(
+  sleep: (ms: number) => Promise<void>,
+  ms: number,
+  signal: AbortSignal,
+): Promise<void> {
+  let wake: () => void = () => {};
+  const aborted = new Promise<void>((resolve) => {
+    wake = resolve;
+    if (signal.aborted) resolve();
+    else signal.addEventListener('abort', wake, { once: true });
+  });
+  try {
+    await Promise.race([sleep(ms), aborted]);
+  } finally {
+    signal.removeEventListener('abort', wake);
+  }
 }
 
 // The one seam callers pass through, so DOM tests can spy on the real wait.

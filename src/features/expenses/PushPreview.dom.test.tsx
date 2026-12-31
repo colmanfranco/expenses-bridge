@@ -214,7 +214,7 @@ describe('PushPreview failure, stop, cancel and decline (D-06, D-17, T-02.1-22)'
     await waitFor(() => expect(within(region).getByText('2 gastos se escribirán')).toBeVisible());
   });
 
-  it('keeps the local tags when the progress sheet is closed mid-run', async () => {
+  it('keeps the local tags when the run is stopped mid-run with Detener', async () => {
     const user = userEvent.setup();
     seedTags(rule('std:ocio'));
     const api = installTricountApi({ snapshot: lorems });
@@ -223,13 +223,11 @@ describe('PushPreview failure, stop, cancel and decline (D-06, D-17, T-02.1-22)'
     await confirm(user, await openPreview(user));
     expect(await screen.findByText('Guardando 1 de 3…')).toBeInTheDocument();
 
-    await user.click(
-      within(screen.getByRole('dialog')).getAllByRole('button', {
-        name: 'Cerrar',
-      })[0] as HTMLElement,
-    );
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(screen.getByRole('button', { name: 'Detener' }));
     release();
+    expect(await screen.findByText('Se ha guardado 1. El resto no se ha cambiado.')).toBeVisible();
+    await user.click(screen.getAllByRole('button', { name: 'Cerrar' })[1] as HTMLElement);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() => expect(api.puts).toHaveLength(1));
     await new Promise((resolve) => setTimeout(resolve, 50));
 

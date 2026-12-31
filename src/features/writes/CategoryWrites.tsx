@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, type ReactNode, useContext, useRef, useState } from 'react';
 import { patchSnapshotEntry, WRITE_GAP_MS } from '../../../shared/categoryWrite.ts';
 import type { Snapshot } from '../../../shared/snapshot.ts';
 import { type BulkItem, type BulkResult, bulkTiming, runBulk } from '../../data/bulkWrite.ts';
@@ -101,20 +101,9 @@ export function CategoryWritesProvider({
     },
   });
 
-  // The run in progress, if any. Closing the sheet aborts it, and a run that is no longer the current
-  // one never touches the sheet's state.
+  // The run in progress, if any. While it runs the progress sheet blocks the page, so it ends by
+  // finishing or by 'Detener'; a run that is no longer the current one never touches the sheet's state.
   const running = useRef<{ controller: AbortController; request: BulkRequest } | null>(null);
-  const mounted = useRef(true);
-
-  // External system: the in-flight requests of the paced bulk run end with the provider, so leaving
-  // the tricount (key={token} unmount) stops the writes and silences its onDone.
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-      running.current?.controller.abort();
-    };
-  }, []);
 
   type Run = { controller: AbortController; request: BulkRequest };
 
@@ -130,10 +119,11 @@ export function CategoryWritesProvider({
   // One request every WRITE_GAP_MS. Each success patches only its own entry in the cached snapshot, so
   // the list stays current without a refetch per item; one refetch follows the whole run (D-08).
   const runItems = async (items: BulkItem[], run: Run) => {
-    await client.cancelQueries({ queryKey: snapshotKey });
-    // Stopped while it waited (sheet closed, replaced by another run, provider gone): write nothing.
-    if (run.controller.signal.aborted) return;
     const current = () => running.current === run;
+    await client.cancelQueries({ queryKey: snapshotKey });
+    // Replaced by another run while it waited: write nothing. A run the user stopped while it waited
+    // is still the current one: runBulk sends nothing and the sheet shows its result.
+    if (run.controller.signal.aborted && !current()) return;
     const result = await runBulk(items, {
       post: async (item) => {
         await postCategoryWrite(token, item, run.controller.signal);
@@ -153,9 +143,10 @@ export function CategoryWritesProvider({
         (state) => state && { ...state, processed: result.done + result.failed.length, result },
       );
     }
-    // The provider left while the run was in flight: its tricount is gone, so nothing is reported.
-    if (!mounted.current) return;
     void client.invalidateQueries({ queryKey: snapshotKey });
+    // A run the user stopped is not reported: its caller keeps what it holds, like the local tags of
+    // the push, until a run completes.
+    if (result.stoppedBy === 'aborted') return;
     run.request.onDone?.(result);
   };
 
@@ -198,6 +189,9 @@ export function CategoryWritesProvider({
     void runItems(items, register(request));
   };
 
+  // 'Detener' only aborts: the run ends on its own and the sheet then shows what was saved.
+  const stopBulk = () => running.current?.controller.abort();
+
   const closeBulk = () => {
     running.current?.controller.abort();
     running.current = null;
@@ -216,7 +210,12 @@ export function CategoryWritesProvider({
     <CategoryWritesContext.Provider value={value}>
       {children}
       {bulk !== null && (
-        <ProgressSheet state={bulk} onRetry={() => void retry()} onClose={closeBulk} />
+        <ProgressSheet
+          state={bulk}
+          onRetry={() => void retry()}
+          onStop={stopBulk}
+          onClose={closeBulk}
+        />
       )}
       {error !== null && (
         <div

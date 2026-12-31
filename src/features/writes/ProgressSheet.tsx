@@ -16,27 +16,42 @@ export type BulkState = {
 export function ProgressSheet({
   state,
   onRetry,
+  onStop,
   onClose,
 }: {
   state: BulkState;
   onRetry(): void;
+  onStop(): void;
   onClose(): void;
 }) {
   const { result } = state;
-  const paused = result?.stoppedBy === 'rate-limit';
+  // A stopped or paused run leaves writes unsent: those are not in `failed`, so count them too.
+  const canRetry =
+    result !== null &&
+    (result.failed.length > 0 || state.total > result.done + result.failed.length);
+  // While the run is in progress the sheet blocks the page: the only way out is 'Detener'.
   return (
-    <Sheet title={state.title} variant="dialog" onClose={onClose}>
+    <Sheet title={state.title} variant="dialog" onClose={onClose} dismissible={result !== null}>
       {result === null ? (
-        <p role="status">
-          {es.bulkProgress(Math.min(state.processed + 1, state.total), state.total)}
-        </p>
-      ) : (
         <div className="space-y-3">
           <p role="status">
-            {paused ? es.bulkPaused(result.done) : es.bulkResult(result.done, result.failed.length)}
+            {es.bulkProgress(Math.min(state.processed + 1, state.total), state.total)}
           </p>
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={onStop}
+              className="min-h-11 rounded border border-gray-400 px-4 font-semibold"
+            >
+              {es.stop}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <p role="status">{resultLine(result)}</p>
           <div className="flex justify-end gap-3">
-            {result.failed.length > 0 && (
+            {canRetry && (
               <button
                 type="button"
                 onClick={onRetry}
@@ -57,4 +72,10 @@ export function ProgressSheet({
       )}
     </Sheet>
   );
+}
+
+function resultLine(result: BulkResult): string {
+  if (result.stoppedBy === 'rate-limit') return es.bulkPaused(result.done);
+  if (result.stoppedBy === 'aborted') return es.bulkStopped(result.done, result.failed.length);
+  return es.bulkResult(result.done, result.failed.length);
 }

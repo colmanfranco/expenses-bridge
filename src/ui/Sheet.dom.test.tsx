@@ -79,7 +79,7 @@ describe('Sheet dismissible={false} (WR-04)', () => {
 
   it('opens again when the browser closes it anyway (a second Escape is not cancelable)', async () => {
     const { dialog, onClose } = renderLocked();
-    dialog.close();
+    (dialog as HTMLDialogElement).close();
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(onClose).not.toHaveBeenCalled();
     expect(dialog).toHaveAttribute('open');

@@ -75,6 +75,16 @@ export const es = {
   // The first rate-limit answer stops the run (D-17); the rest is for the user to retry later.
   bulkPaused: (done: number) =>
     `Tricount pidió una pausa. ${savedCount(done)}; vuelve a intentarlo en unos minutos.`,
+  // The user stopped the run: what was saved stays, nothing else was changed.
+  bulkStopped: (done: number, failed: number) => {
+    const saved =
+      done === 0
+        ? 'No se ha guardado ninguno. No se ha cambiado nada.'
+        : `${done === 1 ? 'Se ha guardado 1' : `Se han guardado ${done}`}. El resto no se ha cambiado.`;
+    if (failed === 0) return saved;
+    return `${saved} ${failed === 1 ? '1 falló' : `${failed} fallaron`}.`;
+  },
+  stop: 'Detener',
   retry: 'Reintentar',
   // The one-time push of the tags kept on this device (D-06).
   pushBanner: 'Tus categorías de este dispositivo aún no están en Tricount.',

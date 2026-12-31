@@ -19,12 +19,15 @@ export function Sheet({
   title,
   onClose,
   variant = 'bottom',
+  dismissible = true,
   footer,
   children,
 }: {
   title: string;
   onClose(): void;
   variant?: Variant;
+  // false: Escape, the backdrop and the close button do nothing; the parent unmounts the Sheet.
+  dismissible?: boolean;
   footer?: ReactNode;
   children: ReactNode;
 }) {
@@ -41,12 +44,21 @@ export function Sheet({
   // A close event that arrives while the dialog is open again is the one the cleanup above queued
   // before StrictMode re-attached the ref; it must not close the sheet.
   const handleClose = (event: SyntheticEvent<HTMLDialogElement>) => {
-    if (!event.currentTarget.open) onClose();
+    const dialog = event.currentTarget;
+    if (dialog.open) return;
+    // A browser may close a locked dialog on a second Escape (that cancel is not cancelable): open
+    // it again. A dialog the parent has already unmounted is no longer connected.
+    if (!dismissible && dialog.isConnected) {
+      dialog.showModal();
+      return;
+    }
+    onClose();
   };
 
   // The dialog's own padding also targets the <dialog>, so the target alone cannot tell it from the
   // backdrop: close only when the point lies outside the dialog's box.
   const handleClick = (event: MouseEvent<HTMLDialogElement>) => {
+    if (!dismissible) return;
     if (event.target !== event.currentTarget) return;
     const box = event.currentTarget.getBoundingClientRect();
     const inside =
@@ -63,6 +75,7 @@ export function Sheet({
       ref={open}
       aria-labelledby={titleId}
       onClose={handleClose}
+      onCancel={dismissible ? undefined : (event) => event.preventDefault()}
       onClick={handleClick}
       className={`${VARIANT[variant]} backdrop:bg-black/40`}
     >
@@ -70,17 +83,19 @@ export function Sheet({
         <h2 id={titleId} className="line-clamp-2 text-lg font-semibold leading-tight">
           {title}
         </h2>
-        <button
-          type="button"
-          aria-label={es.close}
-          onClick={(event) => {
-            const dialog = event.currentTarget.closest('dialog');
-            dialog?.close();
-          }}
-          className="-mt-2 -mr-2 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
-        >
-          <CloseIcon />
-        </button>
+        {dismissible && (
+          <button
+            type="button"
+            aria-label={es.close}
+            onClick={(event) => {
+              const dialog = event.currentTarget.closest('dialog');
+              dialog?.close();
+            }}
+            className="-mt-2 -mr-2 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+          >
+            <CloseIcon />
+          </button>
+        )}
       </div>
       <div className="mt-3">{children}</div>
       {footer !== undefined && (

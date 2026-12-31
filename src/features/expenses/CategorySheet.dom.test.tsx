@@ -832,21 +832,19 @@ describe('Todos count, failure, pause, cancel and retry (D-02, D-17, D-18)', () 
     expect(api.upstreamCalls().filter((call) => call.method === 'PUT')).toHaveLength(2);
   });
 
-  it('stops the remaining writes when the sheet is closed and keeps those already done', async () => {
+  it('stops the remaining writes on Detener and keeps those already done', async () => {
     const user = userEvent.setup();
     const api = await renderWithTricount(user, snapshotOf(lorems()));
     const release = holdWrites();
     await startSave(user, 'Supermercado');
     expect(await screen.findByText('Guardando 1 de 3…')).toBeInTheDocument();
 
-    // Close while the first request is in flight (the X button), then let it finish.
-    await user.click(
-      within(screen.getByRole('dialog')).getAllByRole('button', {
-        name: 'Cerrar',
-      })[0] as HTMLElement,
-    );
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // Stop while the first request is in flight, then let it finish: the sheet shows the result.
+    await user.click(screen.getByRole('button', { name: 'Detener' }));
     release();
+    expect(await screen.findByText('Se ha guardado 1. El resto no se ha cambiado.')).toBeVisible();
+    await user.click(screen.getAllByRole('button', { name: 'Cerrar' })[1] as HTMLElement);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() => expect(api.puts).toHaveLength(1));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(api.puts).toHaveLength(1);
