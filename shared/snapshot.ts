@@ -36,6 +36,11 @@ export const ERROR_CODES = [
   'UPSTREAM_RATE_LIMITED',
   'UPSTREAM_AUTH',
   'UPSTREAM_UNAVAILABLE',
+  'INVALID_REQUEST',
+  'UNSUPPORTED_MEDIA_TYPE',
+  'CROSS_SITE_REQUEST',
+  'ENTRY_NOT_FOUND',
+  'ENTRY_NOT_WRITABLE',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

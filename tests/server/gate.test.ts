@@ -66,14 +66,27 @@ describe('proxy gate', () => {
   });
 
   describe('method and query shape', () => {
-    it('answers a POST with 405 and Allow: GET without an upstream call', async () => {
+    it.each(['PUT', 'PATCH', 'DELETE'])(
+      'answers a %s with 405 and Allow: GET, POST without an upstream call',
+      async (method) => {
+        const { calls, stub } = upstream();
+        const response = await createProxy({ env: BASE_ENV, fetch: stub }).handle(
+          get('?token=tSYNTH12345', method),
+        );
+        expect(response.status).toBe(405);
+        expect(response.headers.get('allow')).toBe('GET, POST');
+        expect(await errorCode(response)).toBe('METHOD_NOT_ALLOWED');
+        expect(calls).toHaveLength(0);
+      },
+    );
+
+    it('answers a POST carrying a query string with 400 INVALID_REQUEST and zero upstream calls', async () => {
       const { calls, stub } = upstream();
       const response = await createProxy({ env: BASE_ENV, fetch: stub }).handle(
         get('?token=tSYNTH12345', 'POST'),
       );
-      expect(response.status).toBe(405);
-      expect(response.headers.get('allow')).toBe('GET');
-      expect(await errorCode(response)).toBe('METHOD_NOT_ALLOWED');
+      expect(response.status).toBe(400);
+      expect(await errorCode(response)).toBe('INVALID_REQUEST');
       expect(calls).toHaveLength(0);
     });
 

@@ -1,10 +1,11 @@
+import { categoryWriteSchema, patchSnapshotEntry } from '../shared/categoryWrite.ts';
 import { nowMs, toIsoInstant } from '../shared/clock.ts';
 import type { ErrorCode, Snapshot } from '../shared/snapshot.ts';
 import { isValidToken } from '../shared/token.ts';
 import { type Credentials, type Env, readAllowedTokens, readCredentials } from './config.ts';
-import { projectRegistry } from './project.ts';
+import { type EntryIndex, indexRegistry, projectRegistry } from './project.ts';
 import { createSessionManager } from './session.ts';
-import { fetchRegistry, UpstreamError } from './upstream.ts';
+import { fetchRegistry, putRegistryEntry, UpstreamError } from './upstream.ts';
 
 // This deps shape is a contract for plans 01-04 and 01-06.
 export type ProxyDeps = {
@@ -16,6 +17,9 @@ export type ProxyDeps = {
 // D-21: the per-token server cache is kept (with in-flight de-duplication) so the UI's own 30 s
 // guard cannot be bypassed into a Tricount 429.
 export const SNAPSHOT_TTL_MS = 30_000;
+
+// How long the server-side entry index (uuid -> integer id) is trusted before a write reloads it.
+export const INDEX_TTL_MS = 600_000;
 
 // A classified failure: the body carries only the code, the log line the code and upstream status.
 class ProxyFailure extends Error {
@@ -33,7 +37,7 @@ class ProxyFailure extends Error {
 
 // Status table (RESEARCH.md error contract). 429 is never retried; a login 400 is an auth failure,
 // a registry 400 is not. Anything else, including network errors and timeouts, is unavailable.
-function classify(phase: 'login' | 'registry', error: unknown): ProxyFailure {
+function classify(phase: 'login' | 'registry' | 'write', error: unknown): ProxyFailure {
   if (error instanceof ProxyFailure) return error;
   const upstreamStatus = error instanceof UpstreamError ? error.status : undefined;
   if (upstreamStatus === 422) return new ProxyFailure(502, 'UPSTREAM_CLIENT_OUTDATED', 422);
@@ -48,7 +52,7 @@ function classify(phase: 'login' | 'registry', error: unknown): ProxyFailure {
   return new ProxyFailure(503, 'UPSTREAM_UNAVAILABLE', upstreamStatus);
 }
 
-async function step<T>(phase: 'login' | 'registry', run: () => Promise<T>): Promise<T> {
+async function step<T>(phase: 'login' | 'registry' | 'write', run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (error) {
@@ -83,6 +87,8 @@ export function createProxy(deps: ProxyDeps) {
   const now = deps.now ?? nowMs;
   let sessions: ReturnType<typeof createSessionManager> | undefined;
   const cache = new Map<string, { atMs: number; promise: Promise<Snapshot> }>();
+  // Entry uuid -> integer id, rebuilt from the raw registry on every read. It never leaves memory.
+  const indexes = new Map<string, { atMs: number; index: EntryIndex }>();
 
   async function load(token: string, creds: Credentials): Promise<Snapshot> {
     sessions ??= createSessionManager(creds, deps.fetch, now);
@@ -99,12 +105,14 @@ export function createProxy(deps: ProxyDeps) {
       registry = await step('registry', () => fetchRegistry(token, session, creds, deps.fetch));
     }
     if (registry === null) throw new ProxyFailure(404, 'TRICOUNT_NOT_FOUND');
+    const index = indexRegistry(registry);
+    if (index !== null) indexes.set(token, { atMs: now(), index });
     return projectRegistry(registry, toIsoInstant(now()));
   }
 
-  function snapshotFor(token: string, creds: Credentials): Promise<Snapshot> {
+  function snapshotFor(token: string, creds: Credentials, force = false): Promise<Snapshot> {
     const hit = cache.get(token);
-    if (hit !== undefined && now() - hit.atMs < SNAPSHOT_TTL_MS) return hit.promise;
+    if (!force && hit !== undefined && now() - hit.atMs < SNAPSHOT_TTL_MS) return hit.promise;
 
     const entry = { atMs: now(), promise: load(token, creds) };
     cache.set(token, entry);
@@ -115,10 +123,7 @@ export function createProxy(deps: ProxyDeps) {
     return entry.promise;
   }
 
-  async function handle(request: Request): Promise<Response> {
-    if (request.method !== 'GET')
-      return fail(405, 'METHOD_NOT_ALLOWED', undefined, { Allow: 'GET' });
-
+  async function handleRead(request: Request): Promise<Response> {
     const params = new URL(request.url).searchParams;
     const keys = [...params.keys()];
     const values = params.getAll('token');
@@ -143,6 +148,68 @@ export function createProxy(deps: ProxyDeps) {
         error instanceof ProxyFailure ? error : new ProxyFailure(503, 'UPSTREAM_UNAVAILABLE');
       return fail(failure.httpStatus, failure.code, failure.upstreamStatus);
     }
+  }
+
+  async function handleWrite(request: Request): Promise<Response> {
+    // The token travels in the body, so a query string is never valid on a write.
+    if ([...new URL(request.url).searchParams.keys()].length > 0) {
+      return fail(400, 'INVALID_REQUEST');
+    }
+
+    let body: unknown;
+    try {
+      body = JSON.parse(await request.text());
+    } catch {
+      return fail(400, 'INVALID_REQUEST');
+    }
+    const parsed = categoryWriteSchema.safeParse(body);
+    if (!parsed.success) return fail(400, 'INVALID_REQUEST');
+    const { token, entryId, category, categoryCustom } = parsed.data;
+
+    // Fail closed, as for reads: no upstream call happens before the allowlist check passes.
+    const allowed = readAllowedTokens(deps.env);
+    if (allowed.size === 0) return fail(500, 'PROXY_NOT_CONFIGURED');
+    if (!allowed.has(token)) return fail(403, 'TOKEN_NOT_ALLOWED');
+
+    const creds = readCredentials(deps.env);
+    if (creds === null) return fail(500, 'PROXY_NOT_CONFIGURED');
+
+    try {
+      let known = indexes.get(token);
+      if (known === undefined || now() - known.atMs >= INDEX_TTL_MS) {
+        await snapshotFor(token, creds, true);
+        known = indexes.get(token);
+      }
+      const entry = known?.index.entries.get(entryId);
+      if (known === undefined || entry === undefined)
+        throw new ProxyFailure(404, 'ENTRY_NOT_FOUND');
+
+      sessions ??= createSessionManager(creds, deps.fetch, now);
+      const manager = sessions;
+      const session = await step('login', () => manager.get());
+      const ids = { registryId: known.index.registryId, entryId: entry.id };
+      await step('write', () =>
+        putRegistryEntry(session, creds, deps.fetch, ids, { category, categoryCustom }),
+      );
+
+      // Write-through: the cached snapshot shows the new category without another registry read.
+      const cached = cache.get(token);
+      if (cached !== undefined) {
+        cached.promise = cached.promise.then((snapshot) =>
+          patchSnapshotEntry(snapshot, entryId, { category, categoryCustom }),
+        );
+      }
+      return json(200, { ok: true });
+    } catch (error) {
+      const failure = classify('write', error);
+      return fail(failure.httpStatus, failure.code, failure.upstreamStatus);
+    }
+  }
+
+  async function handle(request: Request): Promise<Response> {
+    if (request.method === 'GET') return handleRead(request);
+    if (request.method === 'POST') return handleWrite(request);
+    return fail(405, 'METHOD_NOT_ALLOWED', undefined, { Allow: 'GET, POST' });
   }
 
   return { handle };
