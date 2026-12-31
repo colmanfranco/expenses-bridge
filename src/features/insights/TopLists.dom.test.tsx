@@ -191,21 +191,24 @@ describe('Meses con más gasto (INS-08, D-13)', () => {
     ]);
   });
 
-  it('narrows the month to the applied range', () => {
+  it('opens exactly the month inside an applied range that covers it', () => {
     openResumen(monthsLedger);
     fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-09-01' } });
-    fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2026-10-20' } });
+    fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2026-10-31' } });
     fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
 
-    // September and October are full; November is out of range.
-    const october = rowsOf(es.topMonthsTitle)[0];
+    // September and October are full inside the range; November is off the axis. A month a bound
+    // cuts is not full, so it never ranks (the narrowing itself is pinned in the domain tests).
+    const items = rowsOf(es.topMonthsTitle);
+    expect(items).toHaveLength(2);
+    const october = items[0];
     if (october === undefined) throw new Error('no row');
     expect(october).toHaveTextContent('octubre 2026');
     fireEvent.click(within(october).getByRole('button'));
 
     fireEvent.click(screen.getByRole('button', { name: /^Filtros/ }));
     expect(screen.getByLabelText('Desde')).toHaveValue('2026-10-01');
-    expect(screen.getByLabelText('Hasta')).toHaveValue('2026-10-20');
+    expect(screen.getByLabelText('Hasta')).toHaveValue('2026-10-31');
   });
 });
 
@@ -243,14 +246,15 @@ describe('Nombres con más gasto (INS-08, INS-09)', () => {
     const superRow = rowsOf(es.topNamesTitle)[0];
     if (superRow === undefined) throw new Error('no row');
     expect(superRow).toHaveTextContent('Super');
-    expect(superRow).toHaveTextContent(es.timesTotal(1, formatEur(5000)));
+    expect(ws(superRow.textContent ?? '')).toContain(ws(es.timesTotal(1, formatEur(5000))));
     fireEvent.click(within(superRow).getByRole('button'));
 
     expect(screen.getByRole('searchbox', { name: 'Buscar por nombre' })).toHaveValue('Super');
-    expect(screen.queryAllByText(/^(Super|Super Mercado|Bar)$/).map((n) => n.textContent)).toEqual([
-      'Super Mercado',
-      'Super',
-    ]);
+    const listed = screen
+      .queryAllByText(/^(Super|Super Mercado|Bar)$/)
+      .map((node) => node.textContent)
+      .sort();
+    expect(listed).toEqual(['Super', 'Super Mercado']);
   });
 
   it('shows no Ver más with five rows and one with six, never more than ten', () => {

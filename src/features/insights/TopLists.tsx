@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from 'react';
 import { type Category, categoryById } from '../../domain/categories.ts';
 import type { CategorizedRow } from '../../domain/categorize.ts';
-import { dayLabel, formatEur } from '../../domain/format.ts';
+import { dayLabel, formatEur, monthLabel } from '../../domain/format.ts';
 import { es } from '../../i18n/es.ts';
 import { ChevronRightIcon } from '../../ui/icons.tsx';
 import { CategoryPill } from '../expenses/CategoryPill.tsx';
@@ -101,6 +101,75 @@ export function BiggestCard({
                   name={row.name}
                 />
               </span>
+            </span>
+          </>
+        ),
+      }))}
+    />
+  );
+}
+
+// Meses con más gasto: the full months of the applied range, largest first, each with its gap from the
+// monthly average. With no full month the card says so instead of listing rows.
+export function TopMonthsCard({
+  items,
+  onPick,
+}: {
+  items: readonly { month: string; totalMinor: number; gapMinor: number }[];
+  onPick(month: string): void;
+}) {
+  return (
+    <TopList
+      title={es.topMonthsTitle}
+      empty={es.noFullMonthInRange}
+      rows={items.map(({ month, totalMinor, gapMinor }) => ({
+        key: month,
+        onPick: () => onPick(month),
+        children: (
+          <>
+            <span className="flex w-full items-center gap-3">
+              <span className="min-w-0 flex-1 truncate font-semibold capitalize">
+                {monthLabel(month)}
+              </span>
+              <span className="shrink-0 tabular-nums">{formatEur(totalMinor)}</span>
+              <ChevronRightIcon />
+            </span>
+            <span className="truncate text-sm text-gray-600">
+              {gapMinor > 0
+                ? es.aboveAverage(formatEur(gapMinor))
+                : gapMinor < 0
+                  ? es.belowAverage(formatEur(-gapMinor))
+                  : es.equalAverage}
+            </span>
+          </>
+        ),
+      }))}
+    />
+  );
+}
+
+// Nombres con más gasto: names grouped by their normalized form, labelled with the common spelling.
+export function TopNamesCard({
+  items,
+  onPick,
+}: {
+  items: readonly { nameKey: string; label: string; count: number; totalMinor: number }[];
+  onPick(label: string): void;
+}) {
+  return (
+    <TopList
+      title={es.topNamesTitle}
+      rows={items.map(({ nameKey, label, count, totalMinor }) => ({
+        key: nameKey,
+        onPick: () => onPick(label),
+        children: (
+          <>
+            <span className="flex w-full items-center gap-3">
+              <span className="min-w-0 flex-1 truncate font-semibold">{label}</span>
+              <ChevronRightIcon />
+            </span>
+            <span className="truncate text-sm text-gray-600 tabular-nums">
+              {es.timesTotal(count, formatEur(totalMinor))}
             </span>
           </>
         ),
