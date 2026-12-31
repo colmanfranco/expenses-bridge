@@ -12,11 +12,13 @@ The UI is in Spanish. It's built for a two-person tricount (household expenses).
 
 - **Live data:** paste a link like `https://tricount.com/tABC123…` (or just the
   token) and the expenses load straight from Tricount. No manual export.
-- **Expenses tab:** every expense with date, amount and who paid. You can tag an
-  expense name once (e.g. "Mercadona" → Supermercado) and it applies to every
-  expense with that name, including future ones, with per-expense exceptions.
-  Predefined categories, custom categories, and keyword-based suggestions you can
-  confirm in bulk.
+- **Expenses tab:** every expense with date, amount and who paid. Categories are
+  written to Tricount, so both partners and the Tricount app show the same
+  categories. "Solo este" tags one expense; "Todos con este nombre" writes every
+  expense with that name right now (e.g. "Mercadona" → Supermercado). Future
+  expenses with a known name get the category as a suggestion. Predefined
+  categories, custom categories, and keyword-based suggestions you can confirm in
+  bulk.
 - **Insights tab:** spending by category, by month and by who paid, with period and
   category filters, monthly average and median, month-over-month and
   year-over-year comparisons, and the biggest expenses.
@@ -28,21 +30,28 @@ and income entries (refunds) are left out, with a visible count.
 
 ```
 Browser (React SPA)  ──►  /api/tricount?token=…  ──►  api.tricount.bunq.com
-  categories & tags          Vercel function             (unofficial API)
-  in localStorage            read-only proxy
+  exclusions and other       Vercel function             (unofficial API)
+  device data in             reads and category-only
+  localStorage               writes
 ```
 
 - **Why a proxy:** Tricount's API sends no CORS headers and expects the Android
   app's User-Agent, so a browser can't call it directly. One small serverless
-  function forwards a single read-only request.
+  function reads one tricount (`GET`) and, since Phase 02.1, writes one expense's
+  category (`POST`).
+- **Write route:** `POST /api/tricount` changes only `category` and
+  `category_custom` of an existing expense of an allowlisted tricount. It accepts
+  no other path, method or field, answers 405 to anything but GET and POST, and
+  refuses cross-site requests before any upstream call.
 - **Locked down:** the proxy only serves tricount tokens listed in an allowlist
-  (`TRICOUNT_ALLOWED_TOKENS`) and never writes to Tricount.
+  (`TRICOUNT_ALLOWED_TOKENS`) and writes nothing to Tricount except expense
+  categories.
 - **Credentials stay server-side:** they're created once by a local registration
   script and stored as Vercel environment variables. They never reach the browser
   or the repo.
-- **No database:** categories and assignments live in your browser's localStorage,
-  keyed by tricount. You can export your tags to a JSON file and import them on
-  another device.
+- **No database:** each expense's category lives in Tricount itself. Your browser's
+  localStorage, keyed by tricount, keeps only device data (exclusions, and the
+  legacy local rules until their one-time push to Tricount).
 
 ## Planned stack
 
@@ -54,7 +63,8 @@ on Vercel. Details are in [`.planning/research/STACK.md`](.planning/research/STA
 | Phase | Delivers | Status |
 |-------|----------|--------|
 | 1. Live Tricount Expenses | Registration script, read-only proxy, live expense list that matches Tricount to the cent | In progress |
-| 2. Categorize Expenses | Predefined and custom categories, tagging by name with exceptions, suggestions, tag export/import | Not started |
+| 2. Categorize Expenses | Predefined and custom categories, tagging by name with exceptions, suggestions | Done |
+| 02.1 Sync tags to Tricount | Categories written back to Tricount through the proxy, so both partners and the Tricount app share them | In progress |
 | 3. Spending Insights | Charts by category, month and payer, with filters, averages and trends | Not started |
 
 Full planning docs (requirements, research, roadmap) live in [`.planning/`](.planning/).
@@ -120,15 +130,30 @@ needed:
    deployment.
 3. Run `npm run smoke`; it should pass with 200.
 
+## Write spike (Phase 02.1)
+
+The category write was measured against a throwaway tricount before anything was
+built on it. To repeat it:
+
+1. Create a throwaway tricount whose name contains `SPIKE` (never the real one).
+2. Put its code in `.private/spike.env` as `TRICOUNT_SPIKE_TOKEN=<token>`.
+3. With the dev installation, run `npm run spike:write -- --step shape`, then
+   `npm run spike:write -- --step rate`.
+
+The raw results go to the git-ignored `.private/spike-summary.json`; only the
+aggregates are recorded in
+`.planning/phases/02.1-sync-tags-to-tricount/02.1-SPIKE.md`.
+
 ## Adding a tricount
 
 Append its token to `TRICOUNT_ALLOWED_TOKENS` (comma-separated) and redeploy.
 
 ## Checks
 
-- `npm run smoke`: runs the lock-down matrix against the deployed app (405, 400, 400,
-  403, and 200 twice). It reads the token from the dev credentials file and never
-  prints it.
+- `npm run smoke`: runs the lock-down matrix against the deployed app: the read
+  cases (405, 400, 400, 403, and 200 twice) plus the write gate cases added in plan
+  02.1-05. No case ever sends a valid write. It reads the token from the dev
+  credentials file and never prints it.
 - `npm run check:bundle`: builds, then scans `dist/` for upstream markers and for any
   credential or allowlisted token value. It needs both credential files.
 

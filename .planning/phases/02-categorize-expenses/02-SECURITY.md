@@ -33,7 +33,7 @@ created: "2026-12-30"
 | T-02-03 | Tampering / DoS | tagsStore merge | medium | mitigate | `isValidToken` + `tagsDataSchema.safeParse` per key, `eb:tags-backup:` before drop (`src/state/tagsStore.ts:48,113`) | closed |
 | T-02-04 | Information disclosure | `eb:tags` in browser storage | low | accept | See Accepted Risks Log | closed |
 | T-02-05 | Tampering | server/project.ts, shared/snapshot.ts | medium | mitigate | String-only projection, Zod defaults in `shared/snapshot.ts:20-21`; text only compared via labelKey | closed |
-| T-02-06 | Elevation of privilege | Proxy request surface | high | mitigate | `server/handler.ts`, `server/upstream.ts`, `api/tricount.ts` diff-clean vs `5caedee`; `check:bundle` clean | closed |
+| T-02-06 | Elevation of privilege | Proxy request surface | high | mitigate | Phase 02.1 adds the POST category write route; threats T-02.1-06 to T-02.1-13 in 02.1-03-PLAN.md replace this closure | superseded |
 | T-02-07 | Tampering | exceptions map | medium | mitigate | `Object.hasOwn` reads, computed-key spread writes | closed |
 | T-02-08 | Information disclosure | src/domain/suggest.ts | high | mitigate | Brand/generic words only (UAT test 3 pass); `.private/` ignored, 0 tracked files | closed |
 | T-02-09 | Tampering | ReviewSheet, confirmSuggestions | medium | mitigate | Text nodes, Map drafts, spread reducer; nothing written before confirm (DOM test) | closed |

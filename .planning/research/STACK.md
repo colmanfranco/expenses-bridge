@@ -1,6 +1,6 @@
 # Technology Stack
 
-**Project:** Expenses Bridge (Spanish-language Tricount insights SPA + one read-only Vercel proxy function)
+**Project:** Expenses Bridge (Spanish-language Tricount insights SPA + one Vercel proxy function: reads plus category-only writes)
 **Researched:** 2026-12-29
 **Overall confidence:** HIGH for versions and the Tricount auth flow (both verified live today); MEDIUM for a few Vercel/Vite integration details flagged below.
 
@@ -40,7 +40,7 @@ Why: the app has one screen-set (two tabs), no SSR/SEO need, no server-rendered 
 
 | Technology | Version | Purpose | Why |
 |------------|---------|---------|-----|
-| Vercel Function, Node.js runtime, file `api/tricount.ts` | Node 26.x | Single read-only GET proxy | Node runtime, **not Edge** (Vercel recommends migrating off Edge; Node gives full `node:crypto`, longer duration, same Fluid Compute pricing). Web-standard handler: `export default { async fetch(request: Request) { ... } }`. |
+| Vercel Function, Node.js runtime, file `api/tricount.ts` | Node 26.x | Single proxy: GET read plus POST category write (Phase 02.1) | Node runtime, **not Edge** (Vercel recommends migrating off Edge; Node gives full `node:crypto`, longer duration, same Fluid Compute pricing). Web-standard handler: `export default { async fetch(request: Request) { ... } }`. |
 | `node:crypto` (built-in) | n/a | RSA-2048 key generation, one-time | No dependency. `generateKeyPairSync('rsa', { modulusLength: 2048, publicKeyEncoding: { type: 'pkcs1', format: 'pem' }, privateKeyEncoding: { type: 'pkcs1', format: 'pem' } })` produces `-----BEGIN RSA PUBLIC KEY-----` (PKCS1), the format the API wants. **Verified live today: registration accepted it.** |
 | `fetch` (built-in) | n/a | Upstream calls | Node 26 global fetch; no `node-fetch`/`axios`. |
 | @vercel/functions | 4.0.8 | `getCache()` (Runtime Cache) to share the session token across invocations | Available on all plans incl. Hobby; no database. Entries survive deploys when you choose the key. |
@@ -162,7 +162,7 @@ Rejected for session storage: Edge Config (runtime is read-only; writing needs t
 
 ### Proxy contract and hardening
 
-- Single route: `GET /api/tricount?token=tXXXX`. Validate `token` against `^t[A-Za-z0-9]{6,64}$` (confirm real token length with the user's link). Reject non-GET with 405. **Never forward arbitrary paths or methods** (this is what keeps it read-only; the upstream API would otherwise allow edits/deletes by anyone with a token).
+- Single route: `GET /api/tricount?token=tXXXX`. Validate `token` against `^t[A-Za-z0-9]{6,64}$` (confirm real token length with the user's link). GET reads; POST writes only the category of one existing expense of an allowlisted tricount; any other method is 405. **Never forward arbitrary paths, methods or fields** (this is what keeps writes limited to categories; the upstream API would otherwise allow edits and deletes by anyone with a token).
 - **Normalize in the proxy**, return a slim DTO (`{ title, currency, members: [{id,name}], entries: [{id,date,description,amount,currency,payerId,allocations?,type,category?}] }`) validated with Zod. Reasons: (1) Vercel caps Function request/response bodies at 4.5 MB (`413 FUNCTION_PAYLOAD_TOO_LARGE`) and the raw registry embeds a membership object per entry for ~900 entries (raw size unmeasured, no real token available during research, so treat the risk as real); (2) the browser must never see upstream tokens/user IDs; (3) the frontend is insulated from upstream shape drift. Keep only `type_transaction === 'NORMAL'` and `status === 'ACTIVE'` expense rows plus enough to also exclude `BALANCE` (settlements) and `INCOME`.
 - Same-origin only: do **not** set `Access-Control-Allow-Origin`. The SPA and `/api` share the Vercel domain, so no CORS needed, and omitting it stops other sites from using your proxy from a browser.
 - Optional but cheap: `ALLOWED_TOKENS` env var (comma list). With one tricount this closes the open-relay concern (anyone discovering the URL could otherwise read any tricount whose token they know, burning your installation's rate limit). If the app is to accept any pasted link, skip the allowlist and rely on the regex.
