@@ -355,3 +355,52 @@ describe('Reintentar and queued writes against an older instance (WR-02)', () =>
     expect(categoryOf('x-2')).toBe('ENTERTAINMENT');
   });
 });
+
+describe('rollback of queued single writes (WR-05)', () => {
+  function renderWrites(writes: [entryId: string, categoryId: string, label: string][]) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(['snapshot', TOKEN], lorems);
+    render(
+      <QueryClientProvider client={client}>
+        <CategoryWritesProvider token={TOKEN}>
+          <Writes writes={writes} />
+        </CategoryWritesProvider>
+      </QueryClientProvider>,
+    );
+    const x1 = () =>
+      client.getQueryData<Snapshot>(['snapshot', TOKEN])?.entries.find((item) => item.id === 'x-1');
+    return { client, x1 };
+  }
+
+  it('puts back what Tricount last confirmed when every queued write to an expense fails', async () => {
+    const api = installTricountApi({ snapshot: lorems });
+    api.failPuts(503);
+    const { client, x1 } = renderWrites([
+      ['x-1', 'std:ocio', 'Ocio'],
+      ['x-1', 'std:transporte', 'Transporte'],
+    ]);
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Write' }));
+    await waitFor(() =>
+      expect(api.upstreamCalls().filter((c) => c.method === 'PUT')).toHaveLength(2),
+    );
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+
+    expect(x1()).toMatchObject({ category: 'UNCATEGORIZED', categoryCustom: '' });
+    expect(screen.getByRole('alert')).toBeVisible();
+  });
+
+  it('keeps the confirmed value when a later queued write is refused before it is sent', async () => {
+    const api = installTricountApi({ snapshot: lorems });
+    const { client, x1 } = renderWrites([
+      ['x-1', 'std:ocio', 'Ocio'],
+      ['x-1', 'cus:mascotas', 'Mas\tcotas'],
+    ]);
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Write' }));
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+
+    expect(x1()).toMatchObject({ category: 'ENTERTAINMENT', categoryCustom: '' });
+    expect(api.puts).toHaveLength(1);
+  });
+});
