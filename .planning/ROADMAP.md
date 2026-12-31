@@ -179,7 +179,37 @@ Plans:
   3. User sees the top expense names and the biggest single expenses for the current filters, and clicking a category or month opens the Expenses tab filtered to the matching expenses.
   4. User can mark a single expense "excluir de los gráficos"; it drops out of every chart and figure with a visible count of excluded expenses, and the flag survives a page reload.
   5. Every amount and date reads in es-ES format (for example "12.345,50 €"), the whole UI is in Spanish, and the charts are readable in both light and dark mode.
-**Plans**: TBD
+**Plans**: 11 plans
+
+Plans:
+**Wave 1**
+- [ ] 03-01-PLAN.md — Tracer: Recharts install, Gastos | Resumen shell, "Gasto por mes" stacked bars from a pure insights module (zero-filled months, month status, fade, Sin categoría hatch)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 03-02-PLAN.md — Stats row: monthly average over full months, median, month-over-month and year-over-year deltas; es-ES axis formats on the monthly chart
+- [ ] 03-03-PLAN.md — Dark theme layer and token migration of the shell, sheet, header, paste box, error, progress and category screens
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 03-04-PLAN.md — Resumen date and category filters (draft + Aplicar), «Mostrando:» line, empty states, FilterBar on shared date fields
+- [ ] 03-05-PLAN.md — Token migration of the Gastos list components (pill, tagging sheet, suggestions, month grid, review sheet, push preview)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 03-06-PLAN.md — Gasto por categoría card with drill-down into Gastos, filter-aware Gastos summary that receives focus
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 03-07-PLAN.md — Ranked category rows with amount, share, bar and accessible name
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 03-08-PLAN.md — Pagado por card (split bar, payer rows, per-month grouped chart) and the three-views equality check, including the real-data reconcile
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 03-09-PLAN.md — Meses con más gasto, Nombres con más gasto and Gastos más grandes cards with drill-down rows
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [ ] 03-10-PLAN.md — Month tap and select, month breakdown sheet with stepper and 'Ver gastos', tooltip, legend chips that hide categories
+
+**Wave 9** *(blocked on Wave 8 completion)*
+- [ ] 03-11-PLAN.md — Review flow host and Resumen suggestion note, EXP-05 deferral bookkeeping, end-of-phase gate and human checks
 **UI hint**: yes
 
 ## Progress

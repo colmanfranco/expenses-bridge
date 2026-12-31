@@ -76,7 +76,7 @@ Phase 3 needs one new runtime dependency (Recharts 3.11.3, with `react-is` pinne
 
 Recharts 3.11.3 installs cleanly, bundles under Vite 8, and does what the UI-SPEC needs, with four findings that change how it must be used (all probed in a scratch project this session): the chart-level `onClick` is unreliable for taps (its active index is a string and goes stale without a preceding mouse move), so month taps should use transparent per-month hit rectangles rendered inside the chart with `usePlotArea`/`useXAxisScale`; tick text colors must be passed as `fill: 'var(--color-gray-600)'` (Recharts mirrors `fill` into an inline `style`, which beats a Tailwind `fill-*` class); `Cell` is deprecated, so per-month fade uses a custom `shape`; and `accessibilityLayer` defaults to `true` and must be turned off to match the UI-SPEC. jsdom 31 has no `ResizeObserver`, so Wave 0 must stub it in `src/test-setup.ts`.
 
-The repository is not yet at the state the UI-SPEC assumes for Gastos: quick task 261231-scp (filter icon button, draft + Aplicar) exists only as an untracked PLAN, and `FilterBar.tsx` still has the "Filtros (N)" text button and live-updating panel. Phase 3's Gastos changes touch the same files, so scp must land first (or be absorbed). Baseline verified today: `npx vitest run` 47 files / 1006 tests passed, `npm run typecheck` and `npm run lint` clean.
+Quick task 261231-scp (filter icon button with count badge, draft + Aplicar) landed on main in commits 32c3db2 and b213f36 [VERIFIED: git log], so `FilterBar.tsx` is at the state the UI-SPEC assumes for Gastos and the Phase 3 plans start from it. Baseline verified today: `npx vitest run` 47 files / 1006 tests passed, `npm run typecheck` and `npm run lint` clean.
 
 **Primary recommendation:** Build `src/domain/insights.ts` first (pure, TDD, integer cents, injected `today`), then the tab shell with lifted state, then Resumen cards with Recharts for the two time-series charts only (overlay hit-rects for month taps), then the dark-mode migration last as its own plan; install `recharts@3.11.3` and `react-is@19.3.1` together as pinned direct dependencies in the first plan.
 
@@ -352,13 +352,13 @@ Verified with the repo's own Vite 8.4.6 + `@tailwindcss/vite` 4.3.5 in a scratch
 Per-month fade is a `shape` prop concern: `shape` receives `index` and `payload`; opacity from `bucket.status !== 'full'` → `0.45`. Zero-value segments still call `shape` (height 0): render nothing for `height <= 0` to avoid stray 1px separator lines.
 
 ### Pitfall 8: Net-negative months/categories (refunds)
-A refund row that counts makes a category or month net negative; `domain={[0, 'auto']}` would clip it and shares go negative. Real data has no such row today (all 958 entries are negative upstream values, i.e. spending) [VERIFIED: local scan of `.private/snapshot.json`, no values printed]. Follow the UI-SPEC backstop: shares and deltas show "—" when the denominator is ≤ 0; Y domain starts at 0; the held-out domain test asserts the three views still sum to the same Total.
+A refund row that counts makes a category or month net negative; `domain={[0, 'auto']}` would clip it and shares go negative. Real data has no such row today (all 958 entries are negative upstream values, i.e. spending) [VERIFIED: local scan of `.private/snapshot.json`, no values printed]. Follow the UI-SPEC backstop: shares and deltas show "—" when the denominator is ≤ 0; Y domain starts at 0; the held-out domain test asserts the three views still sum to the same Total. Superseded by D-18 (user ruling): Resumen analyses spending only, so there is no refund case, refund fixture or held-out refund test (see Open Question 2).
 
 ### Pitfall 9: Payer identity is by name
 `LedgerRow` has `payerName` only (no payer id) [VERIFIED: normalize.ts:33]; two members with the same display name would merge, and the unknown payer is the literal `'—'`. Acceptable for a two-person tricount; group by `payerName` and keep names as text nodes. Do not use names as chart keys (index keys).
 
-### Pitfall 10: Gastos is not yet at the UI-SPEC state
-`FilterBar.tsx` today: `{es.filtersButton(activeFilterCount(filters))}` text toggle and inputs that call `onChange` on every change [VERIFIED: FilterBar.tsx:79-88, 98, 121-126]. Quick 261231-scp (icon button, draft + Aplicar) has only an untracked PLAN. Phase 3 edits the same files (summary line, `DateRangeFields` extraction, drill-down overwrite, dark classes). See Open Question 1.
+### Pitfall 10: Gastos filter files are shared with quick 261231-scp
+Quick 261231-scp landed on main in 32c3db2 (draft Gastos panel filters applied with Aplicar) and b213f36 (filter icon button with count badge) [VERIFIED: git log], so `FilterBar.tsx` now has the icon toggle with a count badge and a draft applied with Aplicar. Phase 3 edits the same files (summary line, `DateRangeFields` extraction, drill-down overwrite, dark classes) and starts from that post-scp state. See Open Question 1.
 
 ### Pitfall 11: Time-based tests need an injected `today`
 Fake timers do not move `Temporal.Now` (project note in STATE.md); never read the clock inside `insights.ts`; `InsightsPage` takes an optional `today` prop (like `ExpenseList`) and reads `todayIso()` once.
@@ -411,24 +411,24 @@ See Pattern 3.
 | A2 | The browser's default dark `Canvas` color differs enough from `#111827` to need a `body` background rule | Pitfall 4 | Low: worst case the rule is redundant |
 | A3 | Real-device touch taps reach the overlay rects' `onClick` the same way as the jsdom `click` (not testable here) | Pattern 3 | Medium: covered by the UI-SPEC end-of-phase iPhone Safari pass; the month `<select>` is the fallback path |
 | A4 | Month axis ends use the whole ledger (not the category-filtered rows) | Pattern 1 | Low: UI-SPEC says "first month with spending in the ledger"; wording is ambiguous but the ledger-wide reading keeps the axis stable across category changes |
-| A5 | Not lazy-loading the Resumen chunk is acceptable (adds about 117 KiB gzip to the single bundle) | Environment / Bundle | Low: optional `React.lazy` later; no behavior change |
+| A5 | Not lazy-loading the Resumen chunk is acceptable (adds about 117 KiB gzip to the single bundle) | Environment / Bundle | Confirmed by D-19 (user ruling): load up front, no lazy-loading in v1 |
 
 ## Open Questions
 
 1. **Does quick task 261231-scp land before Phase 3 execution?**
-   - What we know: UI-SPEC says Gastos "is built by quick 261231-scp" (draft + Aplicar, icon button). Today `FilterBar.tsx` is unchanged and scp is an untracked PLAN [VERIFIED: git status, file read].
-   - What's unclear: whether the user will run scp first or expects Phase 3 plans to absorb it.
-   - Recommendation: run scp first (its own plan states Resumen reuses the Aplicar pattern and forbids extracting shared components now); then Phase 3 plans start from the post-scp `FilterBar`. If not, the first Phase 3 plan must do scp's work.
+   - Settled by source [VERIFIED: git log on main]: scp landed in commits 32c3db2 (draft Gastos panel filters applied with Aplicar) and b213f36 (filter icon button with count badge), with its docs in d25d44f, all before this research commit. Phase 3 plans start from the post-scp `FilterBar`; no Phase 3 plan does scp's work.
 
 2. **Rendering of net-negative categories/months (refunds)**
    - What we know: UI-SPEC fixes "Y domain starts at 0" and "—" for non-positive denominators; real data has no refunds.
    - What's unclear: whether a negative stack segment should be clipped (default with `domain [0, 'auto']`) or clamped to 0 in chart data (which would make the chart disagree with the Total).
    - Recommendation: keep data exact and let the domain clip; add the held-out test from the UI-SPEC. Needs a user ruling only if refunds start to appear.
+   - RESOLVED (D-18): Resumen analyses spending only; there is no refund or net-negative case to design for: no refund fixtures, no refund-specific rendering or share rules and no held-out refund test.
 
 3. **Lazy-load the Resumen chunk?**
    - What we know: Recharts adds about 421 KB minified / 120 KB gzip to the bundle (measured, below); the app opens on Gastos (D-03).
    - What's unclear: whether load time matters to the user.
    - Recommendation: no lazy loading in v1 (simplicity); revisit if the phone load time bothers the user.
+   - RESOLVED (D-19): Recharts and the Resumen code load up front with the rest of the app; no lazy-loading in v1; the bundle check stays in the phase gate.
 
 ## Environment Availability
 
@@ -475,7 +475,7 @@ Measured (scratch Vite 8.4.6 builds): React-only app 218,271 B minified / 67,615
 | INS-10 | es-ES formats; Spanish copy in `es.ts`; dark tokens present in `index.css` | unit + manual | `npx vitest run tests/i18n/es.test.ts`; visual pass in both schemes (UI-SPEC backstop) | partial |
 | EXP-05 | Deferral bookkeeping: REQUIREMENTS/ROADMAP edits | review | `grep -n "EXP-05" .planning/REQUIREMENTS.md .planning/ROADMAP.md` | n/a |
 
-Cross-cutting held-out tests the UI-SPEC already requires: a refund row keeps the three views summing to one Total; a 1.234.567,89 € Total does not overflow the tiles at 343px; the real-data reconcile (`tests/domain/insights.real.test.ts`, skipped without `.private/snapshot.json`): sum of monthly buckets = sum of category totals = sum of payer totals = `ledger.totalSpentMinor` for the null filter.
+Cross-cutting held-out tests the UI-SPEC already requires (its refund-row test is dropped by D-18, spending only): a 1.234.567,89 € Total does not overflow the tiles at 343px; the real-data reconcile (`tests/domain/insights.real.test.ts`, skipped without `.private/snapshot.json`): sum of monthly buckets = sum of category totals = sum of payer totals = `ledger.totalSpentMinor` for the null filter.
 
 ### Sampling Rate
 - **Per task commit:** the single touched test file, plus `npm run lint`
