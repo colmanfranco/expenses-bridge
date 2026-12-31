@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { todayIso } from '../../../shared/clock.ts';
+import { EMPTY_FILTERS, type Filters } from '../../domain/filter.ts';
 import { EMPTY_INSIGHT_FILTERS, type InsightFilters } from '../../domain/insights.ts';
 import type { Ledger } from '../../domain/normalize.ts';
 import { es } from '../../i18n/es.ts';
 import { SegmentedControl } from '../../ui/SegmentedControl.tsx';
-import { ExpenseList } from '../expenses/ExpenseList.tsx';
+import { ExpenseList, type View } from '../expenses/ExpenseList.tsx';
 import { InsightsPage } from '../insights/InsightsPage.tsx';
 
 export type Tab = 'gastos' | 'resumen';
@@ -20,6 +21,19 @@ export function Shell({ ledger, token, today }: { ledger: Ledger; token: string;
     draft: EMPTY_INSIGHT_FILTERS,
     applied: EMPTY_INSIGHT_FILTERS,
   });
+
+  // Gastos keeps its own view and 'Todos' filters for the session (D-05); a drill-down overwrites them.
+  const [gastos, setGastos] = useState<{ view: View; filters: Filters }>({
+    view: 'month',
+    filters: EMPTY_FILTERS,
+  });
+
+  // A drill-down from Resumen (INS-09, D-04): local state only, no request and no write.
+  const drill = (filters: Filters) => {
+    setTab('gastos');
+    setGastos({ view: 'all', filters });
+    window.scrollTo({ top: 0 });
+  };
 
   // The scroll runs in the handler, not in an effect: switching tab is a user action.
   const select = (next: Tab) => {
@@ -40,7 +54,15 @@ export function Shell({ ledger, token, today }: { ledger: Ledger; token: string;
         className="flex w-full"
       />
       {tab === 'gastos' ? (
-        <ExpenseList ledger={ledger} token={token} today={todayValue} />
+        <ExpenseList
+          ledger={ledger}
+          token={token}
+          today={todayValue}
+          view={gastos.view}
+          onViewChange={(view) => setGastos((current) => ({ ...current, view }))}
+          filters={gastos.filters}
+          onFiltersChange={(filters) => setGastos((current) => ({ ...current, filters }))}
+        />
       ) : (
         <InsightsPage
           ledger={ledger}
@@ -52,6 +74,7 @@ export function Shell({ ledger, token, today }: { ledger: Ledger; token: string;
           onClear={() =>
             setSummary({ draft: EMPTY_INSIGHT_FILTERS, applied: EMPTY_INSIGHT_FILTERS })
           }
+          onDrill={drill}
           today={todayValue}
         />
       )}

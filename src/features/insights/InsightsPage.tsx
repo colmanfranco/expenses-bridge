@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
 import { categoryById, knownCategoryIds, UNCATEGORIZED_ID } from '../../domain/categories.ts';
-import { summarize } from '../../domain/filter.ts';
+import { type Filters, summarize } from '../../domain/filter.ts';
 import { numericDay } from '../../domain/format.ts';
 import {
   buildMonths,
+  categoryDrill,
   categoryTotals,
   countedRows,
   EMPTY_INSIGHT_FILTERS,
@@ -15,6 +16,7 @@ import {
 import type { Ledger } from '../../domain/normalize.ts';
 import { es } from '../../i18n/es.ts';
 import { useCategorized } from '../shell/useCategorized.ts';
+import { CategoryList } from './CategoryList.tsx';
 import { FilterBlock } from './FilterBlock.tsx';
 import { MonthlyCard } from './MonthlyCard.tsx';
 import { StatsRow } from './StatsRow.tsx';
@@ -45,6 +47,7 @@ export function InsightsPage({
   onDraft,
   onApply,
   onClear,
+  onDrill,
   today,
 }: {
   ledger: Ledger;
@@ -54,6 +57,7 @@ export function InsightsPage({
   onDraft(draft: InsightFilters): void;
   onApply(): void;
   onClear(): void;
+  onDrill(filters: Filters): void;
   today: string;
 }) {
   const { custom, rows } = useCategorized(ledger, token);
@@ -127,6 +131,11 @@ export function InsightsPage({
             yoy={yoy}
           />
           <MonthlyCard months={months} order={order} custom={custom} />
+          <CategoryList
+            totals={order}
+            custom={custom}
+            onPick={(id) => onDrill(categoryDrill(filters, id))}
+          />
         </>
       )}
     </div>

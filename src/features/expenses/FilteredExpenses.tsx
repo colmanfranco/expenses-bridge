@@ -1,7 +1,13 @@
 import { useMemo, useState } from 'react';
 import { type Category, knownCategoryIds } from '../../domain/categories.ts';
 import type { CategorizedRow } from '../../domain/categorize.ts';
-import { EMPTY_FILTERS, filterRows, isFiltering, summarize } from '../../domain/filter.ts';
+import {
+  EMPTY_FILTERS,
+  type Filters,
+  filterRows,
+  isFiltering,
+  summarize,
+} from '../../domain/filter.ts';
 import { formatEur, monthLabel } from '../../domain/format.ts';
 import { groupByMonth, sortExpenses } from '../../domain/list.ts';
 import { es } from '../../i18n/es.ts';
@@ -16,15 +22,22 @@ export function FilteredExpenses({
   rows,
   custom,
   singleMonth = false,
+  filters: controlled,
+  onFiltersChange,
   onTag,
 }: {
   rows: readonly CategorizedRow[];
   custom: readonly Category[];
   singleMonth?: boolean;
+  // Optionally controlled (the Shell keeps the Todos filters across tabs, D-05); both absent: own state.
+  filters?: Filters;
+  onFiltersChange?(filters: Filters): void;
   onTag(row: CategorizedRow): void;
 }) {
   // Search and filters are plain state of the list: never persisted, reset on reload (D-07).
-  const [chosenFilters, setFilters] = useState(EMPTY_FILTERS);
+  const [ownFilters, setOwnFilters] = useState(EMPTY_FILTERS);
+  const chosenFilters = controlled ?? ownFilters;
+  const setFilters = onFiltersChange ?? setOwnFilters;
   const known = useMemo(() => knownCategoryIds(custom), [custom]);
   // A chosen category can disappear (deleted on the Categorías screen). The select has no option
   // for it and shows the default, so it counts as unset: derived here, never synced into state.
@@ -56,7 +69,7 @@ export function FilteredExpenses({
           <button
             type="button"
             onClick={() => setFilters(EMPTY_FILTERS)}
-            className="min-h-11 rounded border border-gray-300 px-3 text-sm font-semibold"
+            className="min-h-11 cursor-pointer rounded border border-gray-300 px-3 text-sm font-semibold motion-safe:transition-colors hover:bg-gray-100 active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             {es.clearFilters}
           </button>
@@ -70,7 +83,7 @@ export function FilteredExpenses({
       ) : (
         groupByMonth(visible).map((group) => (
           <section key={group.month}>
-            <h2 className="sticky top-0 border-b border-gray-200 bg-white py-1 font-semibold">
+            <h2 className="sticky top-0 border-b border-gray-200 bg-surface py-1 font-semibold">
               {`${monthLabel(group.month)} · ${formatEur(group.totalMinor)}`}
             </h2>
             <ul>

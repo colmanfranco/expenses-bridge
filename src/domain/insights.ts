@@ -1,5 +1,5 @@
 import type { CategorizedRow } from './categorize.ts';
-import { filterRows, type Period } from './filter.ts';
+import { type Filters, filterRows, type Period } from './filter.ts';
 
 // Pure aggregation behind Resumen (Phase 3). Every figure of the page comes from one counted row
 // set, so the monthly, category and payer views add up to the same total to the cent (D-08).
@@ -132,6 +132,13 @@ export function categoryTotals(
         b.totalMinor - a.totalMinor ||
         (a.categoryId < b.categoryId ? -1 : a.categoryId > b.categoryId ? 1 : 0),
     );
+}
+
+// The Gastos filters a category row in Resumen opens (INS-09, D-04): that category plus the applied
+// Desde / Hasta and an empty search. A new object, so it overwrites whatever Gastos had and never
+// aliases the Resumen state; the caller passes the applied filters, never a draft.
+export function categoryDrill(applied: InsightFilters, categoryId: string): Filters {
+  return { query: '', categoryId, period: applied.period };
 }
 
 // Why a stat cannot be computed; the UI turns each reason into its own sentence.

@@ -211,6 +211,7 @@ export const es = {
   tabExpenses: 'Gastos',
   tabSummary: 'Resumen',
   monthlyTitle: 'Gasto por mes',
+  categoryTitle: 'Gasto por categoría',
   monthlyChartLabel: (n: number, first: string, last: string, total: string) =>
     `Gasto por mes: ${n === 1 ? '1 mes' : `${n} meses`}, de ${first} a ${last}, ${total}`,
   summaryFiltersLegend: 'Filtros del resumen',

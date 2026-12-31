@@ -50,6 +50,7 @@ function page(ledger: Ledger, filters: InsightFilters = EMPTY_INSIGHT_FILTERS) {
       onDraft={() => {}}
       onApply={() => {}}
       onClear={() => {}}
+      onDrill={() => {}}
       today={TODAY}
     />
   );

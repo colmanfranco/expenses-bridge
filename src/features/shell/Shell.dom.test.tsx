@@ -91,3 +91,82 @@ describe('Gastos | Resumen tabs (tracer: INS-01, D-03)', () => {
     expect(api.puts).toHaveLength(0);
   });
 });
+
+const drillLedger = inline([
+  entry('f1', '2026-10-05', '-40.00', 'FOOD_AND_DRINK'),
+  entry('f2', '2026-11-10', '-20.00', 'FOOD_AND_DRINK'),
+  entry('g1', '2026-11-12', '-30.00', 'GROCERIES'),
+  entry('f3', '2026-12-02', '-10.00', 'FOOD_AND_DRINK'),
+]);
+
+const listedNames = () => screen.queryAllByText(/^Gasto [a-z]\d$/).map((node) => node.textContent);
+
+// Gastos -> 'Todos' -> a search that leaves one row, so Gastos has a filter of its own.
+function searchInGastos(text: string) {
+  fireEvent.click(screen.getByRole('radio', { name: 'Todos' }));
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar por nombre' }), {
+    target: { value: text },
+  });
+}
+
+function resumenWithAppliedDesde(from: string) {
+  fireEvent.click(screen.getByRole('radio', { name: 'Resumen' }));
+  fireEvent.change(screen.getByLabelText('Desde'), { target: { value: from } });
+  fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
+}
+
+const categoryRow = (label: string) =>
+  screen.getByRole('button', { name: new RegExp(`^${label}`) });
+
+describe('drill-down from Gasto por categoría (tracer: INS-09, D-04, D-05)', () => {
+  it('opens Gastos Todos filtered to the category and the applied dates, overwriting earlier filters and ignoring the draft', () => {
+    render(<Shell ledger={drillLedger} token={TOKEN} today={TODAY} />);
+    searchInGastos('g1');
+    fireEvent.click(screen.getByRole('radio', { name: 'Resumen' }));
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-11-01' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
+    // An unapplied draft must not leak into the drill-down.
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-12-01' } });
+
+    fireEvent.click(categoryRow('Comida y bebida'));
+
+    expect(screen.getByRole('radio', { name: 'Gastos' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Todos' })).toBeChecked();
+    expect(screen.getByRole('searchbox', { name: 'Buscar por nombre' })).toHaveValue('');
+    fireEvent.click(screen.getByRole('button', { name: /^Filtros/ }));
+    expect(screen.getByLabelText('Categoría')).toHaveValue('FOOD_AND_DRINK');
+    expect(screen.getByLabelText('Desde')).toHaveValue('2026-11-01');
+    expect(screen.getByLabelText('Hasta')).toHaveValue('');
+    // 2026-10-05 is before the applied Desde and g1 has another category.
+    expect(listedNames()).toEqual(['Gasto f3', 'Gasto f2']);
+  });
+
+  it('keeps the Gastos view and filters across a tab switch', () => {
+    render(<Shell ledger={drillLedger} token={TOKEN} today={TODAY} />);
+    resumenWithAppliedDesde('2026-11-01');
+    fireEvent.click(categoryRow('Comida y bebida'));
+    expect(listedNames()).toEqual(['Gasto f3', 'Gasto f2']);
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Resumen' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Gastos' }));
+
+    expect(screen.getByRole('radio', { name: 'Todos' })).toBeChecked();
+    expect(listedNames()).toEqual(['Gasto f3', 'Gasto f2']);
+  });
+
+  it('makes no request and no write on a drill-down', async () => {
+    const api = installTricountApi({ snapshot });
+    renderApp(snapshot);
+    await screen.findByRole('radio', { name: 'Gastos' });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const calls = api.upstreamCalls().length;
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Resumen' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Compras/ }));
+    expect(screen.getByRole('radio', { name: 'Todos' })).toBeChecked();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(api.upstreamCalls()).toHaveLength(calls);
+    expect(api.puts).toHaveLength(0);
+  });
+});

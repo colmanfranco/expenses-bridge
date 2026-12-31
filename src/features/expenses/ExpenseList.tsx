@@ -3,28 +3,22 @@ import { todayIso } from '../../../shared/clock.ts';
 import { type Category, categoryById, UNCATEGORIZED_ID } from '../../domain/categories.ts';
 import {
   type CategorizedRow,
-  categorizeRows,
   keepsCustomText,
-  pendingSuggestions,
   scopeCount,
   storedCategoryId,
   writeSetForName,
 } from '../../domain/categorize.ts';
+import type { Filters } from '../../domain/filter.ts';
 import { monthLabel } from '../../domain/format.ts';
 import { dataYears, defaultYear, monthsOfYear } from '../../domain/list.ts';
 import { labelKey } from '../../domain/names.ts';
 import { type Ledger, normalize } from '../../domain/normalize.ts';
-import {
-  categorizeWithDerived,
-  deriveCustomCategories,
-  mergeCustomCategories,
-  paletteFor,
-  toTricount,
-} from '../../domain/tricountCategory.ts';
+import { categorizeWithDerived, paletteFor, toTricount } from '../../domain/tricountCategory.ts';
 import { es } from '../../i18n/es.ts';
 import { useTags, useTagsStore } from '../../state/tagsStore.ts';
 import { SegmentedControl } from '../../ui/SegmentedControl.tsx';
 import { Sheet } from '../../ui/Sheet.tsx';
+import { useCategorized } from '../shell/useCategorized.ts';
 import { useCategoryWrites } from '../writes/CategoryWrites.tsx';
 import { CategorySheet } from './CategorySheet.tsx';
 import { FilteredExpenses } from './FilteredExpenses.tsx';
@@ -39,20 +33,32 @@ function newCategory(label: string): Category {
   return { id: `cus:${crypto.randomUUID()}`, label, color: paletteFor(labelKey(label)) };
 }
 
-type View = 'month' | 'all';
+export type View = 'month' | 'all';
 
 // `today` is injected by tests; otherwise the clock is read once on mount. It picks the year Por mes opens on.
 export function ExpenseList({
   ledger,
   token,
   today,
+  view: controlledView,
+  onViewChange,
+  filters,
+  onFiltersChange,
 }: {
   ledger: Ledger;
   token: string;
   today?: string;
+  // Optionally controlled by the Shell so a drill-down from Resumen can set them and they survive a
+  // tab switch (D-05). Absent: the list keeps its own state. `filters` belong to the 'Todos' list.
+  view?: View;
+  onViewChange?(view: View): void;
+  filters?: Filters;
+  onFiltersChange?(filters: Filters): void;
 }) {
   // Plain state: the view, the year and the open month are never persisted.
-  const [view, setView] = useState<View>('month');
+  const [ownView, setOwnView] = useState<View>('month');
+  const view = controlledView ?? ownView;
+  const setView = onViewChange ?? setOwnView;
   const [chosenYear, setChosenYear] = useState<number | null>(null);
   const [openMonth, setOpenMonth] = useState<string | null>(null);
   const [todayValue] = useState(() => today ?? todayIso());
@@ -68,16 +74,8 @@ export function ExpenseList({
   const [target, setTarget] = useState<CategorizedRow | null>(null);
   // Tricount's own custom text first, then the categories only this device knows (D-11): derived on
   // every render, never stored. Every picker, label lookup and resolver below reads this one list.
-  const custom = useMemo(
-    () => mergeCustomCategories(deriveCustomCategories(ledger.rows), tags.customCategories),
-    [ledger.rows, tags.customCategories],
-  );
-  const rows = useMemo(
-    () => categorizeRows(ledger.rows, { customCategories: custom }),
-    [ledger.rows, custom],
-  );
-  // Derived over every row: the strip ignores any filter and nothing here is stored (D-12).
-  const pending = useMemo(() => pendingSuggestions(rows), [rows]);
+  // The strip's `pending` ignores any filter and nothing here is stored (D-12).
+  const { custom, rows, pending } = useCategorized(ledger, token);
   const years = useMemo(() => dataYears(ledger.rows), [ledger.rows]);
   // A refresh that drops the chosen year falls back to the default without syncing state.
   const year =
@@ -171,7 +169,13 @@ export function ExpenseList({
         className="flex w-full"
       />
       {view === 'all' ? (
-        <FilteredExpenses rows={rows} custom={custom} onTag={setTarget} />
+        <FilteredExpenses
+          rows={rows}
+          custom={custom}
+          filters={filters}
+          onFiltersChange={onFiltersChange}
+          onTag={setTarget}
+        />
       ) : (
         <MonthGrid
           year={year}

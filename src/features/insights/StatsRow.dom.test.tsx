@@ -50,6 +50,7 @@ function page(ledger: Ledger, filters: InsightFilters = EMPTY_INSIGHT_FILTERS) {
       onDraft={() => {}}
       onApply={() => {}}
       onClear={() => {}}
+      onDrill={() => {}}
       today={TODAY}
     />
   );
@@ -208,7 +209,8 @@ describe('plain ink deltas (prohibition)', () => {
     );
     const value = tile('Último mes vs anterior').getByText('+25 %');
     expect(value.className).not.toMatch(/(text|bg)-(green|red|emerald|rose)-/);
-    expect(container.querySelector('svg:not(.recharts-surface)')).toBeNull();
+    // The chevrons of the Gasto por categoría buttons are not delta arrows.
+    expect(container.querySelector('svg:not(.recharts-surface):not(button svg)')).toBeNull();
     expect(value.textContent).not.toMatch(/[↑↓▲▼]/);
   });
 });
