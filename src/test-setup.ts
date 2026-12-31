@@ -22,3 +22,14 @@ globalThis.AnimationEvent ??= class AnimationEvent extends Event {
     this.pseudoElement = init.pseudoElement ?? '';
   }
 } as typeof AnimationEvent;
+
+// jsdom 31 has no ResizeObserver, which responsive Recharts charts construct on mount. A no-op
+// keeps them rendering at their fallback width (RESEARCH Pitfall 6).
+globalThis.ResizeObserver ??= class ResizeObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
+// jsdom's window.scrollTo only logs "not implemented"; a no-op keeps the output clean and lets tests spy on it.
+window.scrollTo = () => {};

@@ -4,10 +4,10 @@ import { useSnapshot } from './data/useSnapshot.ts';
 import { formatAge } from './domain/format.ts';
 import { normalize } from './domain/normalize.ts';
 import { CategoriesScreen } from './features/categories/CategoriesScreen.tsx';
-import { ExpenseList } from './features/expenses/ExpenseList.tsx';
 import { Header } from './features/expenses/Header.tsx';
 import { StaleBanner } from './features/expenses/StaleBanner.tsx';
 import { PasteBox } from './features/setup/PasteBox.tsx';
+import { Shell } from './features/shell/Shell.tsx';
 import { CategoryWritesProvider } from './features/writes/CategoryWrites.tsx';
 import { errorMessage, es } from './i18n/es.ts';
 import { useAppStore } from './state/appStore.ts';
@@ -109,7 +109,7 @@ export function App() {
         />
       )}
       <CategoryWritesProvider key={token} token={token}>
-        <ExpenseList ledger={ledger} token={token} />
+        <Shell ledger={ledger} token={token} />
         {categoriesOpen && (
           <CategoriesScreen
             token={token}

@@ -206,4 +206,11 @@ export const es = {
   renameTitle: (name: string) => `Cambiar el nombre a «${name}»`,
   confirmRename: 'Cambiar nombre',
   keepName: 'Mantener nombre',
+  // Resumen (Phase 3)
+  sectionLegend: 'Sección',
+  tabExpenses: 'Gastos',
+  tabSummary: 'Resumen',
+  monthlyTitle: 'Gasto por mes',
+  monthlyChartLabel: (n: number, first: string, last: string, total: string) =>
+    `Gasto por mes: ${n === 1 ? '1 mes' : `${n} meses`}, de ${first} a ${last}, ${total}`,
 };
