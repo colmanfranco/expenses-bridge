@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: "02.1"
 current_phase_name: Sync tags to Tricount
 status: executing
-stopped_at: Completed 02.1-14-PLAN.md
-last_updated: "2026-12-31T09:59:36.158Z"
+stopped_at: Completed 02.1-18-PLAN.md
+last_updated: "2026-12-31T10:50:32.593Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 02.1 execution started
-state_head: b9c3a9b868d7b42e8588a25bcac1c709e02edc6f
+state_head: ea1310c356b7c0a35b41b90ca7ac7e76f7279c3e
 progress:
   total_phases: 4
   completed_phases: 1
-  total_plans: 40
-  completed_plans: 40
+  total_plans: 41
+  completed_plans: 41
   percent: 75
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-30)
 ## Current Position
 
 Phase: 02.1 (Sync tags to Tricount) — EXECUTING
-Plan: 16 of 17 (next open in wave order; 02.1-16 and 02.1-17 already done)
+Plan: 17 of 17 (next open in wave order; 02.1-16 and 02.1-17 already done)
 Status: In progress
 Last activity: 2026-12-30 — Phase 02.1 execution started
 
@@ -97,6 +97,7 @@ Also planned: Phase 02.1 (Sync tags to Tricount) — 17 plans
 | Phase 02.1 P12 | 5 min | 2 tasks | 9 files |
 | Phase 02.1 P13 | 15 min | 2 tasks | 5 files |
 | Phase 02.1 P14 | 12min | 2 tasks | 9 files |
+| Phase 02.1 P18 | 10min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -165,6 +166,7 @@ Recent decisions affecting current work:
 - [Phase 02.1]: 02.1-12: category form is name-only; a custom category's color is always paletteFor(labelKey(label)) (create and rename); schema v1 still stores that color
 - [Phase 02.1]: 02.1-13: DeleteDialog counts the expenses Tricount stores as the category (stored), not usage, so the shown count equals the writes; a device-only copy with the same labelKey is renamed or deleted with the derived category
 - [Phase 02.1]: 02.1-14: the WR-03 load-back case drops the '__proto__' row because no writer is left to produce that key; backup keys use the shared fnv1a with the same value, pinned by a test
+- [Phase 02.1]: 02.1-18: confirmed writes are laid over every loaded snapshot for 30 s (WR-02); failed single writes roll back to the last Tricount-confirmed value (WR-05); an empty re-plan is a completed run (WR-06)
 
 ### Pending Todos
 
@@ -203,6 +205,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-31T09:59:36.030Z
-Stopped at: Completed 02.1-14-PLAN.md
+Last session: 2026-12-31T10:50:32.348Z
+Stopped at: Completed 02.1-18-PLAN.md
 Resume file: None
