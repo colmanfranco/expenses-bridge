@@ -135,6 +135,8 @@ export function CategoryWritesProvider({
     if (!snapshot) return;
     const items = request.plan(snapshot);
     if (items.length === 0) return;
+    // Only one paced loop may exist: a new run stops any earlier one before it starts.
+    running.current?.controller.abort();
     setBulk({ title: request.title, total: items.length, processed: 0, result: null });
     void runItems(items, request);
   };
