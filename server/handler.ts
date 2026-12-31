@@ -1,4 +1,9 @@
-import { categoryWriteSchema, patchSnapshotEntry } from '../shared/categoryWrite.ts';
+import {
+  categoryWriteSchema,
+  MAX_WRITE_BODY_BYTES,
+  patchSnapshotEntry,
+  WRITE_LOCKOUT_MS,
+} from '../shared/categoryWrite.ts';
 import { nowMs, toIsoInstant } from '../shared/clock.ts';
 import type { ErrorCode, Snapshot } from '../shared/snapshot.ts';
 import { isValidToken } from '../shared/token.ts';
@@ -89,6 +94,13 @@ export function createProxy(deps: ProxyDeps) {
   const cache = new Map<string, { atMs: number; promise: Promise<Snapshot> }>();
   // Entry uuid -> integer id, rebuilt from the raw registry on every read. It never leaves memory.
   const indexes = new Map<string, { atMs: number; index: EntryIndex }>();
+  // After any 429 every write fails fast until this instant (D-17). Per instance, never retried.
+  let lockedUntilMs = 0;
+
+  function failWith(failure: ProxyFailure): Response {
+    if (failure.code === 'UPSTREAM_RATE_LIMITED') lockedUntilMs = now() + WRITE_LOCKOUT_MS;
+    return fail(failure.httpStatus, failure.code, failure.upstreamStatus);
+  }
 
   async function load(token: string, creds: Credentials): Promise<Snapshot> {
     sessions ??= createSessionManager(creds, deps.fetch, now);
@@ -146,19 +158,36 @@ export function createProxy(deps: ProxyDeps) {
     } catch (error) {
       const failure =
         error instanceof ProxyFailure ? error : new ProxyFailure(503, 'UPSTREAM_UNAVAILABLE');
-      return fail(failure.httpStatus, failure.code, failure.upstreamStatus);
+      return failWith(failure);
     }
   }
 
+  // Gate order (D-15): every refusal below happens before any upstream call.
   async function handleWrite(request: Request): Promise<Response> {
     // The token travels in the body, so a query string is never valid on a write.
     if ([...new URL(request.url).searchParams.keys()].length > 0) {
       return fail(400, 'INVALID_REQUEST');
     }
 
+    // A cross-site browser must preflight a non-simple content type, and no CORS allow header is ever
+    // sent, so the preflight fails; Sec-Fetch-Site then closes the same-site gap.
+    const mediaType = (request.headers.get('content-type') ?? '')
+      .split(';')[0]
+      ?.trim()
+      .toLowerCase();
+    if (mediaType !== 'application/json') return fail(415, 'UNSUPPORTED_MEDIA_TYPE');
+    const site = request.headers.get('sec-fetch-site');
+    if (site !== null && site !== 'same-origin' && site !== 'none') {
+      return fail(403, 'CROSS_SITE_REQUEST');
+    }
+
+    const text = await request.text();
+    if (new TextEncoder().encode(text).length > MAX_WRITE_BODY_BYTES) {
+      return fail(413, 'INVALID_REQUEST');
+    }
     let body: unknown;
     try {
-      body = JSON.parse(await request.text());
+      body = JSON.parse(text);
     } catch {
       return fail(400, 'INVALID_REQUEST');
     }
@@ -174,23 +203,51 @@ export function createProxy(deps: ProxyDeps) {
     const creds = readCredentials(deps.env);
     if (creds === null) return fail(500, 'PROXY_NOT_CONFIGURED');
 
+    if (now() < lockedUntilMs) {
+      return fail(503, 'UPSTREAM_RATE_LIMITED', undefined, {
+        'Retry-After': String(Math.ceil((lockedUntilMs - now()) / 1000)),
+      });
+    }
+
     try {
+      // The index is reloaded when it is missing or older than INDEX_TTL_MS, and an unknown uuid
+      // reloads it at most once per SNAPSHOT_TTL_MS, so repeated bad uuids cannot hammer Tricount.
       let known = indexes.get(token);
-      if (known === undefined || now() - known.atMs >= INDEX_TTL_MS) {
+      let entry = known?.index.entries.get(entryId);
+      if (
+        known === undefined ||
+        now() - known.atMs >= INDEX_TTL_MS ||
+        (entry === undefined && now() - known.atMs >= SNAPSHOT_TTL_MS)
+      ) {
         await snapshotFor(token, creds, true);
         known = indexes.get(token);
+        entry = known?.index.entries.get(entryId);
       }
-      const entry = known?.index.entries.get(entryId);
-      if (known === undefined || entry === undefined)
+      if (known === undefined || entry === undefined) {
         throw new ProxyFailure(404, 'ENTRY_NOT_FOUND');
+      }
+      // Unknown-status NORMAL entries and SETTLED ones are written: 02.1-SPIKE.md reads
+      // `SETTLED write: unmeasured`, so an upstream refusal surfaces through classify (RESEARCH A8).
+      if (entry.type !== 'NORMAL' || entry.status === 'INACTIVE') {
+        throw new ProxyFailure(409, 'ENTRY_NOT_WRITABLE');
+      }
 
       sessions ??= createSessionManager(creds, deps.fetch, now);
       const manager = sessions;
-      const session = await step('login', () => manager.get());
       const ids = { registryId: known.index.registryId, entryId: entry.id };
-      await step('write', () =>
-        putRegistryEntry(session, creds, deps.fetch, ids, { category, categoryCustom }),
-      );
+      const put = (session: Awaited<ReturnType<typeof manager.get>>) =>
+        step('write', () =>
+          putRegistryEntry(session, creds, deps.fetch, ids, { category, categoryCustom }),
+        );
+
+      const session = await step('login', () => manager.get());
+      try {
+        await put(session);
+      } catch (error) {
+        // 401/403 on the write: log in again exactly once and retry exactly once, never loop.
+        if (!(error instanceof ProxyFailure) || error.code !== 'UPSTREAM_AUTH') throw error;
+        await put(await step('login', () => manager.refresh()));
+      }
 
       // Write-through: the cached snapshot shows the new category without another registry read.
       const cached = cache.get(token);
@@ -198,11 +255,12 @@ export function createProxy(deps: ProxyDeps) {
         cached.promise = cached.promise.then((snapshot) =>
           patchSnapshotEntry(snapshot, entryId, { category, categoryCustom }),
         );
+        // A read still in flight may reject later; its readers handle that, this chain must not leak it.
+        cached.promise.catch(() => {});
       }
       return json(200, { ok: true });
     } catch (error) {
-      const failure = classify('write', error);
-      return fail(failure.httpStatus, failure.code, failure.upstreamStatus);
+      return failWith(classify('write', error));
     }
   }
 

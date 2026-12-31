@@ -422,7 +422,7 @@ describe('category write hardening', () => {
       for (const [handlers, body, headers] of scenarios) {
         errorSpy.mockClear();
         const response = await setup(handlers).post(body, headers);
-        const logged = errorSpy.mock.calls.map((args) => args.join(' ')).join('\n');
+        const logged = errorSpy.mock.calls.map((args: unknown[]) => args.join(' ')).join('\n');
         const haystack = `${await response.text()}\n${[...response.headers].join('\n')}\n${logged}`;
         for (const secret of LEAKABLE) expect(haystack).not.toContain(secret);
         const names: string[] = [];

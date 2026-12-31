@@ -18,7 +18,7 @@ type SmokeOptions = {
 
 type Case = {
   name: string;
-  method: 'GET' | 'POST';
+  method: 'GET' | 'PUT';
   query: string;
   expectStatus?: number;
   expectCode?: string;
@@ -36,8 +36,8 @@ export async function runSmoke(opts: SmokeOptions): Promise<boolean> {
 
   const cases: Case[] = [
     {
-      name: 'POST',
-      method: 'POST',
+      name: 'PUT',
+      method: 'PUT',
       query: `?token=${token}`,
       expectStatus: 405,
       expectCode: 'METHOD_NOT_ALLOWED',
