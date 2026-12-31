@@ -133,3 +133,32 @@ export function categoryTotals(
         (a.categoryId < b.categoryId ? -1 : a.categoryId > b.categoryId ? 1 : 0),
     );
 }
+
+// Why a stat cannot be computed; the UI turns each reason into its own sentence.
+export type Unavailable = {
+  kind: 'na';
+  reason: 'noFullMonth' | 'needTwoMonths' | 'previousZero' | 'noPriorYear';
+};
+
+// Average and median over the full months only (running and cut months never enter, D-14). A full
+// month with no spending is a real month. Rounded once, to the cent; an even count takes the mean of
+// the middle two.
+export function monthStats(months: readonly MonthBucket[]): {
+  fullCount: number;
+  averageMinor: number | null;
+  medianMinor: number | null;
+} {
+  const totals = months
+    .filter((bucket) => bucket.status === 'full')
+    .map((bucket) => bucket.totalMinor)
+    .sort((a, b) => a - b);
+  const fullCount = totals.length;
+  if (fullCount === 0) return { fullCount, averageMinor: null, medianMinor: null };
+  const sum = totals.reduce((acc, total) => acc + total, 0);
+  const middle = fullCount >> 1;
+  const medianMinor =
+    fullCount % 2 === 1
+      ? (totals[middle] ?? 0)
+      : Math.round(((totals[middle - 1] ?? 0) + (totals[middle] ?? 0)) / 2);
+  return { fullCount, averageMinor: Math.round(sum / fullCount), medianMinor };
+}

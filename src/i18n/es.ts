@@ -217,4 +217,12 @@ export const es = {
   monthRunning: (month: string) => `${month} está en curso.`,
   monthCut: (month: string) => `${month} queda recortado por las fechas elegidas.`,
   fadedMonthsNote: 'Los meses tenues no cuentan en el promedio ni en la mediana.',
+  statTotal: 'Total',
+  statCount: (n: number) => (n === 1 ? '1 gasto' : `${n} gastos`),
+  statAverage: 'Promedio mensual',
+  fullMonths: (k: number) => (k === 1 ? '1 mes completo' : `${k} meses completos`),
+  statMedian: 'Mediana mensual',
+  medianOf: (k: number) => (k === 1 ? 'de 1 mes completo' : `de ${k} meses completos`),
+  notAvailable: '—',
+  naNoFullMonth: 'aún no hay un mes completo',
 };
