@@ -8,7 +8,7 @@ Capability surface of the unofficial Tricount API (upstream `API.md`) against th
 | device-token login (POST session-registry-installation with device token) | INTEGRATE | Proxy session login, unchanged from Phase 1; reused by the write route |
 | registry read (GET registry by share token) | INTEGRATE | Proxy read path, plus the server-side entry index the write route uses |
 | entry category edit (PUT registry-entry, category and category_custom only) | INTEGRATE | The phase's write path (D-15, SYNC-07); plans 02.1-01, 02.1-03 |
-| registry-synchronization (join a tricount) | OPT-OUT | One-way: spike on a throwaway tricount only (02.1-01/02); production join only on the go-bulk-join ruling at the 02.1-02 checkpoint, carried out once by the user-run script of 02.1-17 (retired on every other ruling), never by the proxy |
+| registry-synchronization (join a tricount) | OPT-OUT | One-way: spike on a throwaway tricount only (02.1-01/02); production join only via the user-run script of 02.1-17 after the go-bulk-join ruling, never by the proxy |
 | create tricount | OPT-OUT | D-15: the app never creates tricounts; reading and categorizing an existing one is the whole scope |
 | update tricount settings or title | OPT-OUT | D-15: only expense categories are written; tricount settings stay as the Tricount app sets them |
 | delete tricount | OPT-OUT | D-15: destructive and out of scope; the proxy forwards no arbitrary method or path |
