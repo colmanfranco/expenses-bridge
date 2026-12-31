@@ -86,3 +86,132 @@ describe('Total, Promedio mensual and Mediana mensual', () => {
     }
   });
 });
+
+describe('Último mes vs anterior', () => {
+  it('shows the signed change of the latest full month over the one before', () => {
+    render(
+      page(
+        inline([
+          entry('a', '2026-10-05', '-400.00'),
+          entry('b', '2026-11-05', '-500.00'),
+          entry('c', '2026-12-02', '-50.00'),
+        ]),
+      ),
+    );
+    expect(tile('Último mes vs anterior').getByText('+25 %')).toBeInTheDocument();
+    expect(tile('Último mes vs anterior').getByText('noviembre vs octubre')).toBeInTheDocument();
+  });
+
+  it('signs a drop and prints a plain zero', () => {
+    const { unmount } = render(
+      page(inline([entry('a', '2026-10-05', '-400.00'), entry('b', '2026-11-05', '-300.00')])),
+    );
+    expect(tile('Último mes vs anterior').getByText('-25 %')).toBeInTheDocument();
+    unmount();
+    render(
+      page(inline([entry('a', '2026-10-05', '-400.00'), entry('b', '2026-11-05', '-400.00')])),
+    );
+    expect(tile('Último mes vs anterior').getByText('0 %')).toBeInTheDocument();
+  });
+
+  it('needs two full months: one full month still gives the average and the median', () => {
+    render(page(inline([entry('a', '2026-11-05', '-400.00'), entry('b', '2026-12-02', '-50.00')])));
+    expect(tile('Último mes vs anterior').getByText('—')).toBeInTheDocument();
+    expect(
+      tile('Último mes vs anterior').getByText('hacen falta 2 meses completos'),
+    ).toBeInTheDocument();
+    expect(tile('Promedio mensual').getByText('400,00 €')).toBeInTheDocument();
+    expect(tile('Promedio mensual').getByText('1 mes completo')).toBeInTheDocument();
+    expect(tile('Mediana mensual').getByText('400,00 €')).toBeInTheDocument();
+    expect(tile('Mediana mensual').getByText('de 1 mes completo')).toBeInTheDocument();
+  });
+
+  it('says there was no spending the month before', () => {
+    render(
+      page(inline([entry('a', '2026-09-05', '-400.00'), entry('b', '2026-11-05', '-500.00')])),
+    );
+    expect(tile('Último mes vs anterior').getByText('—')).toBeInTheDocument();
+    expect(
+      tile('Último mes vs anterior').getByText('sin gasto el mes anterior'),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('Año anterior', () => {
+  it('compares the period with the same months of the year before', () => {
+    const ledger = inline([
+      entry('a', '2025-09-05', '-100.00'),
+      entry('b', '2025-10-05', '-100.00'),
+      entry('c', '2026-09-05', '-150.00'),
+      entry('d', '2026-10-05', '-150.00'),
+    ]);
+    render(page(ledger, { categoryId: null, period: { from: '2026-09-01', to: '2026-10-31' } }));
+    expect(tile('Año anterior').getByText('+50 %')).toBeInTheDocument();
+    expect(tile('Año anterior').getByText('vs mismo periodo 2025')).toBeInTheDocument();
+  });
+
+  it('names the months when the period spans two years', () => {
+    const ledger = inline([
+      ...['2024-11', '2024-12', '2025-01', '2025-02'].map((month) =>
+        entry(`o-${month}`, `${month}-05`, '-100.00'),
+      ),
+      ...['2025-11', '2025-12', '2026-01', '2026-02'].map((month) =>
+        entry(`n-${month}`, `${month}-05`, '-150.00'),
+      ),
+    ]);
+    render(page(ledger, { categoryId: null, period: { from: '2025-11-01', to: '2026-02-28' } }));
+    expect(tile('Año anterior').getByText('+50 %')).toBeInTheDocument();
+    expect(tile('Año anterior').getByText('vs nov 24–feb 25')).toBeInTheDocument();
+  });
+
+  it('compares only the months that have a counterpart and says how many', () => {
+    const ledger = inline([
+      entry('a', '2025-09-05', '-100.00'),
+      entry('b', '2025-10-05', '-100.00'),
+      entry('c', '2025-11-05', '-100.00'),
+      ...['2026-08', '2026-09', '2026-10', '2026-11'].map((month) =>
+        entry(`n-${month}`, `${month}-05`, '-150.00'),
+      ),
+    ]);
+    render(page(ledger, { categoryId: null, period: { from: '2026-08-01', to: '2026-11-30' } }));
+    expect(tile('Año anterior').getByText('+50 %')).toBeInTheDocument();
+    expect(
+      tile('Año anterior').getByText('vs mismo periodo 2025 · solo 3 meses comparables'),
+    ).toBeInTheDocument();
+  });
+
+  it('says there is no data from the year before, and the other tiles still show', () => {
+    render(
+      page(inline([entry('a', '2026-10-05', '-400.00'), entry('b', '2026-11-05', '-500.00')])),
+    );
+    expect(tile('Año anterior').getByText('—')).toBeInTheDocument();
+    expect(tile('Año anterior').getByText('sin datos del año anterior')).toBeInTheDocument();
+    expect(tile('Promedio mensual').getByText('450,00 €')).toBeInTheDocument();
+  });
+});
+
+describe('plain ink deltas (prohibition)', () => {
+  it('carries no green, red or arrow on a delta', () => {
+    const { container } = render(
+      page(inline([entry('a', '2026-10-05', '-400.00'), entry('b', '2026-11-05', '-500.00')])),
+    );
+    const value = tile('Último mes vs anterior').getByText('+25 %');
+    expect(value.className).not.toMatch(/(text|bg)-(green|red|emerald|rose)-/);
+    expect(container.querySelector('svg:not(.recharts-surface)')).toBeNull();
+    expect(value.textContent).not.toMatch(/[↑↓▲▼]/);
+  });
+});
+
+describe('long figures (held out)', () => {
+  const LONG_TOTAL_MINOR = 123456789;
+
+  it('wraps a Total of 1.234.567,89 € inside its tile instead of overflowing it', () => {
+    render(page(inline([entry('a', '2026-10-05', `-${(LONG_TOTAL_MINOR / 100).toFixed(2)}`)])));
+    const value = screen.getByText('1.234.567,89 €');
+    expect(value.className).toContain('wrap-break-word');
+    expect(value.className).not.toMatch(/whitespace-nowrap|truncate/);
+    const tileElement = value.parentElement;
+    expect(tileElement?.className).toContain('min-w-0');
+    expect(tileElement?.className).not.toMatch(/whitespace-nowrap|truncate/);
+  });
+});
