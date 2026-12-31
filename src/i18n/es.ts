@@ -18,6 +18,8 @@ const messages: Record<string, string> = {
   UPSTREAM_AUTH:
     'Tricount ha rechazado las credenciales del servidor. Hay que registrar una instalación nueva (npm run register) y actualizar las variables en Vercel.',
   UPSTREAM_UNAVAILABLE: 'Tricount no responde ahora mismo. Inténtalo de nuevo en un rato.',
+  WRITE_REFUSED:
+    'Tricount ha rechazado el cambio y no se ha guardado. Pulsa Actualizar e inténtalo de nuevo: puede que el gasto se haya borrado o cambiado en Tricount.',
   INVALID_REQUEST:
     'La app ha enviado un cambio que el servidor no acepta. Recarga la página e inténtalo de nuevo.',
   UNSUPPORTED_MEDIA_TYPE:

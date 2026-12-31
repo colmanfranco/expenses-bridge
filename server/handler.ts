@@ -54,6 +54,10 @@ function classify(phase: 'login' | 'registry' | 'write', error: unknown): ProxyF
   ) {
     return new ProxyFailure(502, 'UPSTREAM_AUTH', upstreamStatus);
   }
+  // A PUT answered 404: the entry is gone upstream (or the installation has not joined the tricount).
+  if (phase === 'write' && upstreamStatus === 404) {
+    return new ProxyFailure(502, 'WRITE_REFUSED', 404);
+  }
   return new ProxyFailure(503, 'UPSTREAM_UNAVAILABLE', upstreamStatus);
 }
 
@@ -268,7 +272,17 @@ export function createProxy(deps: ProxyDeps) {
       } catch (error) {
         // 401/403 on the write: log in again exactly once and retry exactly once, never loop.
         if (!(error instanceof ProxyFailure) || error.code !== 'UPSTREAM_AUTH') throw error;
-        await put(await step('login', () => manager.refresh()));
+        const retrySession = await step('login', () => manager.refresh());
+        try {
+          await put(retrySession);
+        } catch (retryError) {
+          // Still refused after a fresh login: the credentials work (reads do), so this is the write
+          // itself being refused, and "register a new installation" would be the wrong remedy.
+          if (retryError instanceof ProxyFailure && retryError.code === 'UPSTREAM_AUTH') {
+            throw new ProxyFailure(502, 'WRITE_REFUSED', retryError.upstreamStatus);
+          }
+          throw retryError;
+        }
       }
 
       // Write-through: the cached snapshot shows the new category without another registry read.
