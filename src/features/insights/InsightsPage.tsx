@@ -3,9 +3,11 @@ import {
   buildMonths,
   categoryTotals,
   countedRows,
+  EMPTY_INSIGHT_FILTERS,
   type InsightFilters,
 } from '../../domain/insights.ts';
 import type { Ledger } from '../../domain/normalize.ts';
+import { es } from '../../i18n/es.ts';
 import { useCategorized } from '../shell/useCategorized.ts';
 import { MonthlyCard } from './MonthlyCard.tsx';
 
@@ -26,6 +28,11 @@ export function InsightsPage({
   const months = useMemo(() => buildMonths(rows, filters, today), [rows, filters, today]);
   const counted = useMemo(() => countedRows(rows, filters), [rows, filters]);
   const order = useMemo(() => categoryTotals(counted), [counted]);
+  // No counted spending in the whole tricount: there is nothing to chart (the months over the empty
+  // filters would be []).
+  const hasSpending = useMemo(() => countedRows(rows, EMPTY_INSIGHT_FILTERS).length > 0, [rows]);
+
+  if (!hasSpending) return <p className="text-gray-600">{es.nothingToSummarize}</p>;
 
   return (
     <div className="space-y-4">

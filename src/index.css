@@ -68,6 +68,21 @@
   --cat: #4c1d95;
 }
 
+/* Chart series color (D-17): in the light theme it equals the pill color, so a category looks the
+   same everywhere. A series is a shape that carries data-cat and fills with fill-(--cat-chart). */
+[data-cat] {
+  --cat-chart: var(--cat);
+}
+
+/* Surface tokens read by utilities and by SVG/JS var() references that Tailwind's scanner cannot
+   see, so they are declared static. Light values only; the dark values come with the dark theme. */
+@theme static {
+  --color-surface: #ffffff;
+  --color-accent: #000000;
+  --color-on-accent: #ffffff;
+  --color-danger: #b91c1c;
+}
+
 /* Sheets slide up on open and down on close; centred dialogs and the backdrop fade. Used only under
    motion-safe (quick 261231-qjx). */
 @keyframes sheet-up {
