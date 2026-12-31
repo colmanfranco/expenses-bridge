@@ -2,6 +2,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
+import { monthLabel } from '../../domain/format.ts';
 import type { InsightFilters } from '../../domain/insights.ts';
 import { EMPTY_INSIGHT_FILTERS } from '../../domain/insights.ts';
 import { type Ledger, normalize } from '../../domain/normalize.ts';
@@ -27,9 +28,10 @@ const entry = (
   value: string,
   payerUuid: string,
   category = 'GROCERIES',
+  date = '2026-12-02',
 ): Snapshot['entries'][number] => ({
   id,
-  date: '2026-12-02 10:00:00.000000',
+  date: `${date} 10:00:00.000000`,
   description: `Gasto ${id}`,
   typeTransaction: 'NORMAL',
   status: 'ACTIVE',
@@ -119,5 +121,73 @@ describe('one payer (zero-one-many)', () => {
     const rows = within(categories).getAllByRole('button');
     expect(rows).toHaveLength(1);
     expect(rows[0]).toHaveTextContent(ws('100 %'));
+  });
+});
+
+describe('Pagado por trend per month (D-12)', () => {
+  // October: A only; November: nobody (a zero month); December (running): A and B.
+  const ledger = inline([
+    entry('a', '-40.00', 'mem-a', 'GROCERIES', '2026-10-05'),
+    entry('b', '-30.00', 'mem-b', 'TRANSPORT', '2026-09-05'),
+    entry('c', '-25.50', 'mem-a', 'GROCERIES', '2026-12-02'),
+    entry('d', '-10.00', 'mem-b', 'GROCERIES', '2026-12-03'),
+  ]);
+
+  const payerRects = (container: HTMLElement) => [
+    ...container.querySelectorAll<SVGRectElement>('rect[data-payer]'),
+  ];
+
+  it('labels the chart with both payer names and the months covered', () => {
+    render(page(ledger));
+    const chart = within(card()).getByRole('img');
+    expect(chart).toHaveAttribute(
+      'aria-label',
+      es.payerChartLabel(['Persona A', 'Persona B'], monthLabel('2026-09'), monthLabel('2026-12')),
+    );
+    expect(within(card()).getByRole('heading', { name: es.byMonth })).toBeInTheDocument();
+  });
+
+  it('draws one rect per payer per non-zero month, none for a zero month', () => {
+    const { container } = render(page(ledger));
+    const drawn = payerRects(container).map(
+      (rect) => `${rect.getAttribute('data-payer')}@${rect.getAttribute('data-payer-month')}`,
+    );
+    // Payer 0 is Persona A (65,50 in total), payer 1 is Persona B (40,00).
+    expect(drawn.sort()).toEqual(['0@2026-10', '0@2026-12', '1@2026-09', '1@2026-12']);
+  });
+
+  it('groups the bars of a month side by side on one baseline instead of stacking them', () => {
+    const { container } = render(page(ledger));
+    const december = payerRects(container).filter(
+      (rect) => rect.getAttribute('data-payer-month') === '2026-12',
+    );
+    expect(december).toHaveLength(2);
+    const [first, second] = december;
+    expect(first?.getAttribute('x')).not.toBe(second?.getAttribute('x'));
+    const bottom = (rect?: SVGRectElement) =>
+      Number(rect?.getAttribute('y')) + Number(rect?.getAttribute('height'));
+    expect(bottom(first)).toBeCloseTo(bottom(second), 5);
+  });
+
+  it('fades the running month at 0.45 and keeps full months at 1', () => {
+    const { container } = render(page(ledger));
+    expect(payerRects(container).length).toBeGreaterThan(0);
+    for (const rect of payerRects(container)) {
+      const month = rect.getAttribute('data-payer-month');
+      expect(rect).toHaveAttribute('opacity', month === '2026-12' ? '0.45' : '1');
+    }
+  });
+
+  it('hatches payer 2 with a pattern id the monthly chart does not use', () => {
+    const { container } = render(page(ledger));
+    const monthly = screen.getByRole('heading', { name: es.monthlyTitle }).closest('section');
+    const monthlyIds = [...(monthly?.querySelectorAll('pattern') ?? [])].map((p) => p.id);
+    const payerIds = [...card().querySelectorAll('pattern')].map((p) => p.id);
+    expect(monthlyIds).toHaveLength(1);
+    expect(payerIds.length).toBeGreaterThan(0);
+    const second = payerRects(container).find((rect) => rect.getAttribute('data-payer') === '1');
+    const used = /^url\(#(.+)\)$/.exec(second?.getAttribute('fill') ?? '')?.[1];
+    expect(payerIds).toContain(used);
+    expect(monthlyIds).not.toContain(used);
   });
 });

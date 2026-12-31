@@ -61,6 +61,19 @@ describe('month axis', () => {
     expect(months[2]?.byCategory.get('GROCERIES')).toBe(500);
   });
 
+  it('carries the spending of each payer per month; a zero month has an empty map', () => {
+    const rows = [
+      row('p', '2025-01-20', 1000, { payerName: 'Persona A' }),
+      row('q', '2025-03-05', 2500, { payerName: 'Persona B' }),
+      row('r', '2025-03-30', 500, { payerName: 'Persona A' }),
+    ];
+    const months = buildMonths(rows, EMPTY_INSIGHT_FILTERS, TODAY);
+    expect(months[0]?.byPayer.get('Persona A')).toBe(1000);
+    expect(months[1]?.byPayer.size).toBe(0);
+    expect(months[2]?.byPayer.get('Persona A')).toBe(500);
+    expect(months[2]?.byPayer.get('Persona B')).toBe(2500);
+  });
+
   it('is empty when the ledger has no counted spending', () => {
     expect(buildMonths([], EMPTY_INSIGHT_FILTERS, TODAY)).toEqual([]);
     expect(

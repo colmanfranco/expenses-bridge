@@ -139,7 +139,7 @@ export function InsightsPage({
             custom={custom}
             onPick={(id) => onDrill(categoryDrill(filters, id))}
           />
-          <PayerCard payers={payers} />
+          <PayerCard payers={payers} months={months} />
         </>
       )}
     </div>

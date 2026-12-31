@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
@@ -143,9 +143,10 @@ describe('Sin categoría hatch (D-17)', () => {
         {page(untagged)}
       </>,
     );
+    // Each page also carries the payer chart's two patterns; no id repeats across all of them.
     const ids = [...container.querySelectorAll('pattern')].map((pattern) => pattern.id);
-    expect(ids).toHaveLength(2);
-    expect(new Set(ids).size).toBe(2);
+    expect(ids.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 });
 
@@ -174,9 +175,13 @@ describe('es-ES axis ticks (INS-10)', () => {
   // Recharts draws the tick labels in a layer of their own, apart from the axis group, so the axes
   // are told apart by the label: the Y ticks are amounts, the X ticks are months.
   const ticks = (container: HTMLElement) => {
-    const all = [...container.querySelectorAll('.recharts-cartesian-axis-tick-value')].map((tick) =>
-      (tick.textContent ?? '').replace(/\u00a0/g, ' '),
-    );
+    // Only the monthly card: the Pagado por chart below it draws ticks of its own.
+    const card = within(container)
+      .getByRole('heading', { name: 'Gasto por mes' })
+      .closest('section');
+    const all = [
+      ...(card ?? container).querySelectorAll('.recharts-cartesian-axis-tick-value'),
+    ].map((tick) => (tick.textContent ?? '').replace(/\u00a0/g, ' '));
     return {
       x: all.filter((text) => !text.endsWith('€')),
       y: all.filter((text) => text.endsWith('€')),

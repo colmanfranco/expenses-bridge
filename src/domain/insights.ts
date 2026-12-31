@@ -23,6 +23,7 @@ export type MonthBucket = {
   totalMinor: number;
   count: number;
   byCategory: ReadonlyMap<string, number>; // categoryId -> cents
+  byPayer: ReadonlyMap<string, number>; // payerName -> cents
 };
 
 // The rows Resumen sums: expenses that count, under the Desde / Hasta / Categoría filters. A filter
@@ -55,16 +56,27 @@ export function buildMonths(
 
   const totals = new Map<
     string,
-    { totalMinor: number; count: number; byCategory: Map<string, number> }
+    {
+      totalMinor: number;
+      count: number;
+      byCategory: Map<string, number>;
+      byPayer: Map<string, number>;
+    }
   >();
   for (const row of countedRows(all, f)) {
-    const bucket = totals.get(row.month) ?? { totalMinor: 0, count: 0, byCategory: new Map() };
+    const bucket = totals.get(row.month) ?? {
+      totalMinor: 0,
+      count: 0,
+      byCategory: new Map(),
+      byPayer: new Map(),
+    };
     bucket.totalMinor += row.amountMinor;
     bucket.count += 1;
     bucket.byCategory.set(
       row.categoryId,
       (bucket.byCategory.get(row.categoryId) ?? 0) + row.amountMinor,
     );
+    bucket.byPayer.set(row.payerName, (bucket.byPayer.get(row.payerName) ?? 0) + row.amountMinor);
     totals.set(row.month, bucket);
   }
 
@@ -96,6 +108,7 @@ export function buildMonths(
       totalMinor: bucket?.totalMinor ?? 0,
       count: bucket?.count ?? 0,
       byCategory: bucket?.byCategory ?? new Map(),
+      byPayer: bucket?.byPayer ?? new Map(),
     });
   }
   return months;

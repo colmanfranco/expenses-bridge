@@ -1,20 +1,12 @@
 import { useId } from 'react';
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 import { type Category, categoryById, UNCATEGORIZED_ID } from '../../domain/categories.ts';
-import {
-  formatAxisEur,
-  formatEur,
-  monthLabel,
-  monthName,
-  shortMonth,
-} from '../../domain/format.ts';
+import { formatAxisEur, formatEur, monthLabel, monthName } from '../../domain/format.ts';
 import type { MonthBucket } from '../../domain/insights.ts';
 import { es } from '../../i18n/es.ts';
+import { fadeOpacity, HatchPattern, monthTickFormatter, TICK } from './chartParts.tsx';
 
 type Segment = { x?: number; y?: number; width?: number; height?: number };
-
-// A month that is running or cut by the Desde / Hasta bounds is drawn faded (D-14).
-const FADED_OPACITY = 0.45;
 
 // One <rect> per datum. A zero-height segment draws nothing, so no stray separator line shows. The
 // fill comes from --cat-chart on the element that carries data-cat (the closed PaletteId union);
@@ -117,32 +109,14 @@ export function MonthlyCard({
         className="mt-3 h-60"
       >
         <BarChart responsive width="100%" height={240} data={data} accessibilityLayer={false}>
-          <defs>
-            <pattern
-              id={hatchId}
-              width={6}
-              height={6}
-              patternUnits="userSpaceOnUse"
-              patternTransform="rotate(45)"
-            >
-              <rect width={6} height={6} className="fill-gray-100" />
-              <line x1={0} y1={0} x2={0} y2={6} strokeWidth={2} className="stroke-gray-500" />
-            </pattern>
-          </defs>
+          <HatchPattern id={hatchId} stripeClassName="stroke-gray-500" />
           <CartesianGrid vertical={false} stroke="var(--color-gray-200)" />
-          <XAxis
-            dataKey="month"
-            tickFormatter={(month: string, index: number) =>
-              shortMonth(month, index === 0 || month.endsWith('-01'))
-            }
-            tick={{ className: 'text-sm', fill: 'var(--color-gray-600)' }}
-            tickLine={false}
-          />
+          <XAxis dataKey="month" tickFormatter={monthTickFormatter} tick={TICK} tickLine={false} />
           <YAxis
             width={64}
             domain={[0, 'auto']}
             tickFormatter={(value: number) => formatAxisEur(value)}
-            tick={{ className: 'text-sm', fill: 'var(--color-gray-600)' }}
+            tick={TICK}
           />
           {order.map(({ categoryId }, index) => {
             const category = categoryById(categoryId, custom);
@@ -160,7 +134,7 @@ export function MonthlyCard({
                       {...props}
                       color={categoryId === UNCATEGORIZED_ID ? null : (category?.color ?? null)}
                       month={bucket?.month ?? ''}
-                      opacity={bucket?.status === 'full' ? 1 : FADED_OPACITY}
+                      opacity={fadeOpacity(bucket?.status)}
                       hatchId={hatchId}
                     />
                   );

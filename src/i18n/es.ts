@@ -214,6 +214,9 @@ export const es = {
   categoryTitle: 'Gasto por categoría',
   payerTitle: 'Pagado por',
   payerShare: (share: string, amount: string) => `${share} · ${amount}`,
+  byMonth: 'Por mes',
+  payerChartLabel: (names: readonly string[], first: string, last: string) =>
+    `Pagado por mes: ${names.join(' y ')}, de ${first} a ${last}`,
   categoryRowLabel: (label: string, amount: string, share: string) =>
     `${label}: ${amount}, ${share}. Ver gastos`,
   monthlyChartLabel: (n: number, first: string, last: string, total: string) =>
