@@ -14,7 +14,11 @@ export function ErrorScreen({
         {message}
       </p>
       {actionLabel && onAction && (
-        <button type="button" onClick={onAction} className="rounded bg-black px-3 py-2 text-white">
+        <button
+          type="button"
+          onClick={onAction}
+          className="min-h-11 rounded px-3 cursor-pointer bg-accent text-on-accent motion-safe:transition-colors hover:bg-gray-700 active:bg-gray-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
           {actionLabel}
         </button>
       )}

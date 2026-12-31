@@ -58,7 +58,7 @@ export function CategoryForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="space-y-1">
-        <label htmlFor={inputId} className="flex items-center gap-2 text-sm font-medium">
+        <label htmlFor={inputId} className="flex items-center gap-2 text-sm font-semibold">
           {es.categoryNameLabel}
           {labelKey(label) !== '' && (
             <span
@@ -89,14 +89,14 @@ export function CategoryForm({
       <div className="flex flex-wrap gap-2">
         <button
           type="submit"
-          className="min-h-11 rounded bg-black px-4 font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+          className="min-h-11 rounded px-4 font-semibold cursor-pointer bg-accent text-on-accent motion-safe:transition-colors hover:bg-gray-700 active:bg-gray-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           {submitLabel}
         </button>
         <button
           type="button"
           onClick={onCancel}
-          className="min-h-11 rounded border border-gray-300 px-4 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+          className="min-h-11 rounded border border-gray-300 px-4 font-semibold cursor-pointer motion-safe:transition-colors hover:bg-gray-100 active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           {cancelLabel}
         </button>

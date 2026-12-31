@@ -51,7 +51,7 @@ export function ProgressSheet({
               className="h-3 flex-1 overflow-hidden rounded bg-gray-200"
             >
               {/* The width is a number computed from the counts, never text from the user. */}
-              <div className="h-full bg-black" style={{ width: `${percent}%` }} />
+              <div className="h-full bg-accent" style={{ width: `${percent}%` }} />
             </div>
             <span className="w-12 text-right text-sm tabular-nums text-gray-900">
               {percentFormat.format(percent / 100)}
@@ -61,7 +61,7 @@ export function ProgressSheet({
             <button
               type="button"
               onClick={onStop}
-              className="min-h-11 rounded border border-gray-400 px-4 font-semibold"
+              className="min-h-11 rounded border border-gray-400 px-4 font-semibold cursor-pointer motion-safe:transition-colors hover:bg-gray-100 active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               {es.stop}
             </button>
@@ -75,7 +75,7 @@ export function ProgressSheet({
               <button
                 type="button"
                 onClick={onRetry}
-                className="min-h-11 rounded border border-gray-400 px-4 font-semibold"
+                className="min-h-11 rounded border border-gray-400 px-4 font-semibold cursor-pointer motion-safe:transition-colors hover:bg-gray-100 active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
                 {es.retry}
               </button>
@@ -83,7 +83,7 @@ export function ProgressSheet({
             <button
               type="button"
               onClick={onClose}
-              className="min-h-11 rounded bg-black px-4 font-semibold text-white"
+              className="min-h-11 rounded px-4 font-semibold cursor-pointer bg-accent text-on-accent motion-safe:transition-colors hover:bg-gray-700 active:bg-gray-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               {es.close}
             </button>

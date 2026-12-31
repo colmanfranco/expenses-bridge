@@ -52,14 +52,14 @@ export function DeleteDialog({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-11 rounded border border-gray-300 px-4 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+            className="min-h-11 rounded border border-gray-300 px-4 font-semibold cursor-pointer motion-safe:transition-colors hover:bg-gray-100 active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             {es.keepCategory}
           </button>
           <button
             type="button"
             onClick={() => onConfirm(stored === 0 ? UNCATEGORIZED_ID : target)}
-            className="min-h-11 rounded bg-red-700 px-4 font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+            className="min-h-11 cursor-pointer rounded bg-danger px-4 font-semibold text-white enabled:hover:brightness-90 enabled:active:brightness-75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             {es.confirmDelete}
           </button>
@@ -70,14 +70,14 @@ export function DeleteDialog({
         <p>{stored === 0 ? es.deleteNone : es.deleteBody(stored)}</p>
         {stored > 0 && (
           <div className="space-y-1">
-            <label htmlFor={selectId} className="block text-sm font-medium">
+            <label htmlFor={selectId} className="block text-sm font-semibold">
               {es.moveTo}
             </label>
             <select
               id={selectId}
               value={target}
               onChange={(event) => setTarget(event.target.value)}
-              className="min-h-11 w-full rounded border border-gray-500 bg-white px-3 text-base"
+              className="min-h-11 w-full rounded border border-gray-500 bg-surface px-3 text-base hover:border-gray-900"
             >
               <option value={UNCATEGORIZED_ID}>{es.uncategorized}</option>
               {allCategories(custom)
@@ -123,14 +123,14 @@ function RenameDialog({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-11 rounded border border-gray-300 px-4 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+            className="min-h-11 rounded border border-gray-300 px-4 font-semibold cursor-pointer motion-safe:transition-colors hover:bg-gray-100 active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             {es.keepName}
           </button>
           <button
             type="button"
             onClick={onConfirm}
-            className="min-h-11 rounded bg-black px-4 font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+            className="min-h-11 rounded px-4 font-semibold cursor-pointer bg-accent text-on-accent motion-safe:transition-colors hover:bg-gray-700 active:bg-gray-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             {es.confirmRename}
           </button>
@@ -243,7 +243,7 @@ export function CategoriesScreen({
               type="button"
               aria-label={es.editLabel(category.label)}
               onClick={() => setEditingId(category.id)}
-              className="min-h-11 px-3 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+              className="min-h-11 rounded px-3 font-semibold cursor-pointer motion-safe:transition-colors hover:bg-gray-100 active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               {es.edit}
             </button>
@@ -251,7 +251,7 @@ export function CategoriesScreen({
               type="button"
               aria-label={es.removeLabel(category.label)}
               onClick={() => setDeletingId(category.id)}
-              className="min-h-11 px-3 font-semibold text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+              className="min-h-11 rounded px-3 font-semibold text-red-700 cursor-pointer motion-safe:transition-colors hover:bg-gray-100 active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               {es.remove}
             </button>
@@ -286,7 +286,7 @@ export function CategoriesScreen({
           <button
             type="button"
             onClick={() => setCreating(true)}
-            className="min-h-11 rounded bg-black px-4 font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+            className="min-h-11 rounded px-4 font-semibold cursor-pointer bg-accent text-on-accent motion-safe:transition-colors hover:bg-gray-700 active:bg-gray-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             {es.newCategory}
           </button>
