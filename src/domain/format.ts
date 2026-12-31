@@ -54,6 +54,12 @@ export function dayLabel(day: string): string {
   return Temporal.PlainDate.from(day).toLocaleString('es-ES', { day: 'numeric', month: 'short' });
 }
 
+// 'YYYY-MM-DD' as '29/12/2025' (dd/mm/aaaa). Text only: no Date, so no time zone is involved.
+export function numericDay(day: string): string {
+  const [year, month, date] = day.split('-');
+  return `${date}/${month}/${year}`;
+}
+
 // When the data was fetched, in a time zone (the local one by default): the time alone when that
 // was today there ('17:42'), plus the day otherwise ('28 dic'). Pure: the caller passes the clock.
 // An unparseable instant gives an unknown time ('--:--'), the way formatAge treats it as unknown.

@@ -49,6 +49,9 @@ export function Shell({ ledger, token, today }: { ledger: Ledger; token: string;
           applied={summary.applied}
           onDraft={(draft) => setSummary((current) => ({ ...current, draft }))}
           onApply={() => setSummary((current) => ({ ...current, applied: current.draft }))}
+          onClear={() =>
+            setSummary({ draft: EMPTY_INSIGHT_FILTERS, applied: EMPTY_INSIGHT_FILTERS })
+          }
           today={todayValue}
         />
       )}

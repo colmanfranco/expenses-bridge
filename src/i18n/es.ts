@@ -214,6 +214,18 @@ export const es = {
   monthlyChartLabel: (n: number, first: string, last: string, total: string) =>
     `Gasto por mes: ${n === 1 ? '1 mes' : `${n} meses`}, de ${first} a ${last}, ${total}`,
   summaryFiltersLegend: 'Filtros del resumen',
+  unappliedChanges: 'Cambios sin aplicar',
+  showing: 'Mostrando:',
+  periodBetween: (a: string, b: string) => `del ${a} al ${b}`,
+  periodSince: (a: string) => `desde ${a}`,
+  periodUntil: (b: string) => `hasta ${b}`,
+  periodAll: 'todo el periodo',
+  categoriesAll: 'todas las categorías',
+  summaryEmptyTitle: 'Nada que mostrar con estos filtros',
+  summaryEmptyBody:
+    'Ningún gasto cumple las fechas y la categoría aplicadas. Amplía el rango o limpia los filtros.',
+  summaryReversedBody:
+    'La fecha Desde es posterior a Hasta. Cambia una de las dos, pulsa Aplicar o limpia los filtros.',
   nothingToSummarize: 'Todavía no hay gastos que resumir en este tricount.',
   monthRunning: (month: string) => `${month} está en curso.`,
   monthCut: (month: string) => `${month} queda recortado por las fechas elegidas.`,

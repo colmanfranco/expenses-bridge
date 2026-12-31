@@ -1,5 +1,7 @@
 import { useMemo } from 'react';
+import { categoryById, knownCategoryIds, UNCATEGORIZED_ID } from '../../domain/categories.ts';
 import { summarize } from '../../domain/filter.ts';
+import { numericDay } from '../../domain/format.ts';
 import {
   buildMonths,
   categoryTotals,
@@ -17,16 +19,32 @@ import { FilterBlock } from './FilterBlock.tsx';
 import { MonthlyCard } from './MonthlyCard.tsx';
 import { StatsRow } from './StatsRow.tsx';
 
+// A category that disappeared (deleted elsewhere) reads as no category filter. Derived at render,
+// never written back into the Shell's state.
+function withKnownCategory(filters: InsightFilters, known: ReadonlySet<string>): InsightFilters {
+  return filters.categoryId === null || known.has(filters.categoryId)
+    ? filters
+    : { ...filters, categoryId: null };
+}
+
+function periodText({ from, to }: InsightFilters['period']): string {
+  if (from !== null && to !== null) return es.periodBetween(numericDay(from), numericDay(to));
+  if (from !== null) return es.periodSince(numericDay(from));
+  if (to !== null) return es.periodUntil(numericDay(to));
+  return es.periodAll;
+}
+
 // The Resumen page. It mounts only with a loaded ledger and makes no request of its own (it only
 // reads the rows); every figure is derived from the one counted row set under the applied filters
 // (D-08, D-05); the draft only feeds the filter block.
 export function InsightsPage({
   ledger,
   token,
-  draft,
-  applied: filters,
+  draft: chosenDraft,
+  applied,
   onDraft,
   onApply,
+  onClear,
   today,
 }: {
   ledger: Ledger;
@@ -35,9 +53,13 @@ export function InsightsPage({
   applied: InsightFilters;
   onDraft(draft: InsightFilters): void;
   onApply(): void;
+  onClear(): void;
   today: string;
 }) {
   const { custom, rows } = useCategorized(ledger, token);
+  const known = useMemo(() => knownCategoryIds(custom), [custom]);
+  const draft = useMemo(() => withKnownCategory(chosenDraft, known), [chosenDraft, known]);
+  const filters = useMemo(() => withKnownCategory(applied, known), [applied, known]);
   const months = useMemo(() => buildMonths(rows, filters, today), [rows, filters, today]);
   const counted = useMemo(() => countedRows(rows, filters), [rows, filters]);
   const stats = useMemo(() => monthStats(months), [months]);
@@ -51,17 +73,62 @@ export function InsightsPage({
 
   if (!hasSpending) return <p className="text-gray-600">{es.nothingToSummarize}</p>;
 
+  const filtering =
+    filters.categoryId !== null || filters.period.from !== null || filters.period.to !== null;
+  const { from, to } = filters.period;
+  const category =
+    filters.categoryId === null
+      ? es.categoriesAll
+      : filters.categoryId === UNCATEGORIZED_ID
+        ? es.uncategorized
+        : (categoryById(filters.categoryId, custom)?.label ?? es.categoriesAll);
+
   return (
     <div className="space-y-4">
-      <FilterBlock draft={draft} custom={custom} onDraft={onDraft} onApply={onApply} />
-      <StatsRow
-        totalMinor={shown.totalMinor}
-        count={shown.count}
-        stats={stats}
-        mom={mom}
-        yoy={yoy}
+      <FilterBlock
+        draft={draft}
+        applied={filters}
+        custom={custom}
+        onDraft={onDraft}
+        onApply={onApply}
+        onClear={onClear}
       />
-      <MonthlyCard months={months} order={order} custom={custom} />
+      <p
+        aria-live="polite"
+        className={`text-sm wrap-break-word ${filtering ? 'text-gray-900' : 'text-gray-600'}`}
+      >
+        <span className="font-semibold">{es.showing}</span> {periodText(filters.period)}
+        {' · '}
+        {category}
+      </p>
+      {counted.length === 0 ? (
+        <div className="space-y-2 py-6">
+          <h2 className="text-base font-semibold">{es.summaryEmptyTitle}</h2>
+          <p className="text-sm text-gray-600">
+            {from !== null && to !== null && from > to
+              ? es.summaryReversedBody
+              : es.summaryEmptyBody}
+          </p>
+          <button
+            type="button"
+            onClick={onClear}
+            className="min-h-11 cursor-pointer rounded border border-gray-300 px-3 text-sm font-semibold motion-safe:transition-colors hover:bg-gray-100 active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            {es.clearFilters}
+          </button>
+        </div>
+      ) : (
+        <>
+          <StatsRow
+            totalMinor={shown.totalMinor}
+            count={shown.count}
+            stats={stats}
+            mom={mom}
+            yoy={yoy}
+          />
+          <MonthlyCard months={months} order={order} custom={custom} />
+        </>
+      )}
     </div>
   );
 }
