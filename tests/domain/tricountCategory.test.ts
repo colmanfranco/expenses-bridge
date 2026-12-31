@@ -11,8 +11,10 @@ import {
 } from '../../src/domain/categories.ts';
 import { categorizeRows, resolveContext, tricountCategoryId } from '../../src/domain/categorize.ts';
 import { fnv1a } from '../../src/domain/hash.ts';
+import { labelKey } from '../../src/domain/names.ts';
 import { normalize } from '../../src/domain/normalize.ts';
 import {
+  CUSTOM_PALETTE,
   categorizeWithDerived,
   deriveCustomCategories,
   isAssignable,
@@ -276,7 +278,43 @@ describe('paletteFor and fnv1a (D-12)', () => {
       expect(PALETTE_IDS).toContain(paletteFor(key));
       expect(paletteFor(key)).toBe(paletteFor(key));
     }
-    expect(paletteFor('mascotas')).toBe(PALETTE_IDS[fnv1a('mascotas') % 12]);
+    expect(paletteFor('mascotas')).toBe(CUSTOM_PALETTE[fnv1a('mascotas') % CUSTOM_PALETTE.length]);
+  });
+});
+
+// A custom category never wears the color of a predefined one, so a pill's color says which kind it is.
+describe('the custom-only palette', () => {
+  const predefinedColors = new Set(PREDEFINED_CATEGORIES.map((category) => category.color));
+
+  it('is the palette minus every color a predefined category uses, in palette order', () => {
+    expect(CUSTOM_PALETTE).toEqual(PALETTE_IDS.filter((id) => !predefinedColors.has(id)));
+    for (const color of CUSTOM_PALETTE) expect(predefinedColors.has(color)).toBe(false);
+  });
+
+  it('keeps teal and lime, which no predefined category uses, and has enough colors to tell apart', () => {
+    expect(CUSTOM_PALETTE).toContain('teal');
+    expect(CUSTOM_PALETTE).toContain('lime');
+    expect(CUSTOM_PALETTE.length).toBeGreaterThanOrEqual(10);
+    expect(new Set(CUSTOM_PALETTE).size).toBe(CUSTOM_PALETTE.length);
+  });
+
+  it('never gives a label a predefined color, and gives the same label the same color', () => {
+    const seen = new Set<string>();
+    for (let i = 0; i < 3000; i++) {
+      const key = labelKey(`categoria ${i} ${(i * 7919).toString(36)}`);
+      const color = paletteFor(key);
+      expect(predefinedColors.has(color)).toBe(false);
+      expect(paletteFor(key)).toBe(color);
+      seen.add(color);
+    }
+    // The hash spreads over the whole custom palette.
+    expect([...seen].sort()).toEqual([...CUSTOM_PALETTE].sort());
+  });
+
+  it('gives a derived custom category the color of its label', () => {
+    const [derived] = deriveCustomCategories(rowsOf([typed('a', 'Plantas')]));
+    expect(derived?.color).toBe(paletteFor('plantas'));
+    expect(predefinedColors.has(derived?.color as never)).toBe(false);
   });
 });
 

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { PALETTE_IDS } from '../../src/domain/categories.ts';
 import {
   deleteCategory,
   EMPTY_TAGS,
   type TagsData,
+  tagsDataSchema,
   updateCategory,
 } from '../../src/domain/tags.ts';
 
@@ -99,5 +101,40 @@ describe('updateCategory (CAT-07)', () => {
     const before = structuredClone(tags);
     updateCategory(tags, A, { label: 'Animales', color: 'pink' });
     expect(tags).toEqual(before);
+  });
+});
+
+// The stored color of a custom category is any palette id: the ids of the first palette stay valid
+// next to the ones added for custom categories only, so no stored tags need a migration.
+describe('stored custom category colors', () => {
+  const CUS = 'cus:00000000-0000-0000-0000-000000000001';
+  const FIRST_PALETTE = [
+    'red',
+    'orange',
+    'amber',
+    'lime',
+    'green',
+    'teal',
+    'cyan',
+    'blue',
+    'indigo',
+    'purple',
+    'pink',
+    'stone',
+  ];
+  const withColor = (color: string) => ({
+    ...EMPTY_TAGS,
+    customCategories: [{ id: CUS, label: 'Mascotas', color }],
+  });
+
+  it('accepts every color stored before and every palette id', () => {
+    for (const color of [...FIRST_PALETTE, ...PALETTE_IDS]) {
+      expect(tagsDataSchema.safeParse(withColor(color)).success).toBe(true);
+    }
+    expect(PALETTE_IDS.length).toBeGreaterThan(FIRST_PALETTE.length);
+  });
+
+  it('refuses a color that is no palette id', () => {
+    expect(tagsDataSchema.safeParse(withColor('chartreuse')).success).toBe(false);
   });
 });
