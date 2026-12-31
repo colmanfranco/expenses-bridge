@@ -162,3 +162,92 @@ export function monthStats(months: readonly MonthBucket[]): {
       : Math.round(((totals[middle - 1] ?? 0) + (totals[middle] ?? 0)) / 2);
   return { fullCount, averageMinor: Math.round(sum / fullCount), medianMinor };
 }
+
+// Latest full month against the calendar month just before it (D-14). Only a full month on the axis
+// can be the "before": a running, cut or off-axis month, or a lone full month, is `needTwoMonths`.
+// Resumen counts spending only, so a previous total is never negative (D-18); 0 is `previousZero`.
+export function monthOverMonth(
+  months: readonly MonthBucket[],
+): { kind: 'value'; latest: string; previous: string; ratio: number } | Unavailable {
+  const latest = months.findLast((bucket) => bucket.status === 'full');
+  if (latest === undefined) return { kind: 'na', reason: 'needTwoMonths' };
+  const previousKey = Temporal.PlainYearMonth.from(latest.month).subtract({ months: 1 }).toString();
+  const previous = months.find((bucket) => bucket.month === previousKey);
+  if (previous === undefined || previous.status !== 'full') {
+    return { kind: 'na', reason: 'needTwoMonths' };
+  }
+  if (previous.totalMinor <= 0) return { kind: 'na', reason: 'previousZero' };
+  return {
+    kind: 'value',
+    latest: latest.month,
+    previous: previous.month,
+    ratio: (latest.totalMinor - previous.totalMinor) / previous.totalMinor,
+  };
+}
+
+// The period's full months against the same calendar months one year earlier, read from the whole
+// ledger under the same category filter and whatever the Desde / Hasta range (D-15). A month counts
+// only when its earlier counterpart is on or after the first month with spending, so a tricount
+// younger than a year compares what it can. Nothing comparable, or an earlier total of 0 (D-18), is
+// `noPriorYear`.
+export function yearOverYear(
+  all: readonly CategorizedRow[],
+  f: InsightFilters,
+  months: readonly MonthBucket[],
+):
+  | {
+      kind: 'value';
+      ratio: number;
+      comparable: number;
+      periodMonths: number;
+      from: string;
+      to: string;
+      sameYear: boolean;
+    }
+  | Unavailable {
+  const periodFull = months.filter((bucket) => bucket.status === 'full');
+  const latest = periodFull.at(-1);
+  const ledgerRows = countedRows(all, EMPTY_INSIGHT_FILTERS);
+  if (latest === undefined || ledgerRows.length === 0) return { kind: 'na', reason: 'noPriorYear' };
+  let firstSpending = ledgerRows[0]?.month ?? '';
+  for (const row of ledgerRows) if (row.month < firstSpending) firstSpending = row.month;
+
+  // A `today` past the latest period month, so no earlier month reads as running.
+  const after = Temporal.PlainYearMonth.from(latest.month)
+    .add({ months: 1 })
+    .toPlainDate({ day: 1 })
+    .toString();
+  const earlier = new Map(
+    buildMonths(all, { categoryId: f.categoryId, period: EMPTY_INSIGHT_FILTERS.period }, after).map(
+      (bucket) => [bucket.month, bucket.totalMinor] as const,
+    ),
+  );
+
+  let periodTotal = 0;
+  let earlierTotal = 0;
+  let comparable = 0;
+  let from = '';
+  let to = '';
+  const years = new Set<number>();
+  for (const bucket of periodFull) {
+    const month = Temporal.PlainYearMonth.from(bucket.month);
+    const counterpart = month.subtract({ years: 1 }).toString();
+    if (counterpart < firstSpending) continue;
+    periodTotal += bucket.totalMinor;
+    earlierTotal += earlier.get(counterpart) ?? 0;
+    comparable += 1;
+    if (from === '') from = counterpart;
+    to = counterpart;
+    years.add(month.year);
+  }
+  if (comparable === 0 || earlierTotal <= 0) return { kind: 'na', reason: 'noPriorYear' };
+  return {
+    kind: 'value',
+    ratio: (periodTotal - earlierTotal) / earlierTotal,
+    comparable,
+    periodMonths: periodFull.length,
+    from,
+    to,
+    sameYear: years.size === 1,
+  };
+}

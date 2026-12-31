@@ -71,3 +71,41 @@ export function updatedAt(
   const date = at.toPlainDate();
   return { day: date.equals(today.toPlainDate()) ? null : dayLabel(date.toString()), time };
 }
+
+// A signed share of change, es-ES ('+12 %', '-3 %', '0 %'): one decimal below 10 %, none above.
+const deltaFine = new Intl.NumberFormat('es-ES', {
+  style: 'percent',
+  signDisplay: 'exceptZero',
+  maximumFractionDigits: 1,
+});
+const deltaWhole = new Intl.NumberFormat('es-ES', {
+  style: 'percent',
+  signDisplay: 'exceptZero',
+  maximumFractionDigits: 0,
+});
+
+export function formatDelta(ratio: number): string {
+  return (Math.abs(ratio) < 0.1 ? deltaFine : deltaWhole).format(ratio);
+}
+
+// Y-axis amounts in whole euros ('1.500 €'); grouping is forced because es-ES leaves four-digit
+// numbers ungrouped (Pitfall 3). Chart ticks only: amounts shown as figures use formatEur.
+const axisEur = new Intl.NumberFormat('es-ES', {
+  style: 'currency',
+  currency: 'EUR',
+  maximumFractionDigits: 0,
+  useGrouping: 'always',
+});
+
+export function formatAxisEur(minor: number): string {
+  return axisEur.format(minor / 100);
+}
+
+// 'YYYY-MM' as 'ene' or, with the year, 'ene 26' (two-digit year). A trailing period, if the
+// runtime adds one, is dropped.
+export function shortMonth(yearMonth: string, withYear: boolean): string {
+  return Temporal.PlainYearMonth.from(yearMonth)
+    .toPlainDate({ day: 1 })
+    .toLocaleString('es-ES', withYear ? { month: 'short', year: '2-digit' } : { month: 'short' })
+    .replace('.', '');
+}

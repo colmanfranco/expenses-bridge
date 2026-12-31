@@ -1,7 +1,13 @@
 import { useId } from 'react';
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 import { type Category, categoryById, UNCATEGORIZED_ID } from '../../domain/categories.ts';
-import { formatEur, monthLabel, monthName } from '../../domain/format.ts';
+import {
+  formatAxisEur,
+  formatEur,
+  monthLabel,
+  monthName,
+  shortMonth,
+} from '../../domain/format.ts';
 import type { MonthBucket } from '../../domain/insights.ts';
 import { es } from '../../i18n/es.ts';
 
@@ -126,12 +132,16 @@ export function MonthlyCard({
           <CartesianGrid vertical={false} stroke="var(--color-gray-200)" />
           <XAxis
             dataKey="month"
+            tickFormatter={(month: string, index: number) =>
+              shortMonth(month, index === 0 || month.endsWith('-01'))
+            }
             tick={{ className: 'text-sm', fill: 'var(--color-gray-600)' }}
             tickLine={false}
           />
           <YAxis
             width={64}
             domain={[0, 'auto']}
+            tickFormatter={(value: number) => formatAxisEur(value)}
             tick={{ className: 'text-sm', fill: 'var(--color-gray-600)' }}
           />
           {order.map(({ categoryId }, index) => {
