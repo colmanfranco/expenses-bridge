@@ -234,6 +234,46 @@ describe('filter panel (EXP-02)', () => {
   });
 });
 
+describe('a payer or month filter that lost its option (WR-10)', () => {
+  it('falls back to the default when the month no longer has an expense', async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
+    const all = screen.getAllByRole('listitem').length;
+    await user.click(screen.getByRole('button', { name: 'Filtros' }));
+    await user.selectOptions(screen.getByLabelText('Período'), 'noviembre 2026');
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+
+    // A refresh drops the only November expense.
+    const withoutNovember = inline(snapshot.entries.filter((e) => !e.date.startsWith('2026-11')));
+    rerender(<ExpenseList ledger={withoutNovember} token={TOKEN} today={TODAY} />);
+
+    expect(screen.getByLabelText('Período')).toHaveValue('all');
+    expect(screen.getByRole('button', { name: 'Filtros' })).toBeInTheDocument();
+    expect(screen.queryByText('Nada coincide con tu búsqueda')).toBeNull();
+    expect(screen.queryByText(/^\d+ movimientos? · /)).toBeNull();
+    expect(screen.getAllByRole('listitem').length).toBe(all - 1);
+  });
+
+  it('falls back to the default when the payer is no longer a member', async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
+    await user.click(screen.getByRole('button', { name: 'Filtros' }));
+    await user.selectOptions(screen.getByLabelText('Pagó'), 'Persona B');
+
+    rerender(
+      <ExpenseList
+        ledger={{ ...ledger, memberNames: ledger.memberNames.filter((n) => n !== 'Persona B') }}
+        token={TOKEN}
+        today={TODAY}
+      />,
+    );
+
+    expect(screen.getByLabelText('Pagó')).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'Filtros' })).toBeInTheDocument();
+    expect(screen.queryByText('Nada coincide con tu búsqueda')).toBeNull();
+  });
+});
+
 describe('showPeriod={false}', () => {
   it('leaves the period filter out and lays out in two columns', async () => {
     const user = userEvent.setup();

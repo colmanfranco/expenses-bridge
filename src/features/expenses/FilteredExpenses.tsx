@@ -41,15 +41,19 @@ export function FilteredExpenses({
   const [chosenFilters, setFilters] = useState(EMPTY_FILTERS);
   const months = useMemo(() => periodMonths(rows), [rows]);
   const known = useMemo(() => resolveContext(custom).known, [custom]);
-  // A category deleted on the Categorías screen can still be the chosen filter. The select has no
-  // option for it and shows "Todas", so it counts as unset: derived here, never synced into state.
-  const filters = useMemo(
-    () =>
-      chosenFilters.categoryId !== null && !known.has(chosenFilters.categoryId)
-        ? { ...chosenFilters, categoryId: null }
-        : chosenFilters,
-    [chosenFilters, known],
-  );
+  // A chosen category, payer or month can disappear (a category deleted on the Categorías screen, a
+  // refresh that drops the last expense of a month or a payer). The select has no option for it and
+  // shows the default, so it counts as unset: derived here, never synced into state.
+  const filters = useMemo(() => {
+    let next = chosenFilters;
+    if (next.categoryId !== null && !known.has(next.categoryId))
+      next = { ...next, categoryId: null };
+    if (next.payerName !== null && !memberNames.includes(next.payerName))
+      next = { ...next, payerName: null };
+    if (next.period.startsWith('month:') && !months.includes(next.period.slice('month:'.length)))
+      next = { ...next, period: 'all' };
+    return next;
+  }, [chosenFilters, known, memberNames, months]);
   const visible = useMemo(() => filterRows(rows, filters, today), [rows, filters, today]);
 
   const filtering = isFiltering(filters);
