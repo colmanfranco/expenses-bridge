@@ -150,7 +150,10 @@ describe('Confirming suggestions writes them to Tricount (tracer, D-05, D-17, SY
     await user.click(within(dialog).getByRole('button', { name: 'Confirmar seleccionadas' }));
 
     const progress = await screen.findByRole('dialog', { name: 'Confirmar sugerencias' });
-    expect(await within(progress).findByText('Guardando 1 de 3…')).toBeInTheDocument();
+    expect(await within(progress).findByRole('progressbar')).toHaveAttribute(
+      'aria-valuetext',
+      'Guardando 1 de 3…',
+    );
     expect(api.puts).toEqual([]);
     release();
     expect(await within(progress).findByText('3 guardados')).toBeInTheDocument();

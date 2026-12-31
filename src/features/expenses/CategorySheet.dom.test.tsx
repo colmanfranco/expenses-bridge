@@ -683,7 +683,10 @@ describe('Todos writes every expense of a name to Tricount (tracer)', () => {
     await user.click(save);
 
     // The first request is held: the progress sheet counts the same N the toggle showed.
-    expect(await screen.findByText('Guardando 1 de 2…')).toBeInTheDocument();
+    expect(await screen.findByRole('progressbar')).toHaveAttribute(
+      'aria-valuetext',
+      'Guardando 1 de 2…',
+    );
     expect(api.puts).toEqual([]);
     release();
     expect(await screen.findByText('2 guardados')).toBeInTheDocument();
@@ -837,7 +840,10 @@ describe('Todos count, failure, pause, cancel and retry (D-02, D-17, D-18)', () 
     const api = await renderWithTricount(user, snapshotOf(lorems()));
     const release = holdWrites();
     await startSave(user, 'Supermercado');
-    expect(await screen.findByText('Guardando 1 de 3…')).toBeInTheDocument();
+    expect(await screen.findByRole('progressbar')).toHaveAttribute(
+      'aria-valuetext',
+      'Guardando 1 de 3…',
+    );
 
     // Stop while the first request is in flight, then let it finish: the sheet shows the result.
     await user.click(screen.getByRole('button', { name: 'Detener' }));

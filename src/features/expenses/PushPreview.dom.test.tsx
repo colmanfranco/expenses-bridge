@@ -221,7 +221,10 @@ describe('PushPreview failure, stop, cancel and decline (D-06, D-17, T-02.1-22)'
     renderApp(lorems);
     const release = holdWrites();
     await confirm(user, await openPreview(user));
-    expect(await screen.findByText('Guardando 1 de 3…')).toBeInTheDocument();
+    expect(await screen.findByRole('progressbar')).toHaveAttribute(
+      'aria-valuetext',
+      'Guardando 1 de 3…',
+    );
 
     await user.click(screen.getByRole('button', { name: 'Detener' }));
     release();
