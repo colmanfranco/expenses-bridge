@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 current_phase: "02.1"
 current_phase_name: Sync tags to Tricount
 status: executing
-stopped_at: Completed 02.1-11-PLAN.md
-last_updated: "2026-12-31T09:48:16.432Z"
+stopped_at: Completed 02.1-12-PLAN.md
+last_updated: "2026-12-31T09:51:32.434Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 02.1 execution started
-state_head: 411c7e40138e49c7c6a168bd04bc1ba5bb0a8a70
+state_head: 85244730adf1c54c7cec7c80bfaf9f144814dd57
 progress:
   total_phases: 4
   completed_phases: 1
   total_plans: 40
-  completed_plans: 37
-  percent: 71
+  completed_plans: 38
+  percent: 72
 ---
 
 # Project State
@@ -28,11 +28,11 @@ See: .planning/PROJECT.md (updated 2026-12-30)
 ## Current Position
 
 Phase: 02.1 (Sync tags to Tricount) — EXECUTING
-Plan: 13 of 17 (next open in wave order; 02.1-16 and 02.1-17 already done)
+Plan: 14 of 17 (next open in wave order; 02.1-16 and 02.1-17 already done)
 Status: In progress
 Last activity: 2026-12-30 — Phase 02.1 execution started
 
-Progress: [███████░░░] 71%
+Progress: [███████░░░] 72%
 Also planned: Phase 02.1 (Sync tags to Tricount) — 17 plans
 
 ## Performance Metrics
@@ -94,6 +94,7 @@ Also planned: Phase 02.1 (Sync tags to Tricount) — 17 plans
 | Phase 02.1 P09 | 15 min | 2 tasks | 14 files |
 | Phase 02.1 P10 | 5 min | 2 tasks | 12 files |
 | Phase 02.1 P11 | 12 min | 3 tasks | 16 files |
+| Phase 02.1 P12 | 5 min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -159,6 +160,7 @@ Recent decisions affecting current work:
 - [Phase 02.1]: Review confirm writes only suggestion rows of ticked names (one row via writeOne, more via the 'Confirmar sugerencias' progress sheet); every stored category is editable and reads confirmada, lock and 'desde Tricount' marker removed
 - [Phase 02.1]: 02.1-11: custom text is read only when the category is OTHER or empty (showsCustomText); the derivation and push plan share the predicate
 - [Phase 02.1]: 02.1-11: derived custom categories are recomputed from the snapshot (id cus:+labelKey), colored by fnv1a of the label, never stored; a category Tricount cannot store is shown but not assignable
+- [Phase 02.1]: 02.1-12: category form is name-only; a custom category's color is always paletteFor(labelKey(label)) (create and rename); schema v1 still stores that color
 
 ### Pending Todos
 
@@ -197,6 +199,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-31T09:48:16.286Z
-Stopped at: Completed 02.1-11-PLAN.md
+Last session: 2026-12-31T09:51:32.290Z
+Stopped at: Completed 02.1-12-PLAN.md
 Resume file: None
