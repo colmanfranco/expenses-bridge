@@ -42,3 +42,52 @@ describe('Sheet backdrop click (WR-01)', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 });
+
+// WR-04: a sheet that must not be dismissed (the progress of a bulk write) ignores Escape, the
+// backdrop and the close button.
+describe('Sheet dismissible={false} (WR-04)', () => {
+  function renderLocked(onClose = vi.fn()) {
+    render(
+      <Sheet title="Hoja" onClose={onClose} dismissible={false}>
+        <p>contenido</p>
+      </Sheet>,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Hoja' });
+    dialog.getBoundingClientRect = () => new DOMRect(10, 10, 100, 100);
+    return { dialog, onClose };
+  }
+
+  it('cancels the Escape request', () => {
+    const { dialog, onClose } = renderLocked();
+    const notPrevented = fireEvent(dialog, new Event('cancel', { cancelable: true }));
+    expect(notPrevented).toBe(false);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(dialog).toHaveAttribute('open');
+  });
+
+  it('ignores a click on the backdrop', () => {
+    const { dialog, onClose } = renderLocked();
+    fireEvent.click(dialog, { clientX: 5, clientY: 50 });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(dialog).toHaveAttribute('open');
+  });
+
+  it('has no close button', () => {
+    renderLocked();
+    expect(screen.queryByRole('button', { name: 'Cerrar' })).not.toBeInTheDocument();
+  });
+
+  it('opens again when the browser closes it anyway (a second Escape is not cancelable)', async () => {
+    const { dialog, onClose } = renderLocked();
+    dialog.close();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(dialog).toHaveAttribute('open');
+  });
+
+  it('keeps the default: a Sheet without the prop still cancels, closes and shows its button', () => {
+    const { dialog } = renderSheet();
+    expect(fireEvent(dialog, new Event('cancel', { cancelable: true }))).toBe(true);
+    expect(screen.getByRole('button', { name: 'Cerrar' })).toBeInTheDocument();
+  });
+});

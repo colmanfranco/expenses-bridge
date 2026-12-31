@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
@@ -9,7 +9,8 @@ import { useTagsStore } from '../../state/tagsStore.ts';
 import { installTricountApi, renderApp, TOKEN } from '../../test-utils/tricountApi.tsx';
 import { CategoryWritesProvider, useCategoryWrites } from './CategoryWrites.tsx';
 
-// WR-04: leaving the tricount ends the paced bulk run that belongs to it.
+// WR-04: the progress modal blocks the page while a paced bulk run is in flight, so the run ends
+// only by finishing or by the user's Detener.
 
 const base = snapshotSchema.parse(syntheticSnapshot);
 
@@ -84,57 +85,94 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('bulk run lifetime (WR-04)', () => {
-  it('sends no further write after Volver, and keeps the local tags of the push', async () => {
-    const user = userEvent.setup();
-    useTagsStore.setState({
-      byToken: {
-        [TOKEN]: {
-          customCategories: [],
-          nameRules: { lorem: 'std:ocio' },
-          exceptions: {},
-          excluded: [],
-        },
+// The push of the tags kept on this device, run through the real screen: the first write lands and
+// the gap before the second never ends until `release` runs.
+async function startPush() {
+  const user = userEvent.setup();
+  useTagsStore.setState({
+    byToken: {
+      [TOKEN]: {
+        customCategories: [],
+        nameRules: { lorem: 'std:ocio' },
+        exceptions: {},
+        excluded: [],
       },
-    });
-    const api = installTricountApi({ snapshot: lorems });
-    renderApp(lorems);
-    const release = holdFirstGap();
+    },
+  });
+  const api = installTricountApi({ snapshot: lorems });
+  renderApp(lorems);
+  const release = holdFirstGap();
 
-    const region = await screen.findByRole('region', { name: /aún no están en Tricount/ });
-    await user.click(within(region).getByRole('button', { name: 'Revisar y escribir' }));
-    await user.click(screen.getByRole('button', { name: 'Escribir en Tricount' }));
-    await waitFor(() => expect(api.puts).toHaveLength(1));
+  const region = await screen.findByRole('region', { name: /aún no están en Tricount/ });
+  await user.click(within(region).getByRole('button', { name: 'Revisar y escribir' }));
+  await user.click(screen.getByRole('button', { name: 'Escribir en Tricount' }));
+  await waitFor(() => expect(api.puts).toHaveLength(1));
+  return { user, api, release };
+}
 
-    await user.click(screen.getAllByRole('button', { name: 'Volver' })[0] as HTMLElement);
+describe('the progress modal blocks the run (WR-04)', () => {
+  it('ignores Escape and the backdrop while it runs, and the run is not aborted', async () => {
+    const { api, release } = await startPush();
+    const dialog = screen.getByRole('dialog', { name: 'Escribir categorías en Tricount' });
+    dialog.getBoundingClientRect = () => new DOMRect(10, 10, 100, 100);
+
+    expect(fireEvent(dialog, new Event('cancel', { cancelable: true }))).toBe(false);
+    fireEvent.click(dialog, { clientX: 5, clientY: 50 });
+
+    expect(dialog).toHaveAttribute('open');
+    expect(screen.queryByRole('button', { name: 'Cerrar' })).not.toBeInTheDocument();
+    release();
+    await waitFor(() => expect(api.puts).toHaveLength(3));
+    await screen.findByText('3 guardados');
+    expect(useTagsStore.getState().byToken[TOKEN]?.nameRules).toEqual({});
+  });
+
+  it('Detener sends nothing more, shows what was saved and keeps the local tags', async () => {
+    const { user, api, release } = await startPush();
+
+    await user.click(screen.getByRole('button', { name: 'Detener' }));
+
+    expect(await screen.findByText('Se ha guardado 1. El resto no se ha cambiado.')).toBeVisible();
     release();
     await settle();
-
     expect(api.puts).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Reintentar' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Cerrar' })).toBeVisible();
     expect(useTagsStore.getState().byToken[TOKEN]?.nameRules).toEqual({ lorem: 'std:ocio' });
   });
 
-  it('does not report the run to onDone once the provider has unmounted', async () => {
+  it('Reintentar after Detener writes only what is still missing', async () => {
+    const { user, api, release } = await startPush();
+    await user.click(screen.getByRole('button', { name: 'Detener' }));
+    await screen.findByText('Se ha guardado 1. El resto no se ha cambiado.');
+    release();
+
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+    await screen.findByText('2 guardados');
+    expect(api.puts.map((put) => put.entryId)).toEqual(['x-1', 'x-2', 'x-3']);
+    expect(useTagsStore.getState().byToken[TOKEN]?.nameRules).toEqual({});
+  });
+
+  it('does not report a stopped run to onDone', async () => {
     const api = installTricountApi({ snapshot: lorems });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     client.setQueryData(['snapshot', TOKEN], lorems);
     const onDone = vi.fn((_result: BulkResult) => {});
     const release = holdFirstGap();
+    const user = userEvent.setup();
 
-    const tree = (withProvider: boolean) => (
+    render(
       <QueryClientProvider client={client}>
-        {withProvider && (
-          <CategoryWritesProvider token={TOKEN}>
-            <Starter onDone={onDone} />
-          </CategoryWritesProvider>
-        )}
-      </QueryClientProvider>
+        <CategoryWritesProvider token={TOKEN}>
+          <Starter onDone={onDone} />
+        </CategoryWritesProvider>
+      </QueryClientProvider>,
     );
-    const view = render(tree(true));
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Go' }));
+    await user.click(screen.getByRole('button', { name: 'Go' }));
     await waitFor(() => expect(api.puts).toHaveLength(1));
-
-    view.rerender(tree(false));
+    await user.click(screen.getByRole('button', { name: 'Detener' }));
+    await screen.findByText('Se ha guardado 1. El resto no se ha cambiado.');
     release();
     await settle();
 

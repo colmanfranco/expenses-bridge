@@ -143,6 +143,34 @@ describe('runBulk abort during the gap (WR-04)', () => {
   });
 });
 
+describe('runBulk stopped by the user (WR-04)', () => {
+  it('stops at once when the signal aborts while the gap sleep is still pending', async () => {
+    const { controller, stubs, options } = setup();
+    stubs.sleep.mockImplementation(() => new Promise<void>(() => {}));
+
+    const running = runBulk(itemsOf(3), options);
+    await vi.waitFor(() => expect(stubs.sleep).toHaveBeenCalledTimes(1));
+    controller.abort();
+    const result = await running;
+
+    expect(result).toEqual({ done: 1, failed: [], stoppedBy: 'aborted' });
+    expect(stubs.post).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not count the request that was in flight when the signal aborted as a failure', async () => {
+    const { controller, options } = setup(async (item) => {
+      if (item.entryId === 'e-2') {
+        controller.abort();
+        throw new ApiError('NETWORK_ERROR', 0);
+      }
+    });
+
+    const result = await runBulk(itemsOf(3), options);
+
+    expect(result).toEqual({ done: 1, failed: [], stoppedBy: 'aborted' });
+  });
+});
+
 describe('bulkTiming', () => {
   it('sleeps for the given time through a timer', async () => {
     vi.useFakeTimers();
