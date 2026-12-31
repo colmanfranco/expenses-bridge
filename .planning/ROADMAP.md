@@ -117,7 +117,7 @@ Plans:
 **Goal:** Write each expense's category back to Tricount (category / category_custom) so tags are identical on every device and in the Tricount app. Custom categories go to Tricount as each tagged expense's custom category text (Tricount has no separate category list). Reverses the read-only proxy decision; starts with a spike against a throwaway tricount.
 **Requirements**: SYNC-01, SYNC-02, SYNC-03, SYNC-04, SYNC-05, SYNC-06, SYNC-07, CAT-02, CAT-04, CAT-07, CAT-08, STOR-01, DATA-02
 **Depends on:** Phase 2
-**Plans:** 8/17 plans executed
+**Plans:** 9/17 plans executed
 
 Plans:
 **Wave 1**
@@ -137,7 +137,7 @@ Plans:
 - [x] 02.1-06-PLAN.md — Client write layer: inverse category mapping, write client, in-memory Tricount test harness
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 02.1-15-PLAN.md — "Solo este" optimistic write with per-expense rollback and Spanish alert
+- [x] 02.1-15-PLAN.md — "Solo este" optimistic write with per-expense rollback and Spanish alert
 
 **Wave 6** *(blocked on Wave 5 completion)*
 - [ ] 02.1-07-PLAN.md — "Todos" bulk writes: progress sheet, pause, cancel and retry over the paced runner
@@ -187,5 +187,5 @@ Phases execute in numeric order: 1 → 2 → 2.1 → 3
 |-------|----------------|--------|-----------|
 | 1. Live Tricount Expenses | 9/9 | Complete    | 2026-12-30 |
 | 2. Categorize Expenses | 14/14 | In Progress | - |
-| 2.1. Sync tags to Tricount | 8/17 | In Progress | - |
+| 2.1. Sync tags to Tricount | 9/17 | In Progress | - |
 | 3. Spending Insights | 0/TBD | Not started | - |

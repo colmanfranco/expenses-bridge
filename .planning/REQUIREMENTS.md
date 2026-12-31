@@ -39,7 +39,7 @@
 
 ### Sync (Phase 02.1)
 
-- [ ] **SYNC-01**: A confirmed category choice for an expense is written to Tricount (`category` / `category_custom`) and read back from Tricount; Tricount is the only record of an expense's category, so both partners see the same categories on every device and in the Tricount app
+- [x] **SYNC-01**: A confirmed category choice for an expense is written to Tricount (`category` / `category_custom`) and read back from Tricount; Tricount is the only record of an expense's category, so both partners see the same categories on every device and in the Tricount app
 - [ ] **SYNC-02**: "Solo este" writes one expense; "Todos con este nombre" writes every expense with that normalized name now (overwriting existing categories); there are no stored name rules or exceptions
 - [ ] **SYNC-03**: An expense with no category is suggested the most used Tricount category among expenses with the same normalized name, then the keyword suggestion, then Sin categoría; suggestions are never written without confirmation
 - [ ] **SYNC-04**: The user can push their existing local tags (confirmed name rules and exceptions) to Tricount once, after a preview and confirmation; after success the local rules and exceptions are removed
@@ -119,7 +119,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CAT-08 | Phase 2, revised in 02.1 | Pending (02.1) |
 | STOR-01 | Phase 2, revised in 02.1 | Pending (02.1) |
 | STOR-02 | Phase 2 | Dropped (quick 261230-olv) |
-| SYNC-01 | Phase 02.1 | Pending |
+| SYNC-01 | Phase 02.1 | Complete |
 | SYNC-02 | Phase 02.1 | Pending |
 | SYNC-03 | Phase 02.1 | Pending |
 | SYNC-04 | Phase 02.1 | Pending |
