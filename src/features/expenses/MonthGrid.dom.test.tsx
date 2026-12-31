@@ -128,7 +128,7 @@ describe('view switch', () => {
     await user.click(screen.getByRole('radio', { name: 'Todos' }));
     above();
     expect(screen.getByRole('searchbox', { name: 'Buscar por nombre' })).toBeInTheDocument();
-    expect(screen.getByRole('group', { name: 'Ordenar por' })).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Ordenar por' })).toBeNull();
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     expect(headings[0]).toMatch(/^diciembre 2026 · /);
 
@@ -151,7 +151,7 @@ describe('month sheet', () => {
     return screen.getByRole('dialog', { name: 'diciembre 2026' });
   }
 
-  it('lists only that month with search, filters without period and sort', async () => {
+  it('lists only that month with search and filters, newest first, without period or sort', async () => {
     const user = userEvent.setup();
     render(<ExpenseList ledger={ledger} token={TOKEN} today="2026-12-30" />);
     const dialog = await openDecember(user);
@@ -159,14 +159,16 @@ describe('month sheet', () => {
     expect(within(dialog).queryByText('Dolor')).toBeNull();
     expect(within(dialog).getAllByRole('heading')).toHaveLength(1);
     expect(within(dialog).getByRole('searchbox')).toBeInTheDocument();
-    const sort = within(dialog).getByRole('group', { name: 'Ordenar por' });
-    expect(within(sort).getByRole('radio', { name: 'Fecha' })).toBeInTheDocument();
-    expect(within(sort).getByRole('radio', { name: 'Importe' })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('group', { name: 'Ordenar por' })).toBeNull();
+    const days = within(dialog)
+      .getAllByRole('listitem')
+      .map((li) => /\d+ dic/.exec(li.textContent ?? '')?.[0]);
+    expect(days).toEqual(['3 dic', '2 dic', '1 dic']);
 
     await user.click(within(dialog).getByRole('button', { name: /^Filtros/ }));
     expect(within(dialog).getByLabelText('Categoría')).toBeInTheDocument();
     expect(within(dialog).getByLabelText('Pagó')).toBeInTheDocument();
-    expect(within(dialog).queryByLabelText('Período')).toBeNull();
+    expect(within(dialog).queryByLabelText('Desde')).toBeNull();
 
     await user.type(within(dialog).getByRole('searchbox'), 'ips');
     expect(within(dialog).getAllByRole('listitem')).toHaveLength(1);

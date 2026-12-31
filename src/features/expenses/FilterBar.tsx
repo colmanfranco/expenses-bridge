@@ -1,14 +1,8 @@
 import { type ReactNode, useId, useState } from 'react';
 import { allCategories, type Category, UNCATEGORIZED_ID } from '../../domain/categories.ts';
-import {
-  activeFilterCount,
-  EMPTY_FILTERS,
-  type Filters,
-  type Period,
-} from '../../domain/filter.ts';
-import { monthLabel } from '../../domain/format.ts';
+import { activeFilterCount, EMPTY_FILTERS, type Filters } from '../../domain/filter.ts';
 import { es } from '../../i18n/es.ts';
-import { CloseIcon } from '../../ui/icons.tsx';
+import { CloseIcon, SearchIcon } from '../../ui/icons.tsx';
 
 const SELECT_CLASS = 'min-h-11 w-full rounded border border-gray-500 bg-white px-3 text-base';
 
@@ -23,25 +17,22 @@ function Field({ id, label, children }: { id: string; label: string; children: R
   );
 }
 
-// Search, sort control, filters panel and summary of the movements list (EXP-02, UI-SPEC toolbar).
+// Search row (icon, box, Filtros button), filters panel and summary of the movements list (EXP-02,
+// UI-SPEC toolbar). There is no sort control: the list is always newest first (quick 261231-qjx).
 // Filters are plain state of the list, owned by the parent and never persisted (D-07). Inputs are
 // controlled and update on every change; the only local state is whether the panel is open.
 export function FilterBar({
   filters,
   onChange,
   memberNames,
-  months,
   custom,
-  sortControl,
   summary,
   showPeriod = true,
 }: {
   filters: Filters;
   onChange(filters: Filters): void;
   memberNames: readonly string[];
-  months: readonly string[];
   custom: readonly Category[];
-  sortControl?: ReactNode;
   summary: string | null;
   // False inside a single month, where a period filter has nothing to choose.
   showPeriod?: boolean;
@@ -51,42 +42,43 @@ export function FilterBar({
   const panelId = useId();
   const categoryId = useId();
   const payerId = useId();
-  const periodId = useId();
+  const fromId = useId();
+  const toId = useId();
   return (
     <div className="space-y-3">
-      <div className="relative">
-        <label htmlFor={searchId} className="sr-only">
-          {es.search}
-        </label>
-        <input
-          id={searchId}
-          type="search"
-          inputMode="search"
-          enterKeyHint="search"
-          placeholder={es.search}
-          value={filters.query}
-          onChange={(event) => onChange({ ...filters, query: event.target.value })}
-          className="min-h-11 w-full rounded border border-gray-500 px-3 pr-11 text-base [&::-webkit-search-cancel-button]:appearance-none"
-        />
-        {filters.query !== '' && (
-          <button
-            type="button"
-            aria-label={es.clearSearch}
-            onClick={() => onChange({ ...filters, query: '' })}
-            className="absolute inset-y-0 right-0 flex size-11 items-center justify-center"
-          >
-            <CloseIcon />
-          </button>
-        )}
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {sortControl}
+      <div className="flex items-center gap-2">
+        <div className="relative min-w-0 flex-1">
+          <label htmlFor={searchId} className="sr-only">
+            {es.search}
+          </label>
+          <SearchIcon className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-gray-500" />
+          <input
+            id={searchId}
+            type="search"
+            inputMode="search"
+            enterKeyHint="search"
+            placeholder={es.search}
+            value={filters.query}
+            onChange={(event) => onChange({ ...filters, query: event.target.value })}
+            className="min-h-11 w-full rounded border border-gray-500 px-3 pr-11 pl-9 text-base [&::-webkit-search-cancel-button]:appearance-none"
+          />
+          {filters.query !== '' && (
+            <button
+              type="button"
+              aria-label={es.clearSearch}
+              onClick={() => onChange({ ...filters, query: '' })}
+              className="absolute inset-y-0 right-0 flex size-11 items-center justify-center"
+            >
+              <CloseIcon />
+            </button>
+          )}
+        </div>
         <button
           type="button"
           aria-expanded={open}
           aria-controls={panelId}
           onClick={() => setOpen(!open)}
-          className="min-h-11 rounded border border-gray-300 px-3 text-sm font-semibold"
+          className="min-h-11 shrink-0 rounded border border-gray-300 px-3 text-sm font-semibold"
         >
           {es.filtersButton(activeFilterCount(filters))}
         </button>
@@ -128,24 +120,41 @@ export function FilterBar({
             </select>
           </Field>
           {showPeriod && (
-            <Field id={periodId} label={es.filterPeriod}>
-              <select
-                id={periodId}
-                value={filters.period}
-                onChange={(event) => onChange({ ...filters, period: event.target.value as Period })}
-                className={SELECT_CLASS}
-              >
-                <option value="all">{es.periodAll}</option>
-                <option value="this-month">{es.periodThisMonth}</option>
-                <option value="last-3-months">{es.periodLast3}</option>
-                <option value="this-year">{es.periodThisYear}</option>
-                {months.map((month) => (
-                  <option key={month} value={`month:${month}`}>
-                    {monthLabel(month)}
-                  </option>
-                ))}
-              </select>
-            </Field>
+            <fieldset className="min-w-0 space-y-1 border-0 p-0">
+              <legend className="block text-sm font-medium">{es.filterPeriod}</legend>
+              <div className="grid grid-cols-2 gap-2">
+                <Field id={fromId} label={es.periodFrom}>
+                  <input
+                    id={fromId}
+                    type="date"
+                    value={filters.period.from ?? ''}
+                    max={filters.period.to ?? undefined}
+                    onChange={(event) =>
+                      onChange({
+                        ...filters,
+                        period: { ...filters.period, from: event.target.value || null },
+                      })
+                    }
+                    className={SELECT_CLASS}
+                  />
+                </Field>
+                <Field id={toId} label={es.periodTo}>
+                  <input
+                    id={toId}
+                    type="date"
+                    value={filters.period.to ?? ''}
+                    min={filters.period.from ?? undefined}
+                    onChange={(event) =>
+                      onChange({
+                        ...filters,
+                        period: { ...filters.period, to: event.target.value || null },
+                      })
+                    }
+                    className={SELECT_CLASS}
+                  />
+                </Field>
+              </div>
+            </fieldset>
           )}
         </div>
       )}

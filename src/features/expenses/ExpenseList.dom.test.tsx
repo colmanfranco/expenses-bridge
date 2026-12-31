@@ -115,33 +115,11 @@ describe('ExpenseList', () => {
     expect(headings).toEqual(['diciembre 2026 · 535,50\u00a0€', 'noviembre 2026 · 395,00\u00a0€']);
   });
 
-  it('switches to one flat list by amount with Importe and back with Fecha', async () => {
-    const user = userEvent.setup();
+  it('always lists by date with no sort control', () => {
     renderAll(<ExpenseList ledger={ledger} token={TOKEN} />);
-    // queryBy + not.toBeNull keeps the failure message on one line, which RED-evidence parsing needs.
-    const group = screen.queryByRole('group', { name: 'Ordenar por' }) as HTMLElement;
-    expect(group).not.toBeNull();
-    const date = within(group).queryByRole('radio', { name: 'Fecha' }) as HTMLElement;
-    expect(date).not.toBeNull();
-    const amount = within(group).queryByRole('radio', { name: 'Importe' }) as HTMLElement;
-    expect(amount).not.toBeNull();
-    expect(date).toBeChecked();
-    expect(amount).not.toBeChecked();
-
-    await user.click(within(group).getByRole('radio', { name: 'Importe' }));
-    expect(screen.queryAllByRole('heading', { level: 2 })).toHaveLength(0);
-    expect(amount).toBeChecked();
-    expect(date).not.toBeChecked();
-    const rows = screen.getAllByRole('listitem');
-    expect(rows).toHaveLength(ledger.rows.length);
-    expect(within(rows[0] as HTMLElement).getByText('Alquiler')).toBeInTheDocument();
-    expect(within(rows[1] as HTMLElement).getAllByText('Supermercado')[0]).toBeInTheDocument();
-    // The income row (a negative amount in the money-out convention) sorts last.
-    expect(within(rows.at(-1) as HTMLElement).getByText('Nómina compartida')).toBeInTheDocument();
-
-    await user.click(date);
+    expect(screen.queryByRole('group', { name: 'Ordenar por' })).toBeNull();
+    expect(screen.queryByRole('radio', { name: 'Importe' })).toBeNull();
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(2);
-    expect(date).toBeChecked();
   });
 
   it('shows the name in bold with the date and payer underneath', () => {

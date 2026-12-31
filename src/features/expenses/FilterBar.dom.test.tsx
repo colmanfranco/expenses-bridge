@@ -162,13 +162,17 @@ describe('filter panel (EXP-02)', () => {
     expect(button).toHaveAttribute('aria-expanded', 'true');
     const panel = document.getElementById(button.getAttribute('aria-controls') as string);
     expect(panel).toHaveClass('grid', 'sm:grid-cols-3');
-    expect(button.parentElement).toHaveClass('flex-wrap');
+    expect(button.parentElement).toContainElement(
+      screen.getByRole('searchbox', { name: 'Buscar por nombre' }),
+    );
     expect(within(panel as HTMLElement).getByLabelText('Categoría')).toBeInTheDocument();
     expect(within(panel as HTMLElement).getByLabelText('Pagó')).toBeInTheDocument();
-    expect(within(panel as HTMLElement).getByLabelText('Período')).toBeInTheDocument();
+    const period = within(panel as HTMLElement).getByRole('group', { name: 'Período' });
+    expect(within(period).getByLabelText('Desde')).toBeInTheDocument();
+    expect(within(period).getByLabelText('Hasta')).toBeInTheDocument();
   });
 
-  it('lists the category, payer and period options in order', async () => {
+  it('lists the category and payer options in order, and the period as two empty date inputs', async () => {
     const user = userEvent.setup();
     renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
     await user.click(screen.getByRole('button', { name: 'Filtros' }));
@@ -183,14 +187,10 @@ describe('filter panel (EXP-02)', () => {
       'Comida y bebida',
     ]);
     expect(labels('Pagó')).toEqual(['Todos', 'Persona A', 'Persona B']);
-    expect(labels('Período')).toEqual([
-      'Todo el período',
-      'Este mes',
-      'Últimos 3 meses',
-      'Este año',
-      'diciembre 2026',
-      'noviembre 2026',
-    ]);
+    for (const name of ['Desde', 'Hasta']) {
+      expect(screen.getByLabelText(name)).toHaveAttribute('type', 'date');
+      expect(screen.getByLabelText(name)).toHaveValue('');
+    }
   });
 
   it('filters by payer, counts it on the button, shows the summary and resets with Limpiar filtros', async () => {
@@ -216,12 +216,17 @@ describe('filter panel (EXP-02)', () => {
     const user = userEvent.setup();
     renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
     await user.click(screen.getByRole('button', { name: 'Filtros' }));
-    await user.selectOptions(screen.getByLabelText('Período'), 'noviembre 2026');
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-11-01' } });
+    fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2026-11-30' } });
     const items = screen.getAllByRole('listitem');
     expect(items).toHaveLength(1);
     expect(within(items[0] as HTMLElement).getAllByText('Supermercado')[0]).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Filtros (1)' })).toBeInTheDocument();
 
-    await user.selectOptions(screen.getByLabelText('Período'), 'Todo el período');
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '' } });
+    expect(screen.getAllByRole('listitem').length).toBeGreaterThan(1);
+    expect(screen.getByRole('button', { name: 'Filtros' })).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Categoría'), 'GROCERIES');
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Filtros (1)' })).toBeInTheDocument();
@@ -234,26 +239,28 @@ describe('filter panel (EXP-02)', () => {
   });
 });
 
-describe('a payer or month filter that lost its option (WR-10)', () => {
-  it('falls back to the default when the month no longer has an expense', async () => {
+describe('period range and search row (quick 261231-qjx)', () => {
+  it('shows the empty state when Desde is after Hasta and constrains each input by the other', async () => {
     const user = userEvent.setup();
-    const { rerender } = renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
-    const all = screen.getAllByRole('listitem').length;
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
     await user.click(screen.getByRole('button', { name: 'Filtros' }));
-    await user.selectOptions(screen.getByLabelText('Período'), 'noviembre 2026');
-    expect(screen.getAllByRole('listitem')).toHaveLength(1);
-
-    // A refresh drops the only November expense.
-    const withoutNovember = inline(snapshot.entries.filter((e) => !e.date.startsWith('2026-11')));
-    rerender(<ExpenseList ledger={withoutNovember} token={TOKEN} today={TODAY} />);
-
-    expect(screen.getByLabelText('Período')).toHaveValue('all');
-    expect(screen.getByRole('button', { name: 'Filtros' })).toBeInTheDocument();
-    expect(screen.queryByText('Nada coincide con tu búsqueda')).toBeNull();
-    expect(screen.queryByText(/^\d+ movimientos? · /)).toBeNull();
-    expect(screen.getAllByRole('listitem').length).toBe(all - 1);
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-12-01' } });
+    fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2026-11-01' } });
+    expect(screen.getByText('Nada coincide con tu búsqueda')).toBeInTheDocument();
+    expect(screen.getByLabelText('Hasta')).toHaveAttribute('min', '2026-12-01');
+    expect(screen.getByLabelText('Desde')).toHaveAttribute('max', '2026-11-01');
   });
 
+  it('puts a decorative magnifier inside the search box without changing its name', () => {
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
+    const box = screen.getByRole('searchbox', { name: 'Buscar por nombre' });
+    const icon = (box.parentElement as HTMLElement).querySelector('svg');
+    expect(icon).not.toBeNull();
+    expect(icon).toHaveAttribute('aria-hidden', 'true');
+  });
+});
+
+describe('a payer filter that lost its option (WR-10)', () => {
   it('falls back to the default when the payer is no longer a member', async () => {
     const user = userEvent.setup();
     const { rerender } = renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
@@ -282,7 +289,6 @@ describe('showPeriod={false}', () => {
         filters={EMPTY_FILTERS}
         onChange={() => {}}
         memberNames={['Persona A', 'Persona B']}
-        months={['2026-12']}
         custom={[]}
         summary={null}
         showPeriod={false}
@@ -291,7 +297,8 @@ describe('showPeriod={false}', () => {
     await user.click(screen.getByRole('button', { name: /^Filtros/ }));
     expect(screen.getByLabelText('Categoría')).toBeInTheDocument();
     expect(screen.getByLabelText('Pagó')).toBeInTheDocument();
-    expect(screen.queryByLabelText('Período')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Período' })).toBeNull();
+    expect(screen.queryByLabelText('Desde')).toBeNull();
     const panel = screen.getByLabelText('Categoría').closest('div.grid');
     expect(panel).toHaveClass('sm:grid-cols-2');
   });

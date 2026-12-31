@@ -111,9 +111,9 @@ describe('paste box to proxy to UI', () => {
     expect(screen.queryByText('11 movimientos')).toBeNull();
     expect(screen.getByText(/^Total gastado 930,50\s€$/)).toBeInTheDocument();
     expect(screen.getByText('1 ingreso excluido')).toBeInTheDocument();
-    // The list opens on Por mes; the sort control belongs to the full list.
+    // The list opens on Por mes; the search box belongs to the full list.
     await user.click(screen.getByRole('radio', { name: 'Todos' }));
-    expect(screen.getByRole('radio', { name: 'Importe' })).toBeInTheDocument();
+    expect(screen.getByRole('searchbox', { name: 'Buscar por nombre' })).toBeInTheDocument();
     expect(upstreamCalls).toBe(2);
   });
 

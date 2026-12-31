@@ -283,42 +283,30 @@ describe('normalize edge cases', () => {
 
 describe('sortExpenses', () => {
   it('returns an equal list for zero or one row', () => {
-    expect(sortExpenses([], 'date')).toEqual([]);
-    expect(sortExpenses([], 'amount')).toEqual([]);
+    expect(sortExpenses([])).toEqual([]);
     const one = [row()];
-    expect(sortExpenses(one, 'amount')).toEqual(one);
+    expect(sortExpenses(one)).toEqual(one);
   });
 
-  it('orders equal amounts by date descending, then id ascending', () => {
+  it('orders newest first', () => {
     const rows = [
-      row({ id: 'b', amountMinor: 500, sortKey: '2026-12-02T10:00:00.000000' }),
-      row({ id: 'c', amountMinor: 500, sortKey: '2026-12-03T10:00:00.000000' }),
-      row({ id: 'a', amountMinor: 500, sortKey: '2026-12-02T10:00:00.000000' }),
+      row({ id: 'a', sortKey: '2026-12-01T10:00:00.000000' }),
+      row({ id: 'b', sortKey: '2026-12-03T10:00:00.000000' }),
+      row({ id: 'c', sortKey: '2026-12-02T10:00:00.000000' }),
     ];
-    expect(sortExpenses(rows, 'amount').map((r) => r.id)).toEqual(['c', 'a', 'b']);
+    expect(sortExpenses(rows).map((r) => r.id)).toEqual(['b', 'c', 'a']);
   });
 
   it('orders equal dates by id ascending', () => {
     const rows = [row({ id: 'z' }), row({ id: 'a' }), row({ id: 'm' })];
-    expect(sortExpenses(rows, 'date').map((r) => r.id)).toEqual(['a', 'm', 'z']);
+    expect(sortExpenses(rows).map((r) => r.id)).toEqual(['a', 'm', 'z']);
   });
 
   it('does not mutate its input', () => {
     const rows = [row({ id: 'b', amountMinor: 1 }), row({ id: 'a', amountMinor: 2 })];
     const copy = structuredClone(rows);
-    sortExpenses(rows, 'amount');
-    sortExpenses(rows, 'date');
+    sortExpenses(rows);
     expect(rows).toEqual(copy);
-  });
-
-  it('compares integer cents, not formatted text', () => {
-    const rows = [
-      row({ id: 'small', amountMinor: 999 }),
-      row({ id: 'neg', amountMinor: -500 }),
-      row({ id: 'big', amountMinor: 1000 }),
-      row({ id: 'zero', amountMinor: 0 }),
-    ];
-    expect(sortExpenses(rows, 'amount').map((r) => r.id)).toEqual(['big', 'small', 'zero', 'neg']);
   });
 });
 

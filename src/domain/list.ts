@@ -15,19 +15,16 @@ function newestFirst(a: LedgerRow, b: LedgerRow): number {
   return a.sortKey < b.sortKey ? 1 : a.sortKey > b.sortKey ? -1 : 0;
 }
 
-// Always a new array. 'date': newest first, then id ascending. 'amount': largest amount first
-// (integer minor units, never formatted text), then newest first, then id ascending.
-export function sortExpenses<T extends LedgerRow>(rows: readonly T[], by: 'date' | 'amount'): T[] {
-  const sorted = [...rows];
-  if (by === 'date') return sorted.sort((a, b) => newestFirst(a, b) || byId(a, b));
-  return sorted.sort((a, b) => b.amountMinor - a.amountMinor || newestFirst(a, b) || byId(a, b));
+// Always a new array: newest first, then id ascending.
+export function sortExpenses<T extends LedgerRow>(rows: readonly T[]): T[] {
+  return [...rows].sort((a, b) => newestFirst(a, b) || byId(a, b));
 }
 
 // Month groups newest first; each group's rows are in date order and its total is the sum of the
 // rows that count, so the group totals add up to the ledger total.
 export function groupByMonth<T extends LedgerRow>(rows: readonly T[]): MonthGroup<T>[] {
   const groups = new Map<string, T[]>();
-  for (const row of sortExpenses(rows, 'date')) {
+  for (const row of sortExpenses(rows)) {
     const group = groups.get(row.month);
     if (group) group.push(row);
     else groups.set(row.month, [row]);

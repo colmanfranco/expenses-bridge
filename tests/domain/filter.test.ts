@@ -6,12 +6,9 @@ import {
   type Filters,
   filterRows,
   isFiltering,
-  periodMonths,
   summarize,
 } from '../../src/domain/filter.ts';
 import { nameKey } from '../../src/domain/names.ts';
-
-const TODAY = '2026-12-15';
 
 function row(name: string, overrides: Partial<CategorizedRow> = {}): CategorizedRow {
   return {
@@ -46,7 +43,7 @@ describe('filterRows: search by name (EXP-02)', () => {
   const rows = [row('Café'), row('CAFÉ'), row('Té'), row('Cafetería (centro)'), row('a.*b')];
 
   it('ignores case and accents', () => {
-    expect(names(filterRows(rows, withQuery('cafe'), TODAY))).toEqual([
+    expect(names(filterRows(rows, withQuery('cafe')))).toEqual([
       'Café',
       'CAFÉ',
       'Cafetería (centro)',
@@ -54,8 +51,8 @@ describe('filterRows: search by name (EXP-02)', () => {
   });
 
   it('keeps every row for an empty or whitespace-only query and is not filtering', () => {
-    expect(filterRows(rows, withQuery('   '), TODAY)).toHaveLength(rows.length);
-    expect(filterRows(rows, withQuery(''), TODAY)).toHaveLength(rows.length);
+    expect(filterRows(rows, withQuery('   '))).toHaveLength(rows.length);
+    expect(filterRows(rows, withQuery(''))).toHaveLength(rows.length);
     expect(isFiltering(withQuery('   '))).toBe(false);
     expect(isFiltering(withQuery('te'))).toBe(true);
   });
@@ -66,11 +63,11 @@ describe('filterRows: search by name (EXP-02)', () => {
     ['[', []],
     ['\\', []],
   ])('matches %j as plain text and never throws', (query, expected) => {
-    expect(names(filterRows(rows, withQuery(query), TODAY))).toEqual(expected);
+    expect(names(filterRows(rows, withQuery(query)))).toEqual(expected);
   });
 
   it('returns a new array in input order and leaves the input alone', () => {
-    const result = filterRows(rows, EMPTY_FILTERS, TODAY);
+    const result = filterRows(rows, EMPTY_FILTERS);
     expect(result).not.toBe(rows);
     expect(names(result)).toEqual(names(rows));
   });
@@ -98,7 +95,7 @@ describe('filterRows: category (EXP-02, D-11)', () => {
     row('liquidacion', { kind: 'transfer', categoryId: 'none', source: 'none' }),
   ];
   const by = (categoryId: string | null) =>
-    names(filterRows(rows, { ...EMPTY_FILTERS, categoryId }, TODAY));
+    names(filterRows(rows, { ...EMPTY_FILTERS, categoryId }));
 
   it("keeps expense rows resolved to none and drops income and settle-up rows for 'none'", () => {
     expect(by('none')).toEqual(['sin']);
@@ -121,58 +118,43 @@ describe('filterRows: payer', () => {
       row('b', { payerName: 'Persona B' }),
       row('b2', { payerName: 'Persona B' }),
     ];
-    expect(names(filterRows(rows, { ...EMPTY_FILTERS, payerName: 'Persona B' }, TODAY))).toEqual([
+    expect(names(filterRows(rows, { ...EMPTY_FILTERS, payerName: 'Persona B' }))).toEqual([
       'b',
       'b2',
     ]);
   });
 });
 
-describe('filterRows: period with an injected today (2026-12-15)', () => {
-  const months = ['2026-12', '2026-11', '2026-10', '2026-09', '2025-12'];
-  const rows = months.map((month) => row(month, { month }));
-  const by = (period: Filters['period'], today = TODAY) =>
-    filterRows(rows, { ...EMPTY_FILTERS, period }, today).map((r) => r.month);
+describe('filterRows: period (inclusive days, D-05)', () => {
+  const dates = ['2026-12-15', '2026-12-01', '2026-11-30', '2026-11-01', '2025-12-31'];
+  const rows = dates.map((date) => row(date, { date, month: date.slice(0, 7) }));
+  const by = (from: string | null, to: string | null) =>
+    names(filterRows(rows, { ...EMPTY_FILTERS, period: { from, to } }));
 
-  it('this-month keeps the current month only', () => {
-    expect(by('this-month')).toEqual(['2026-12']);
+  it('a start date keeps that day and later (inclusive lower bound)', () => {
+    expect(by('2026-12-01', null)).toEqual(['2026-12-15', '2026-12-01']);
   });
 
-  it('last-3-months keeps the current month and the two before it', () => {
-    expect(by('last-3-months')).toEqual(['2026-12', '2026-11', '2026-10']);
+  it('an end date keeps that day and earlier (inclusive upper bound)', () => {
+    expect(by(null, '2026-11-30')).toEqual(['2026-11-30', '2026-11-01', '2025-12-31']);
   });
 
-  it('last-3-months crosses a year boundary', () => {
-    expect(by('last-3-months', '2027-01-05')).toEqual(['2026-12', '2026-11']);
-    expect(
-      filterRows(
-        [row('x', { month: '2026-11' }), row('y', { month: '2026-10' })],
-        { ...EMPTY_FILTERS, period: 'last-3-months' },
-        '2027-01-05',
-      ).map((r) => r.month),
-    ).toEqual(['2026-11']);
+  it('keeps both ends of a range, and a single-day range keeps that day only', () => {
+    expect(by('2026-11-01', '2026-11-30')).toEqual(['2026-11-30', '2026-11-01']);
+    expect(by('2026-12-01', '2026-12-01')).toEqual(['2026-12-01']);
   });
 
-  it('this-year drops the previous year', () => {
-    expect(by('this-year')).toEqual(['2026-12', '2026-11', '2026-10', '2026-09']);
+  it('the bounds are days, not months', () => {
+    expect(by('2026-11-15', '2026-12-05')).toEqual(['2026-12-01', '2026-11-30']);
   });
 
-  it('a month entry keeps only that month and all keeps everything', () => {
-    expect(by('month:2026-11')).toEqual(['2026-11']);
-    expect(by('all')).toEqual(months);
+  it('a range across a year boundary works', () => {
+    expect(by('2025-12-31', '2026-11-01')).toEqual(['2026-11-01', '2025-12-31']);
   });
-});
 
-describe('periodMonths', () => {
-  it('returns the distinct months present, newest first', () => {
-    const rows = [
-      row('a', { month: '2026-11' }),
-      row('b', { month: '2026-12' }),
-      row('c', { month: '2026-11' }),
-      row('d', { month: '2025-12' }),
-    ];
-    expect(periodMonths(rows)).toEqual(['2026-12', '2026-11', '2025-12']);
-    expect(periodMonths([])).toEqual([]);
+  it('a start after the end keeps nothing, and no bounds keep every row in input order', () => {
+    expect(by('2026-12-01', '2026-11-01')).toEqual([]);
+    expect(by(null, null)).toEqual(dates);
   });
 });
 
@@ -185,10 +167,22 @@ describe('activeFilterCount', () => {
         query: 'x',
         categoryId: 'none',
         payerName: 'Persona A',
-        period: 'this-year',
+        period: { from: '2026-01-01', to: '2026-12-31' },
       }),
     ).toBe(3);
     expect(activeFilterCount({ ...EMPTY_FILTERS, payerName: 'Persona A' })).toBe(1);
-    expect(isFiltering({ ...EMPTY_FILTERS, period: 'this-month' })).toBe(true);
+  });
+
+  it('counts the period once whether one or both bounds are set', () => {
+    expect(activeFilterCount({ ...EMPTY_FILTERS, period: { from: '2026-01-01', to: null } })).toBe(
+      1,
+    );
+    expect(activeFilterCount({ ...EMPTY_FILTERS, period: { from: null, to: '2026-01-01' } })).toBe(
+      1,
+    );
+    expect(
+      activeFilterCount({ ...EMPTY_FILTERS, period: { from: '2026-01-01', to: '2026-02-01' } }),
+    ).toBe(1);
+    expect(isFiltering({ ...EMPTY_FILTERS, period: { from: '2026-01-01', to: null } })).toBe(true);
   });
 });

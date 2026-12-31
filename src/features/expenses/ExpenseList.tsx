@@ -41,7 +41,7 @@ function newCategory(label: string): Category {
 
 type View = 'month' | 'all';
 
-// `today` is injected by tests; otherwise the clock is read once on mount (period presets, EXP-02).
+// `today` is injected by tests; otherwise the clock is read once on mount. It picks the year Por mes opens on.
 export function ExpenseList({
   ledger,
   token,
@@ -175,7 +175,6 @@ export function ExpenseList({
           rows={rows}
           memberNames={ledger.memberNames}
           custom={custom}
-          today={todayValue}
           onTag={setTarget}
         />
       ) : (
@@ -200,7 +199,6 @@ export function ExpenseList({
             rows={openGroup.rows}
             memberNames={ledger.memberNames}
             custom={custom}
-            today={todayValue}
             singleMonth
             onTag={setTarget}
           />
