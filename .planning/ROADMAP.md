@@ -179,11 +179,11 @@ Plans:
   3. User sees the top expense names and the biggest single expenses for the current filters, and clicking a category or month opens the Expenses tab filtered to the matching expenses.
   4. User can mark a single expense "excluir de los gráficos"; it drops out of every chart and figure with a visible count of excluded expenses, and the flag survives a page reload.
   5. Every amount and date reads in es-ES format (for example "12.345,50 €"), the whole UI is in Spanish, and the charts are readable in both light and dark mode.
-**Plans**: 11 plans
+**Plans**: 1/11 plans executed
 
 Plans:
 **Wave 1**
-- [ ] 03-01-PLAN.md — Tracer: Recharts install, Gastos | Resumen shell, "Gasto por mes" stacked bars from a pure insights module (zero-filled months, month status, fade, Sin categoría hatch)
+- [x] 03-01-PLAN.md — Tracer: Recharts install, Gastos | Resumen shell, "Gasto por mes" stacked bars from a pure insights module (zero-filled months, month status, fade, Sin categoría hatch)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 03-02-PLAN.md — Stats row: monthly average over full months, median, month-over-month and year-over-year deltas; es-ES axis formats on the monthly chart
@@ -222,7 +222,7 @@ Phases execute in numeric order: 1 → 2 → 2.1 → 3 → 4
 | 1. Live Tricount Expenses | 9/9 | Complete    | 2026-12-30 |
 | 2. Categorize Expenses | 14/14 | Complete    | 2026-12-31 |
 | 2.1. Sync tags to Tricount | 19/19 | Complete    | 2026-12-31 |
-| 3. Spending Insights | 0/TBD | Not started | - |
+| 3. Spending Insights | 1/11 | In Progress | - |
 | 4. Edit Expenses | 0/0 | Not started | - |
 
 ### Phase 4: Edit Expenses
