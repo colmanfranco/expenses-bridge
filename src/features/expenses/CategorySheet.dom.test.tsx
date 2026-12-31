@@ -504,3 +504,127 @@ describe('Solo este writes one expense to Tricount (tracer)', () => {
     expect(blob === null || !blob.includes('e-12')).toBe(true);
   });
 });
+
+describe('Solo este failures and create-and-write (D-16, D-18)', () => {
+  const REASON_503 = 'Tricount no responde ahora mismo. Inténtalo de nuevo en un rato.';
+
+  // The pill's accessible name states its category and state, so an unchanged name means a full
+  // rollback (Café carries a keyword suggestion, so its rolled-back pill is not 'Sin categoría').
+  const pillName = (name: string) =>
+    within(rowNamed(name)).getByRole('button').getAttribute('aria-label');
+
+  // Taps a row's pill, picks Solo este and one category chip.
+  async function tagOne(user: ReturnType<typeof userEvent.setup>, name: string, label: string) {
+    await user.click(within(rowNamed(name)).getByRole('button'));
+    await user.click(screen.getByRole('radio', { name: 'Solo este' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: label }));
+  }
+
+  it('rolls the pill back and shows the reason when Tricount answers 503, storing nothing', async () => {
+    const user = userEvent.setup();
+    const api = await renderWithTricount(user, snapshot);
+    api.failPuts(503);
+    const keysBefore = Object.keys(localStorage).sort();
+    const nameBefore = pillName('Café');
+
+    await tagOne(user, 'Café', 'Hogar');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      `No se pudo guardar en Tricount. ${REASON_503}`,
+    );
+    expect(pillName('Café')).toBe(nameBefore);
+    expect(within(rowNamed('Café')).queryByText('Hogar')).toBeNull();
+    expect(api.puts).toEqual([]);
+    // Nothing is queued: no new storage key and no pending write in the tags store.
+    expect(Object.keys(localStorage).sort()).toEqual(keysBefore);
+    const blob = localStorage.getItem('eb:tags');
+    expect(blob === null || !blob.includes('e-12')).toBe(true);
+  });
+
+  it('fails at once when the browser is offline and rolls the pill back', async () => {
+    const user = userEvent.setup();
+    const api = await renderWithTricount(user, snapshot);
+    api.failPuts('network');
+    const nameBefore = pillName('Café');
+
+    await tagOne(user, 'Café', 'Hogar');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No se pudo guardar en Tricount. Sin conexión con el servidor.',
+    );
+    expect(pillName('Café')).toBe(nameBefore);
+    expect(api.upstreamCalls().some((call) => call.method === 'PUT')).toBe(false);
+  });
+
+  it('rolls back only the failed expense and keeps an earlier successful write', async () => {
+    const user = userEvent.setup();
+    const api = await renderWithTricount(user, snapshot);
+
+    await tagOne(user, 'Café', 'Hogar');
+    await waitFor(() => expect(api.puts).toHaveLength(1));
+    api.failPuts(503);
+    await tagOne(user, 'Té', 'Ocio');
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(within(rowNamed('Té')).getByText('Sin categoría')).toBeInTheDocument();
+    expect(within(rowNamed('Café')).getByText('Hogar')).toBeInTheDocument();
+    expect(api.puts.map((put) => put.entryId)).toEqual(['e-12']);
+  });
+
+  it('carries the rate-limit reason on a 429', async () => {
+    const user = userEvent.setup();
+    const api = await renderWithTricount(user, snapshot);
+    api.failPuts(429);
+    const nameBefore = pillName('Café');
+
+    await tagOne(user, 'Café', 'Hogar');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Tricount está limitando las peticiones.',
+    );
+    expect(pillName('Café')).toBe(nameBefore);
+  });
+
+  it('clears the alert on a later successful write and with Cerrar', async () => {
+    const user = userEvent.setup();
+    const api = await renderWithTricount(user, snapshot);
+    api.failPuts(503);
+    await tagOne(user, 'Café', 'Hogar');
+    const alert = await screen.findByRole('alert');
+
+    await user.click(within(alert).getByRole('button', { name: 'Cerrar' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    await tagOne(user, 'Café', 'Hogar');
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+
+    api.succeedPuts();
+    await tagOne(user, 'Café', 'Hogar');
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(api.puts).toEqual([
+      { entryId: 'e-12', category: 'RENT_AND_UTILITIES', categoryCustom: '' },
+    ]);
+  });
+
+  it('Nueva categoría with Solo este keeps it on this device and writes it as custom text', async () => {
+    const user = userEvent.setup();
+    const api = await renderWithTricount(user, snapshot);
+
+    await user.click(within(rowNamed('Café')).getByRole('button'));
+    await user.click(screen.getByRole('radio', { name: 'Solo este' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Nueva categoría' }));
+    await user.type(within(dialog).getByLabelText('Nombre de la categoría'), 'Mascotas');
+    await user.click(within(dialog).getByRole('button', { name: 'Crear y asignar categoría' }));
+
+    await waitFor(() =>
+      expect(api.puts).toEqual([
+        { entryId: 'e-12', category: 'OTHER', categoryCustom: 'Mascotas' },
+      ]),
+    );
+    const tags = JSON.parse(localStorage.getItem('eb:tags') as string).state.byToken[TOKEN];
+    expect(tags.customCategories.map((c: { label: string }) => c.label)).toEqual(['Mascotas']);
+    expect(tags.exceptions).toEqual({});
+    expect(await within(rowNamed('Café')).findByText('Mascotas')).toBeInTheDocument();
+  });
+});

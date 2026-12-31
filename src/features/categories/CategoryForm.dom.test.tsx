@@ -4,16 +4,18 @@ import {
   type RenderResult,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
 import { MAX_CUSTOM_CATEGORIES } from '../../domain/categories.ts';
 import { type Ledger, normalize } from '../../domain/normalize.ts';
 import { tagsFor, useTagsStore } from '../../state/tagsStore.ts';
+import { installTricountApi, renderApp } from '../../test-utils/tricountApi.tsx';
 import { ExpenseList } from '../expenses/ExpenseList.tsx';
 
 const TOKEN = 'tSYNTH12345';
@@ -24,7 +26,10 @@ beforeEach(() => {
   localStorage.clear();
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 // The list opens on Por mes; these tests read the full list, so they switch to Todos first.
 function renderAll(ui: ReactElement): RenderResult {
@@ -59,11 +64,11 @@ function entry(id: string, description: string, date: string): Snapshot['entries
 }
 
 // Invented names that must never match a keyword suggestion (02-07).
-const loremLedger = inline([
+const loremEntries = [
   entry('e1', 'Lorem', '2026-12-02'),
   entry('e2', 'lorém ', '2026-11-15'),
   entry('e3', 'Ipsum', '2026-12-01'),
-]);
+];
 
 const COLOR_NAMES = [
   'Rojo',
@@ -265,9 +270,16 @@ describe('CategoryForm validation and scope', () => {
     expect(customCount()).toBe(1);
   });
 
-  it('with Solo este makes the category an exception for that row only', async () => {
+  it('with Solo este keeps the category on this device and writes it to that row only', async () => {
     const user = userEvent.setup();
-    renderAll(<ExpenseList ledger={loremLedger} token={TOKEN} />);
+    const seed: Snapshot = {
+      ...snapshot,
+      entries: loremEntries,
+      diagnostics: { dropped: 0, totalUpstreamEntries: loremEntries.length },
+    };
+    const api = installTricountApi({ snapshot: seed });
+    renderApp(seed);
+    await user.click(await screen.findByRole('radio', { name: 'Todos' }));
     await user.click(
       screen.getAllByRole('button', { name: /Cambiar categoría de Lorem/ })[0] as HTMLElement,
     );
@@ -280,13 +292,15 @@ describe('CategoryForm validation and scope', () => {
     );
     await submit(user, dialog);
 
+    await waitFor(() =>
+      expect(api.puts).toEqual([{ entryId: 'e1', category: 'OTHER', categoryCustom: 'Mascotas' }]),
+    );
     const stored = tagsFor(useTagsStore.getState().byToken, TOKEN);
-    const created = stored.customCategories[0];
-    expect(created?.label).toBe('Mascotas');
+    expect(stored.customCategories[0]?.label).toBe('Mascotas');
     expect(stored.nameRules).toEqual({});
-    expect(stored.exceptions).toEqual({ e1: created?.id });
+    expect(stored.exceptions).toEqual({});
     expect(within(rowNamed('lorém')).queryByText('Mascotas')).toBeNull();
-    expect(within(rowNamed('Lorem')).getByText('Mascotas')).toBeInTheDocument();
+    expect(await within(rowNamed('Lorem')).findByText('Mascotas')).toBeInTheDocument();
   });
 
   it('offers no Nueva categoría chip in the review draft sheet', async () => {

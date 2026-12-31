@@ -1,10 +1,11 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
 import { type Ledger, normalize } from '../../domain/normalize.ts';
 import { useTagsStore } from '../../state/tagsStore.ts';
+import { installTricountApi, renderApp } from '../../test-utils/tricountApi.tsx';
 import { ExpenseList } from './ExpenseList.tsx';
 
 const TOKEN = 'tSYNTH12345';
@@ -15,7 +16,10 @@ beforeEach(() => {
   localStorage.clear();
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const snapshot = snapshotSchema.parse(syntheticSnapshot);
 const synthetic = normalize(snapshot);
@@ -130,12 +134,13 @@ describe('view switch', () => {
 });
 
 describe('month sheet', () => {
-  const ledger = inline([
+  const monthEntries = [
     entry('x-1', 'Lorem', '2026-12-03 10:00:00.000000'),
     entry('x-2', 'Lorem', '2026-12-02 10:00:00.000000'),
     entry('x-3', 'Ipsum', '2026-12-01 10:00:00.000000'),
     entry('x-4', 'Dolor', '2026-11-15 10:00:00.000000'),
-  ]);
+  ];
+  const ledger = inline(monthEntries);
 
   async function openDecember(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
     await user.click(screen.getByRole('button', { name: /^diciembre / }));
@@ -167,10 +172,17 @@ describe('month sheet', () => {
     expect(screen.getByRole('heading', { level: 2, name: '2026' })).toBeInTheDocument();
   });
 
-  it('tags from the sheet with Todos, Solo este and Nueva categoría while it stays open', async () => {
+  it('tags from the sheet with Todos, Nueva categoría and Solo este while it stays open', async () => {
     const user = userEvent.setup();
-    render(<ExpenseList ledger={ledger} token={TOKEN} today="2026-12-30" />);
-    const dialog = await openDecember(user);
+    const seed: Snapshot = {
+      ...snapshot,
+      entries: monthEntries,
+      diagnostics: { dropped: 0, totalUpstreamEntries: monthEntries.length },
+    };
+    const api = installTricountApi({ snapshot: seed });
+    renderApp(seed);
+    await user.click(await screen.findByRole('button', { name: /^diciembre / }));
+    const dialog = screen.getByRole('dialog', { name: 'diciembre 2026' });
 
     const pills = () =>
       within(dialog).getAllByRole('button', { name: /Cambiar categoría de Lorem$/ });
@@ -187,16 +199,26 @@ describe('month sheet', () => {
     const ipsum = () => within(dialog).getByRole('button', { name: /Cambiar categoría de Ipsum$/ });
     await user.click(ipsum());
     const second = screen.getByRole('dialog', { name: 'Categoría de «Ipsum»' });
-    await user.click(within(second).getByRole('radio', { name: 'Solo este' }));
-    await user.click(within(second).getByRole('button', { name: 'Ocio' }));
-    expect(stored().exceptions['x-3']).toBe('std:ocio');
+    await user.click(within(second).getByRole('button', { name: 'Nueva categoría' }));
+    await user.type(within(second).getByLabelText('Nombre de la categoría'), 'Mascotas');
+    await user.click(within(second).getByRole('button', { name: 'Crear y asignar categoría' }));
+    expect(stored().customCategories.map((c) => c.label)).toContain('Mascotas');
+    expect(ipsum()).toHaveAccessibleName(/^Mascotas/);
+    expect(api.puts).toEqual([]);
 
     await user.click(ipsum());
     const third = screen.getByRole('dialog', { name: 'Categoría de «Ipsum»' });
-    await user.click(within(third).getByRole('button', { name: 'Nueva categoría' }));
-    await user.type(within(third).getByLabelText('Nombre de la categoría'), 'Mascotas');
-    await user.click(within(third).getByRole('button', { name: 'Crear y asignar categoría' }));
-    expect(stored().customCategories.map((c) => c.label)).toContain('Mascotas');
-    expect(ipsum()).toHaveAccessibleName(/^Mascotas/);
+    await user.click(within(third).getByRole('radio', { name: 'Solo este' }));
+    await user.click(within(third).getByRole('button', { name: 'Ocio' }));
+    await waitFor(() =>
+      expect(api.puts).toEqual([{ entryId: 'x-3', category: 'ENTERTAINMENT', categoryCustom: '' }]),
+    );
+    expect(stored().exceptions).toEqual({});
+    expect(screen.getByRole('dialog', { name: 'diciembre 2026' })).toBeInTheDocument();
+    const row = within(dialog)
+      .getAllByRole('listitem')
+      .find((li) => within(li).queryByText('Ipsum') !== null) as HTMLElement;
+    expect(within(row).getByText('Ocio')).toBeInTheDocument();
+    expect(within(row).getByText('desde Tricount')).toBeInTheDocument();
   });
 });
