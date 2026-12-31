@@ -105,7 +105,7 @@ export function App() {
       {query.isError && (
         <StaleBanner
           reason={errorMessage(query.error.code)}
-          age={formatAge(query.data.fetchedAt, nowMs())}
+          age={formatAge(query.data.fetchedAt, nowMs(), es.justNow)}
         />
       )}
       <CategoryWritesProvider key={token} token={token}>

@@ -122,6 +122,7 @@ export const es = {
   // D-07: `reason` comes from errorMessage and already ends with a period.
   staleBanner: (reason: string, age: string) =>
     `No se pudo actualizar: ${reason} Mostrando datos de ${age}.`,
+  justNow: 'hace unos segundos',
   noData: (reason: string) => `No se pudieron cargar los gastos: ${reason}`,
   refresh: 'Actualizar',
   refreshGlyph: '↻',

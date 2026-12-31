@@ -19,11 +19,14 @@ function ago(ms: number): string {
   return toIsoInstant(NOW - ms);
 }
 
+// The domain does not own the "just now" text: the caller passes it (the UI passes es.justNow).
+const JUST_NOW = 'justo ahora';
+
 describe('formatAge', () => {
   it.each([
-    ['30 s', 30 * SECOND, 'hace unos segundos'],
-    ['45 s', 45 * SECOND, 'hace unos segundos'],
-    ['59 999 ms', 59_999, 'hace unos segundos'],
+    ['30 s', 30 * SECOND, JUST_NOW],
+    ['45 s', 45 * SECOND, JUST_NOW],
+    ['59 999 ms', 59_999, JUST_NOW],
     ['60 000 ms', 60_000, 'hace 1 min'],
     ['5 min', 5 * MINUTE, 'hace 5 min'],
     ['59 min 59 s', 59 * MINUTE + 59 * SECOND, 'hace 59 min'],
@@ -32,16 +35,20 @@ describe('formatAge', () => {
     ['26 h', 26 * HOUR, 'ayer'],
     ['3 days', 3 * DAY, 'hace 3 d'],
   ])('%s gives "%s"', (_name, elapsedMs, expected) => {
-    expect(formatAge(ago(elapsedMs), NOW)).toBe(expected);
+    expect(formatAge(ago(elapsedMs), NOW, JUST_NOW)).toBe(expected);
   });
 
   it('treats a timestamp in the future as just now', () => {
-    expect(formatAge(toIsoInstant(NOW + 5 * MINUTE), NOW)).toBe('hace unos segundos');
+    expect(formatAge(toIsoInstant(NOW + 5 * MINUTE), NOW, JUST_NOW)).toBe(JUST_NOW);
+  });
+
+  it('treats an unparseable timestamp as just now', () => {
+    expect(formatAge('not a date', NOW, JUST_NOW)).toBe(JUST_NOW);
   });
 
   it('never reads "hace 0 min"', () => {
     for (let ms = 0; ms <= 2 * HOUR; ms += 997) {
-      expect(formatAge(ago(ms), NOW)).not.toContain('hace 0');
+      expect(formatAge(ago(ms), NOW, JUST_NOW)).not.toContain('hace 0');
     }
   });
 });
@@ -88,6 +95,11 @@ describe('updatedAt', () => {
     const now = isoToMs('2026-12-30T00:10:00.000Z');
     expect(updatedAt(fetched, now, MADRID)).toEqual({ day: null, time: '00:30' });
     expect(updatedAt(fetched, now, 'UTC')).toEqual({ day: '29 dic', time: '23:30' });
+  });
+
+  it('degrades to an unknown time on an unparseable instant instead of throwing', () => {
+    const now = isoToMs('2026-12-29T20:00:00.000Z');
+    expect(updatedAt('not a date', now, MADRID)).toEqual({ day: null, time: '--:--' });
   });
 });
 

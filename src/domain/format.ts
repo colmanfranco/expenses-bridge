@@ -7,11 +7,12 @@ const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 
 // Age of data as a Spanish label ("hace 2 h"), floored. The seconds band ends exactly where the
-// minutes band starts, so no non-negative age reads "hace 0 min". Pure: the caller passes the clock.
-export function formatAge(fromIso: string, nowMs: number): string {
+// minutes band starts, so no non-negative age reads "hace 0 min". Pure: the caller passes the clock
+// and the text for "less than a minute" (es.justNow), so the domain holds no UI string.
+export function formatAge(fromIso: string, nowMs: number, justNow: string): string {
   const elapsed = nowMs - isoToMs(fromIso);
   // Also catches NaN (unparseable date) and a timestamp in the future.
-  if (!(elapsed >= MINUTE_MS)) return 'hace unos segundos';
+  if (!(elapsed >= MINUTE_MS)) return justNow;
   if (elapsed < HOUR_MS) return relative.format(-Math.floor(elapsed / MINUTE_MS), 'minute');
   if (elapsed < DAY_MS) return relative.format(-Math.floor(elapsed / HOUR_MS), 'hour');
   return relative.format(-Math.floor(elapsed / DAY_MS), 'day');
@@ -55,12 +56,15 @@ export function dayLabel(day: string): string {
 
 // When the data was fetched, in a time zone (the local one by default): the time alone when that
 // was today there ('17:42'), plus the day otherwise ('28 dic'). Pure: the caller passes the clock.
+// An unparseable instant gives an unknown time ('--:--'), the way formatAge treats it as unknown.
 export function updatedAt(
   fromIso: string,
   nowMs: number,
   timeZone: string = Temporal.Now.timeZoneId(),
 ): { day: string | null; time: string } {
-  const at = Temporal.Instant.from(fromIso).toZonedDateTimeISO(timeZone);
+  const fromMs = isoToMs(fromIso);
+  if (Number.isNaN(fromMs)) return { day: null, time: '--:--' };
+  const at = Temporal.Instant.fromEpochMilliseconds(fromMs).toZonedDateTimeISO(timeZone);
   const today = Temporal.Instant.fromEpochMilliseconds(nowMs).toZonedDateTimeISO(timeZone);
   // Built by hand: es-ES drops the leading zero of the hour at midnight ('0:30').
   const time = `${String(at.hour).padStart(2, '0')}:${String(at.minute).padStart(2, '0')}`;
