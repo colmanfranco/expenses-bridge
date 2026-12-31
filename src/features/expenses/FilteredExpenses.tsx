@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import type { Category } from '../../domain/categories.ts';
-import { type CategorizedRow, resolveContext } from '../../domain/categorize.ts';
+import { type Category, knownCategoryIds } from '../../domain/categories.ts';
+import type { CategorizedRow } from '../../domain/categorize.ts';
 import {
   EMPTY_FILTERS,
   filterRows,
@@ -40,7 +40,7 @@ export function FilteredExpenses({
   // Search and filters are plain state of the list: never persisted, reset on reload (D-07).
   const [chosenFilters, setFilters] = useState(EMPTY_FILTERS);
   const months = useMemo(() => periodMonths(rows), [rows]);
-  const known = useMemo(() => resolveContext(custom).known, [custom]);
+  const known = useMemo(() => knownCategoryIds(custom), [custom]);
   // A chosen category, payer or month can disappear (a category deleted on the Categorías screen, a
   // refresh that drops the last expense of a month or a payer). The select has no option for it and
   // shows the default, so it counts as unset: derived here, never synced into state.
