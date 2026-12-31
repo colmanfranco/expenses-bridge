@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
@@ -205,5 +205,89 @@ describe('es-ES axis ticks (INS-10)', () => {
     expect(y.length).toBeGreaterThan(1);
     expect(y).toContain('1.200 €');
     for (const label of y) expect(label).toMatch(/^[\d.]+ €$/);
+  });
+});
+
+describe('legend chips (INS-01, D-08)', () => {
+  const mixed = inline([
+    entry('a', '2026-10-05', '-40.00', 'GROCERIES'),
+    entry('b', '2026-11-05', '-30.00', 'TRANSPORT'),
+    entry('c', '2026-11-06', '-20.00', 'RENT_AND_UTILITIES'),
+    entry('d', '2026-12-02', '-12.00', 'UNCATEGORIZED'),
+  ]);
+
+  const section = (title: string) => {
+    const found = screen.getByRole('heading', { name: title }).closest('section');
+    if (found === null) throw new Error(`no card ${title}`);
+    return found;
+  };
+  const legend = () =>
+    within(section('Gasto por mes')).getByRole('group', { name: 'Categorías visibles' });
+  const chip = (name: string) => within(legend()).getByRole('button', { name });
+
+  it('lists one pressed chip per category with spending, in stack order', () => {
+    render(page(mixed));
+    const chips = within(legend()).getAllByRole('button');
+    expect(chips.map((button) => button.getAttribute('aria-label'))).toEqual([
+      'Compras',
+      'Transporte',
+      'Alquiler y cargos',
+      'Sin categoría',
+    ]);
+    for (const button of chips) expect(button).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('hides a category from the bars only and leaves stats, list and months alone', () => {
+    const { container } = render(page(mixed));
+    const totalBefore = section('Gasto por categoría').textContent;
+    const stats = () => section('Gasto por mes').previousElementSibling?.textContent;
+    const statsBefore = stats();
+    expect(statsBefore).toContain('Total');
+    expect(container.querySelectorAll('rect[data-cat="green"]').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Mostrar todas/)).toBeNull();
+
+    fireEvent.click(chip('Compras'));
+
+    expect(chip('Compras')).toHaveAttribute('aria-pressed', 'false');
+    expect(container.querySelectorAll('rect[data-cat="green"]').length).toBe(0);
+    expect(container.querySelectorAll('rect[data-cat="blue"]').length).toBeGreaterThan(0);
+    expect(section('Gasto por categoría').textContent).toBe(totalBefore);
+    expect(stats()).toBe(statsBefore);
+    expect(
+      screen.getByRole('button', { name: '1 categoría oculta · Mostrar todas' }),
+    ).toBeInTheDocument();
+  });
+
+  it('counts two hidden categories and Mostrar todas brings every chip back', () => {
+    const { container } = render(page(mixed));
+    fireEvent.click(chip('Compras'));
+    fireEvent.click(chip('Transporte'));
+    expect(
+      screen.getByRole('button', { name: '2 categorías ocultas · Mostrar todas' }),
+    ).toBeInTheDocument();
+    expect(container.querySelectorAll('rect[data-cat="blue"]').length).toBe(0);
+
+    fireEvent.click(screen.getByRole('button', { name: /Mostrar todas/ }));
+
+    for (const button of within(legend()).getAllByRole('button')) {
+      expect(button).toHaveAttribute('aria-pressed', 'true');
+    }
+    expect(screen.queryByText(/Mostrar todas/)).toBeNull();
+    expect(container.querySelectorAll('rect[data-cat="green"]').length).toBeGreaterThan(0);
+  });
+
+  it('keeps the colors of the shown categories when others are hidden', () => {
+    const { container } = render(page(mixed));
+    fireEvent.click(chip('Compras'));
+    expect(container.querySelectorAll('rect[data-cat="amber"]').length).toBeGreaterThan(0);
+    expect(container.querySelectorAll('rect[data-cat="blue"]').length).toBeGreaterThan(0);
+  });
+
+  it('cuts a label longer than 16 characters and keeps the full name in aria-label', () => {
+    render(page(mixed));
+    const long = chip('Alquiler y cargos');
+    expect(long).toHaveTextContent('Alquiler y cargo…');
+    expect(long).not.toHaveTextContent('Alquiler y cargos');
+    expect(chip('Compras')).toHaveTextContent(/^Compras$/);
   });
 });
