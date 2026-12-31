@@ -1,5 +1,6 @@
 import type { CategorizedRow } from './categorize.ts';
 import { type Filters, filterRows, type Period } from './filter.ts';
+import { displayLabel } from './list.ts';
 
 // Pure aggregation behind Resumen (Phase 3). Every figure of the page comes from one counted row
 // set, so the monthly, category and payer views add up to the same total to the cent (D-08).
@@ -197,6 +198,67 @@ export function biggestExpenses(counted: readonly CategorizedRow[], limit = 10):
 // name, never as a RegExp, so Gastos may list more rows than the row's own count.
 export function nameDrill(applied: InsightFilters, label: string): Filters {
   return { query: label, categoryId: applied.categoryId, period: applied.period };
+}
+
+// Names with the most spending in a counted row set (INS-08): rows group by `nameKey` (accents,
+// case and spacing folded, emoji kept), each group is labelled with the spelling `displayLabel`
+// picks. Largest total first, ties by nameKey ascending (code-unit order).
+export function topNames(
+  counted: readonly CategorizedRow[],
+  limit = 10,
+): { nameKey: string; label: string; count: number; totalMinor: number }[] {
+  const groups = new Map<string, CategorizedRow[]>();
+  for (const row of counted) {
+    const group = groups.get(row.nameKey);
+    if (group === undefined) groups.set(row.nameKey, [row]);
+    else group.push(row);
+  }
+  return [...groups.entries()]
+    .map(([key, rows]) => ({
+      nameKey: key,
+      label: displayLabel(rows),
+      count: rows.length,
+      totalMinor: rows.reduce((sum, row) => sum + row.amountMinor, 0),
+    }))
+    .sort(
+      (a, b) =>
+        b.totalMinor - a.totalMinor || (a.nameKey < b.nameKey ? -1 : a.nameKey > b.nameKey ? 1 : 0),
+    )
+    .slice(0, limit);
+}
+
+// The full months ranked by total, each with its gap from the monthly average (INS-08, D-13). A
+// running or cut month never ranks (D-14); no average means no full month. Equal totals: newest first.
+export function topMonths(
+  months: readonly MonthBucket[],
+  averageMinor: number | null,
+  limit = 10,
+): { month: string; totalMinor: number; gapMinor: number }[] {
+  if (averageMinor === null) return [];
+  return months
+    .filter((bucket) => bucket.status === 'full')
+    .map(({ month, totalMinor }) => ({ month, totalMinor, gapMinor: totalMinor - averageMinor }))
+    .sort(
+      (a, b) => b.totalMinor - a.totalMinor || (a.month < b.month ? 1 : a.month > b.month ? -1 : 0),
+    )
+    .slice(0, limit);
+}
+
+// The Gastos filters a top-month row opens (INS-09, D-04, D-05): the month's first and last day,
+// narrowed to the applied Desde / Hasta (compared as 'YYYY-MM-DD' text), and the applied category.
+export function monthDrill(applied: InsightFilters, month: string): Filters {
+  const yearMonth = Temporal.PlainYearMonth.from(month);
+  const first = yearMonth.toPlainDate({ day: 1 }).toString();
+  const last = yearMonth.toPlainDate({ day: yearMonth.daysInMonth }).toString();
+  const { from, to } = applied.period;
+  return {
+    query: '',
+    categoryId: applied.categoryId,
+    period: {
+      from: from !== null && from > first ? from : first,
+      to: to !== null && to < last ? to : last,
+    },
+  };
 }
 
 // Why a stat cannot be computed; the UI turns each reason into its own sentence.
