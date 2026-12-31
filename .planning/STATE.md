@@ -3,11 +3,11 @@ gsd_state_version: "1.0"
 current_phase: 3
 current_phase_name: Spending Insights
 status: planning
-stopped_at: Phase 3 context gathered
-last_updated: "2026-12-31T19:05:08.367Z"
+stopped_at: Phase 3 UI-SPEC approved
+last_updated: "2026-12-31T19:38:43.287Z"
 last_activity: 2026-12-31
 last_activity_desc: Phase 02 complete, transitioned to Phase 3
-state_head: a9bfb7d3f50b61adbc237d5282c5a09e5b14e448
+state_head: b213f366f249f6403642a34c69dc460626a2e043
 progress:
   total_phases: 5
   completed_phases: 3
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-31)
 Phase: 3 — Spending Insights
 Plan: Not started
 Status: Ready to plan
-Last activity: 2026-12-31 - Completed quick task 261231-rlg: Gastos filter polish and bottom-anchored sheet
+Last activity: 2026-12-31 - Completed quick task 261231-scp: Gastos filters: draft panel applied with Aplicar, funnel icon button with count badge
 
 Progress: [██████░░░░] 60%
 
@@ -198,6 +198,8 @@ None yet.
 | 8 | Update time + Actualizar moved to the Volver row; title full width | 2026-12-30 | 0756c7a | — |
 | 261231-qjx | Gastos UI cleanup: tag pills, date-only sort, search row, Desde/Hasta range, sheet transition, pill hover | 2026-12-31 | ea19d35 | [261231-qjx-gastos-screen-ui-cleanup-tag-pills-date-](./quick/261231-qjx-gastos-screen-ui-cleanup-tag-pills-date-/) |
 | 261231-rlg | Gastos filter polish: Desde/Hasta captions in boxes, Pagó filter dropped, button hover states, bottom-anchored sheet | 2026-12-31 | a9bfb7d | [261231-rlg-gastos-filter-polish-date-helper-text-in](./quick/261231-rlg-gastos-filter-polish-date-helper-text-in/) |
+| 11 | Hover/pressed states on month grid tiles, year arrows and sheet close X | 2026-12-31 | f7e92ed | — |
+| 261231-scp | Gastos filters: draft panel applied with Aplicar, funnel icon button with count badge | 2026-12-31 | b213f36 | [261231-scp-gastos-filter-icon-button-and-draft-filt](./quick/261231-scp-gastos-filter-icon-button-and-draft-filt/) |
 
 ### Roadmap Evolution
 
@@ -214,6 +216,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-31T17:55:53.332Z
-Stopped at: Phase 3 context gathered
-Resume file: .planning/phases/03-spending-insights/03-CONTEXT.md
+Last session: 2026-12-31T19:30:16.938Z
+Stopped at: Phase 3 UI-SPEC approved
+Resume file: .planning/phases/03-spending-insights/03-UI-SPEC.md
