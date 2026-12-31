@@ -289,6 +289,28 @@ describe('category write hardening', () => {
       expect(s.reads()).toHaveLength(1);
     });
 
+    it('shares one registry read between concurrent writes that all need the index', async () => {
+      const s = setup();
+      const responses = await Promise.all([
+        s.post(write('e-12', 'GROCERIES')),
+        s.post(write('e-nope', 'GROCERIES')),
+        s.post(write('e-nope-2', 'GROCERIES')),
+      ]);
+      expect(responses.map((response) => response.status)).toEqual([200, 404, 404]);
+      expect(s.reads()).toHaveLength(1);
+    });
+
+    it('spaces out unknown-uuid reloads after a failed reload, not only after a successful one', async () => {
+      const s = setup({ registry: sequence(registryOk, status(500), registryOk) });
+      await s.post(write('e-12', 'GROCERIES'));
+      s.advance(30_001);
+      expect((await s.post(write('e-nope', 'GROCERIES'))).status).toBeGreaterThanOrEqual(500);
+      s.advance(1_000);
+      const response = await s.post(write('e-nope-2', 'GROCERIES'));
+      expect(response.status).toBe(404);
+      expect(s.reads()).toHaveLength(2);
+    });
+
     it('reloads the registry for an unknown uuid once the index is older than 30 s', async () => {
       const s = setup();
       await s.post(write('e-12', 'GROCERIES'));
