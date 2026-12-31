@@ -270,3 +270,44 @@ describe('store actions without storage', () => {
     useTagsStore.setState({ byToken: {} });
   });
 });
+
+describe('clearLegacyTags (D-06, STOR-01)', () => {
+  const MASCOTAS = tagsV1.state.byToken.tSYNTH12345.customCategories;
+
+  it('empties the rules and exceptions of that token and keeps its categories and exclusions', () => {
+    useTagsStore.setState({
+      byToken: {
+        tSYNTH12345: { ...structuredClone(tagsV1.state.byToken.tSYNTH12345), excluded: ['e-9'] },
+        tOTHER0001: validEntry,
+      },
+    });
+    useTagsStore.getState().clearLegacyTags('tSYNTH12345');
+    const { byToken } = useTagsStore.getState();
+    expect(byToken.tSYNTH12345).toEqual({
+      customCategories: MASCOTAS,
+      nameRules: {},
+      exceptions: {},
+      excluded: ['e-9'],
+    });
+    // Another tricount's tags are untouched.
+    expect(byToken.tOTHER0001).toEqual(validEntry);
+    useTagsStore.setState({ byToken: {} });
+  });
+
+  it('writes a value that loads back unchanged through the stored schema', () => {
+    useTagsStore.setState({ byToken: structuredClone(tagsV1.state.byToken) });
+    useTagsStore.getState().clearLegacyTags('tSYNTH12345');
+    const cleared = tagsFor(useTagsStore.getState().byToken, 'tSYNTH12345');
+    expect(tagsDataSchema.parse(cleared)).toEqual(cleared);
+    useTagsStore.setState({ byToken: {} });
+  });
+
+  it('leaves the other tokens as they are when the token has nothing stored', () => {
+    useTagsStore.setState({ byToken: { tOTHER0001: validEntry } });
+    useTagsStore.getState().clearLegacyTags('tNONE00001');
+    const { byToken } = useTagsStore.getState();
+    expect(byToken.tOTHER0001).toEqual(validEntry);
+    expect(tagsFor(byToken, 'tNONE00001')).toEqual(EMPTY_TAGS);
+    useTagsStore.setState({ byToken: {} });
+  });
+});
