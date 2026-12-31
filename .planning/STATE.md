@@ -23,7 +23,7 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-31)
 
 **Core value:** Paste the Tricount link and immediately see up-to-date, categorized spending — no manual export.
-**Current focus:** Phase 2 — Categorize Expenses (close out: parked review fixes, then verify)
+**Current focus:** Phase 3 — Spending Insights
 
 ## Current Position
 
@@ -171,6 +171,7 @@ Recent decisions affecting current work:
 - [Phase 02.1]: 02.1-18: confirmed writes are laid over every loaded snapshot for 30 s (WR-02); failed single writes roll back to the last Tricount-confirmed value (WR-05); an empty re-plan is a completed run (WR-06)
 - [Phase 02.1]: D-22: predefined categories are Tricount's ten built-in codes, 1-to-1, no mapping table; stored tags version 2; OTHER blocked over custom text Tricount keeps
 - [Phase 02.1]: Closed 2026-12-31: UAT 14/14 manual + 92 automated, verification passed (12/12 must-haves), code review 0 critical / 5 warnings open
+- [Phase 02]: Closed 2026-12-31: re-verified against the 02.1 design (5/5, passed); EXP-04 and STOR-02 superseded by quick 261230-olv; review pass 2 fixed WR-07/09/10 and IN-06..08, WR-08 stale
 
 ### Pending Todos
 
@@ -210,6 +211,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-31T12:01:12.805Z
+Last session: 2026-12-31
 Stopped at: Phase 02 complete, ready to plan Phase 3
 Resume file: None

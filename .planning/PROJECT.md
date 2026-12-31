@@ -18,13 +18,13 @@ Paste the Tricount link and immediately see up-to-date, categorized spending —
 - ✓ Predefined category list: Tricount's 10 built-in categories, 1-to-1 by code (GROCERIES … OTHER) with readable Spanish labels, no mapping table (D-22) — Phase 02.1
 - ✓ User can create, rename and delete custom categories and assign them like predefined ones; renames and deletes rewrite every affected expense in Tricount — Phase 02.1
 - ✓ Categories live in Tricount (written back through the proxy as `category`/`category_custom`, shared by both partners and the Tricount app); device-only data persists in localStorage, keyed by tricount token — Phase 02.1
+- ✓ Expenses tab lists expenses with search, category/payer/period filters and the category of each — Phase 2
+- ✓ User tags an expense name once ("Todos" writes every expense of that name to Tricount); future same-name expenses get a history suggestion — Phase 2 (revised in 02.1)
+- ✓ User can set the category of a single expense ("Solo este") — Phase 2 (revised in 02.1: a plain per-expense write, no stored exception)
+- ✓ App suggests a category for untagged names (history, then keyword rules); user confirms suggestions in bulk — Phase 2
 
 ### Active
 
-- [ ] Expenses tab lists expenses with search/filter and the category of each
-- [ ] User can assign a category to an expense name ("concepto"); it applies to every expense with that name, including future ones
-- [ ] User can override the category of a single expense as an exception
-- [ ] App suggests a category for untagged names via keyword rules; user can confirm suggestions in bulk; insights use suggestions until confirmed
 - [ ] Insights tab: spending by category, spending over time (monthly), spending by who paid, with filters (period, category)
 
 ### Out of Scope
@@ -32,6 +32,7 @@ Paste the Tricount link and immediately see up-to-date, categorized spending —
 - Multiple tricounts / switching between them — only one tricount for now (storage keyed by token keeps the door open)
 - Writing anything to Tricount except expense categories (adding, editing or deleting expenses, amounts, members) — the proxy writes only `category`/`category_custom` of existing expenses (D-15)
 - Shared custom-category colors (recolor) — Tricount stores no color; the color derives from the label (D-12)
+- Tags export/import file and the group-by-name ("Por nombre") view — dropped by user decision (quick task 261230-olv, D-18); Tricount is the shared store
 - Mortgage / down-payment tracking from "Pagos y gastos" — not part of this app
 - User accounts / login — two known users, no auth needed beyond the link
 - Python backend or the `tricount-api` Python package at runtime — it can't run in the browser; we reimplement the few HTTP calls it documents
@@ -59,8 +60,8 @@ Paste the Tricount link and immediately see up-to-date, categorized spending —
 | Thin serverless proxy instead of pure frontend | Tricount API sends no CORS headers and needs an Android User-Agent | ✓ Good — Phase 1 (read-only, token allowlist, credentials only in env) |
 | Reimplement the documented HTTP calls in TypeScript rather than use the Python lib | Python can't run in a browser/Vercel JS function; only ~3 calls needed | ✓ Good — Phase 1 (two calls: device-token login and registry read) |
 | localStorage, keyed by tricount token | User wants no extra service; per-device tagging accepted | Superseded for categories by Phase 02.1 |
-| Tag by expense name with per-expense exceptions | Proven in the artifact; hundreds of repeated names (Merca, Ametller…) | — Pending |
-| Keyword auto-suggestions, bulk-confirmable | Saves tagging effort; insights useful before full tagging | — Pending |
+| Tag by expense name with per-expense exceptions | Proven in the artifact; hundreds of repeated names (Merca, Ametller…) | Revised — Phase 02.1: "Todos" writes every same-name expense, "Solo este" writes one; no stored rules or exceptions |
+| Keyword auto-suggestions, bulk-confirmable | Saves tagging effort; insights useful before full tagging | ✓ Good — Phase 2 (history suggestion first since 02.1) |
 | "By person" = who paid | User's choice; shares/balance not needed in v1 | — Pending |
 | Deploy on Vercel | Frontend + function together, free, tooling already installed | ✓ Good — Phase 1 (deploys from main) |
 | Node 26 and native Temporal for all dates; no browser polyfill (D-23) | Wall-clock dates must not shift buckets; polyfill download was a failure path | ✓ Good — Phase 1; older browsers see an update-your-browser screen |
@@ -88,4 +89,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-31 after Phase 02.1*
+*Last updated: 2026-12-31 after Phase 2*
