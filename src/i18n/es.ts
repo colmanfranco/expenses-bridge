@@ -1,4 +1,3 @@
-import type { PaletteId } from '../domain/categories.ts';
 import type { Source } from '../domain/categorize.ts';
 
 const MALFORMED_LINK =
@@ -160,21 +159,6 @@ export const es = {
   refreshCooldown: 'Espera unos segundos antes de volver a actualizar',
   newCategory: 'Nueva categoría',
   categoryNameLabel: 'Nombre de la categoría',
-  colorLegend: 'Color',
-  colorName: {
-    red: 'Rojo',
-    orange: 'Naranja',
-    amber: 'Ámbar',
-    lime: 'Lima',
-    green: 'Verde',
-    teal: 'Verde azulado',
-    cyan: 'Cian',
-    blue: 'Azul',
-    indigo: 'Índigo',
-    purple: 'Morado',
-    pink: 'Rosa',
-    stone: 'Marrón',
-  } satisfies Record<PaletteId, string>,
   createAndAssign: 'Crear y asignar categoría',
   createCategory: 'Crear categoría',
   dontCreate: 'No crear categoría',
@@ -193,7 +177,7 @@ export const es = {
     n === 0 ? 'Sin movimientos' : n === 1 ? '1 movimiento' : `${n} movimientos`,
   edit: 'Editar',
   editLabel: (name: string) => `Editar categoría «${name}»`,
-  saveCategory: 'Guardar nombre y color',
+  saveCategory: 'Guardar nombre',
   discardChanges: 'Descartar cambios',
   remove: 'Eliminar',
   removeLabel: (name: string) => `Eliminar categoría «${name}»`,

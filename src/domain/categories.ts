@@ -53,16 +53,6 @@ export function allCategories(custom: readonly Category[]): Category[] {
   return [...PREDEFINED_CATEGORIES, ...custom];
 }
 
-// The first palette color no predefined or custom category uses yet (teal, then indigo), else the
-// palette cycles by how many custom categories exist.
-export function defaultCustomColor(custom: readonly Category[]): PaletteId {
-  const used = new Set(allCategories(custom).map((category) => category.color));
-  return (
-    PALETTE_IDS.find((id) => !used.has(id)) ??
-    (PALETTE_IDS[custom.length % PALETTE_IDS.length] as PaletteId)
-  );
-}
-
 export type LabelError = 'empty' | 'too-long' | 'taken' | 'limit';
 
 // Why a custom label cannot be used, or null. A label with no letter or digit (only emoji or

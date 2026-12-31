@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   type Category,
-  defaultCustomColor,
   MAX_CUSTOM_CATEGORIES,
   validateCategoryLabel,
 } from '../../src/domain/categories.ts';
@@ -71,21 +70,6 @@ describe('validateCategoryLabel', () => {
       customCategories: [{ ...custom(1, label) }],
     });
     expect(stored.success).toBe(true);
-  });
-});
-
-describe('defaultCustomColor', () => {
-  it('starts with the first palette color no category uses, teal', () => {
-    expect(defaultCustomColor([])).toBe('teal');
-  });
-
-  it('gives indigo once a teal custom category exists', () => {
-    expect(defaultCustomColor([custom(1, 'Mascotas')])).toBe('indigo');
-  });
-
-  it('cycles the palette when every color is in use', () => {
-    const all = [custom(1, 'Uno'), { ...custom(2, 'Dos'), color: 'indigo' as const }];
-    expect(defaultCustomColor(all)).toBe('amber');
   });
 });
 
