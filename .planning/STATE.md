@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 current_phase: "02.1"
 current_phase_name: Sync tags to Tricount
 status: executing
-stopped_at: Completed 02.1-07-PLAN.md
-last_updated: "2026-12-31T09:16:21.147Z"
+stopped_at: Completed 02.1-08-PLAN.md
+last_updated: "2026-12-31T09:23:50.917Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 02.1 execution started
-state_head: 4b921998df66be78a5d59f0007914e983f23d687
+state_head: 7d24f2cc5defec382c0f0a6fb1b7d366cac95b12
 progress:
   total_phases: 4
   completed_phases: 1
   total_plans: 40
-  completed_plans: 33
-  percent: 65
+  completed_plans: 34
+  percent: 66
 ---
 
 # Project State
@@ -28,11 +28,11 @@ See: .planning/PROJECT.md (updated 2026-12-30)
 ## Current Position
 
 Phase: 02.1 (Sync tags to Tricount) — EXECUTING
-Plan: 9 of 17 (next open in wave order; 02.1-16 and 02.1-17 already done)
+Plan: 10 of 17 (next open in wave order; 02.1-16 and 02.1-17 already done)
 Status: In progress
 Last activity: 2026-12-30 — Phase 02.1 execution started
 
-Progress: [███████░░░] 65%
+Progress: [███████░░░] 66%
 Also planned: Phase 02.1 (Sync tags to Tricount) — 17 plans
 
 ## Performance Metrics
@@ -90,6 +90,7 @@ Also planned: Phase 02.1 (Sync tags to Tricount) — 17 plans
 | Phase 02.1 P06 | 2 min | 2 tasks | 5 files |
 | Phase 02.1 P15 | 25min | 2 tasks | 7 files |
 | Phase 02.1 P07 | 55min | 2 tasks | 11 files |
+| Phase 02.1 P08 | 12 min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -148,6 +149,8 @@ Recent decisions affecting current work:
 - [Phase 02.1]: 02.1-15: Solo este sends nothing when the pick equals the stored Tricount category, so Sin categoría on a locally categorized row is a no-op until the read model changes (02.1-09..11)
 - [Phase 02.1]: 02.1-15: the write-failure alert is rendered by CategoryWritesProvider, fixed at the bottom of the viewport, keyed by token
 - [Phase 02.1]: 02.1-07: Todos writes the category to every expense of a name through the paced bulk (select a chip, then Guardar); the count N equals the write set of the selected chip; no name rule is stored. WR-08 closed as superseded.
+- [Phase 02.1]: 02.1-08: an explicit Sin categoria rule or exception is never pushed (nothing to write or remove); a dangling exception id falls back to the name rule
+- [Phase 02.1]: 02.1-08: local rules and exceptions are cleared only after a push run with zero failures and no stop (startBulk onDone); unmapped Tricount enums (SHOPPING, INSURANCE, OTHER) are overwritten by a pushed local tag
 
 ### Pending Todos
 
@@ -186,6 +189,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-31T09:16:21.023Z
-Stopped at: Completed 02.1-07-PLAN.md
+Last session: 2026-12-31T09:23:50.790Z
+Stopped at: Completed 02.1-08-PLAN.md
 Resume file: None

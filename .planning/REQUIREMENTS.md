@@ -42,7 +42,7 @@
 - [x] **SYNC-01**: A confirmed category choice for an expense is written to Tricount (`category` / `category_custom`) and read back from Tricount; Tricount is the only record of an expense's category, so both partners see the same categories on every device and in the Tricount app
 - [ ] **SYNC-02**: "Solo este" writes one expense; "Todos con este nombre" writes every expense with that normalized name now (overwriting existing categories); there are no stored name rules or exceptions
 - [ ] **SYNC-03**: An expense with no category is suggested the most used Tricount category among expenses with the same normalized name, then the keyword suggestion, then Sin categoría; suggestions are never written without confirmation
-- [ ] **SYNC-04**: The user can push their existing local tags (confirmed name rules and exceptions) to Tricount once, after a preview and confirmation; after success the local rules and exceptions are removed
+- [x] **SYNC-04**: The user can push their existing local tags (confirmed name rules and exceptions) to Tricount once, after a preview and confirmation; after success the local rules and exceptions are removed
 - [ ] **SYNC-05**: Custom categories are derived from `category_custom` text on Tricount expenses; their color is chosen from the palette by label; renaming or deleting one rewrites every expense that uses it after showing the count
 - [ ] **SYNC-06**: A single write is optimistic with rollback and a Spanish error; bulk writes run in a progress sheet paced under Tricount's rate limit with a final result and retry; there is no offline queue
 - [x] **SYNC-07**: The proxy write path accepts only category changes on existing expenses of an allowlisted tricount and forwards no arbitrary path, method or field
@@ -122,7 +122,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | SYNC-01 | Phase 02.1 | Complete |
 | SYNC-02 | Phase 02.1 | Pending |
 | SYNC-03 | Phase 02.1 | Pending |
-| SYNC-04 | Phase 02.1 | Pending |
+| SYNC-04 | Phase 02.1 | Complete |
 | SYNC-05 | Phase 02.1 | Pending |
 | SYNC-06 | Phase 02.1 | Pending |
 | SYNC-07 | Phase 02.1 | Complete |
