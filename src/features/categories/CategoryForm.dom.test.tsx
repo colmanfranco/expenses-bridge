@@ -319,8 +319,12 @@ describe('CategoryForm validation and scope', () => {
     expect(stored.customCategories[0]?.label).toBe('Mascotas');
     expect(stored.nameRules).toEqual({});
     expect(stored.exceptions).toEqual({});
-    expect(within(rowNamed('lorém')).queryByText('Mascotas')).toBeNull();
     expect(await within(rowNamed('Lorem')).findByText('Mascotas')).toBeInTheDocument();
+    // The other expense of the name was not written (one PUT above); it only shows the new category
+    // as an unconfirmed suggestion from the name's Tricount history (D-03, D-05).
+    const sibling = within(rowNamed('lorém')).getByText('Mascotas').parentElement as HTMLElement;
+    expect(sibling).toHaveClass('border-dashed');
+    expect(api.puts).toHaveLength(1);
   });
 
   it('offers no Nueva categoría chip in the review draft sheet', async () => {

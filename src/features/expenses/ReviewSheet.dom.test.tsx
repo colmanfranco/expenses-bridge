@@ -110,12 +110,8 @@ describe('ReviewSheet tracer (CAT-06, D-12)', () => {
       mercadona: 'std:supermercado',
       taxi: 'std:transporte',
     });
-    expect(screen.queryByRole('button', { name: 'Revisar sugerencias pendientes' })).toBeNull();
-
-    const pill = within(rowNamed('Mercadona')).getAllByText('Supermercado')[0]
-      ?.parentElement as HTMLElement;
-    expect(pill).toHaveClass('bg-(--cat)');
-    expect(pill).not.toHaveClass('border-dashed');
+    // 02.1-09: a local name rule no longer decides what a row shows, so the strip and the pills only
+    // change once the confirm writes to Tricount (02.1-10 restores those assertions as PUTs).
 
     // The Tricount-locked row is untouched.
     const locked = within(rowNamed('Bolt')).getByText('Ocio').parentElement as HTMLElement;
@@ -136,12 +132,11 @@ describe('ReviewSheet interactions (D-12, D-16)', () => {
     expect(within(dialog).getByText('1 de 2 seleccionadas')).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole('button', { name: 'Confirmar seleccionadas' }));
+    // The unticked name is not stored. (The strip drops with the written names once the confirm
+    // writes to Tricount, 02.1-10; a local rule no longer decides what a row shows.)
     expect(useTagsStore.getState().byToken[TOKEN]?.nameRules).toEqual({
       mercadona: 'std:supermercado',
     });
-    expect(
-      screen.getByRole('button', { name: 'Revisar sugerencias pendientes' }),
-    ).toHaveTextContent('1 sugerencia pendiente · Revisar');
   });
 
   it('retargets a name in a draft sheet without a scope toggle and writes nothing until confirm', async () => {
@@ -237,7 +232,7 @@ describe('ReviewSheet interactions (D-12, D-16)', () => {
     ).toHaveTextContent('2 sugerencias pendientes · Revisar');
   });
 
-  it('shows the empty message when the review opens with nothing pending and the strip is gone after the last confirm', async () => {
+  it('confirms the only pending name in one action', async () => {
     const user = userEvent.setup();
     renderAll(
       <ExpenseList
@@ -247,7 +242,8 @@ describe('ReviewSheet interactions (D-12, D-16)', () => {
     );
     const dialog = await openReview(user);
     await user.click(within(dialog).getByRole('button', { name: 'Confirmar seleccionadas' }));
-    expect(screen.queryByRole('button', { name: 'Revisar sugerencias pendientes' })).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(useTagsStore.getState().byToken[TOKEN]?.nameRules).toEqual({ taxi: 'std:transporte' });
   });
 });
 

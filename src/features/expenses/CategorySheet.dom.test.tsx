@@ -342,9 +342,12 @@ describe('CategorySheet', () => {
       const written = screen.getAllByRole('listitem')[1] as HTMLElement;
       expect(within(written).getByText('Ocio')).toBeInTheDocument();
       expect(within(written).getByText('desde Tricount')).toBeInTheDocument();
-      expect(
-        within(screen.getAllByRole('listitem')[0] as HTMLElement).queryByText('Ocio'),
-      ).toBeNull();
+      // The other expense of the name was not written; it only shows Ocio as an unconfirmed
+      // suggestion from the name's Tricount history (D-03, D-05).
+      const sibling = within(screen.getAllByRole('listitem')[0] as HTMLElement).getByText('Ocio')
+        .parentElement as HTMLElement;
+      expect(sibling).toHaveClass('border-dashed');
+      expect(api.puts).toHaveLength(1);
       expect(stored().nameRules).toEqual({});
       expect(stored().exceptions).toEqual({});
     });
@@ -844,10 +847,14 @@ describe('Todos count, failure, pause, cancel and retry (D-02, D-17, D-18)', () 
     await waitFor(() => expect(api.puts).toHaveLength(1));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(api.puts).toHaveLength(1);
-    // The write that landed shows after the refresh; the others do not.
+    // The write that landed shows after the refresh as a stored category; the others only show it as
+    // an unconfirmed (dashed) suggestion from the name's history.
     const written = api.puts[0]?.entryId;
     const items = screen.getAllByRole('listitem');
-    const withCategory = items.filter((item) => within(item).queryByText('Supermercado') !== null);
+    const withCategory = items.filter((item) => {
+      const pill = within(item).queryByText('Supermercado')?.parentElement;
+      return pill != null && !pill.classList.contains('border-dashed');
+    });
     expect(withCategory).toHaveLength(1);
     expect(written).toBeDefined();
   });
