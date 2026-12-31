@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
+import { formatEur } from '../../domain/format.ts';
 import { type Ledger, normalize } from '../../domain/normalize.ts';
 import { es } from '../../i18n/es.ts';
 import { useTagsStore } from '../../state/tagsStore.ts';
@@ -128,5 +129,165 @@ describe('Gastos más grandes (tracer: INS-08, INS-09, D-11)', () => {
     // The substring match lists 'Lorem ipsum' too; the other category and the earlier month stay out.
     const names = screen.queryAllByText(/^Lorem( ipsum)?$/).map((node) => node.textContent);
     expect(names).toEqual(['Lorem', 'Lorem ipsum']);
+  });
+});
+
+// jest-dom collapses whitespace runs, the non-breaking spaces of es-ES included.
+const ws = (text: string) => text.replace(/\s+/g, ' ');
+
+const rowsOf = (title: string) => within(card(title)).getAllByRole('listitem');
+
+// September 100, October 300 and November 200 are full months (average 200); December is running.
+const monthsLedger = inline([
+  entry('m1', '2026-09-10', 'Alfa', '-100.00', 'GROCERIES'),
+  entry('m2', '2026-10-10', 'Beta', '-300.00', 'GROCERIES'),
+  entry('m3', '2026-11-10', 'Gamma', '-200.00', 'TRANSPORT'),
+  entry('m4', '2026-12-02', 'Delta', '-900.00', 'GROCERIES'),
+]);
+
+function openResumen(withLedger: Ledger) {
+  render(<Shell ledger={withLedger} token={TOKEN} today={TODAY} />);
+  fireEvent.click(screen.getByRole('radio', { name: 'Resumen' }));
+}
+
+describe('Meses con más gasto (INS-08, D-13)', () => {
+  it('ranks the full months with the gap from the average and never lists the running month', () => {
+    openResumen(monthsLedger);
+
+    const items = rowsOf(es.topMonthsTitle);
+    expect(items.map((item) => ws(item.textContent ?? ''))).toEqual([
+      ws(`octubre 2026${formatEur(30000)}${es.aboveAverage(formatEur(10000))}`),
+      ws(`noviembre 2026${formatEur(20000)}${es.equalAverage}`),
+      ws(`septiembre 2026${formatEur(10000)}${es.belowAverage(formatEur(10000))}`),
+    ]);
+    expect(card(es.topMonthsTitle)).not.toHaveTextContent('diciembre');
+    expect(within(card(es.topMonthsTitle)).queryByRole('button', { name: es.showMore })).toBeNull();
+  });
+
+  it('says there is no full month yet when the range has none', () => {
+    openResumen(inline([entry('d1', '2026-12-02', 'Delta', '-900.00')]));
+
+    expect(within(card(es.topMonthsTitle)).getByText(es.noFullMonthInRange)).toBeInTheDocument();
+    expect(within(card(es.topMonthsTitle)).queryAllByRole('listitem')).toHaveLength(0);
+  });
+
+  it('opens Gastos for the month with the applied category', () => {
+    openResumen(monthsLedger);
+    fireEvent.change(screen.getByLabelText('Categoría'), { target: { value: 'GROCERIES' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
+
+    const october = rowsOf(es.topMonthsTitle)[0];
+    if (october === undefined) throw new Error('no row');
+    fireEvent.click(within(october).getByRole('button'));
+
+    expect(screen.getByRole('radio', { name: 'Todos' })).toBeChecked();
+    expect(screen.getByRole('searchbox', { name: 'Buscar por nombre' })).toHaveValue('');
+    fireEvent.click(screen.getByRole('button', { name: /^Filtros/ }));
+    expect(screen.getByLabelText('Categoría')).toHaveValue('GROCERIES');
+    expect(screen.getByLabelText('Desde')).toHaveValue('2026-10-01');
+    expect(screen.getByLabelText('Hasta')).toHaveValue('2026-10-31');
+    expect(screen.queryAllByText(/^(Alfa|Beta|Gamma|Delta)$/).map((n) => n.textContent)).toEqual([
+      'Beta',
+    ]);
+  });
+
+  it('narrows the month to the applied range', () => {
+    openResumen(monthsLedger);
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-09-01' } });
+    fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2026-10-20' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
+
+    // September and October are full; November is out of range.
+    const october = rowsOf(es.topMonthsTitle)[0];
+    if (october === undefined) throw new Error('no row');
+    expect(october).toHaveTextContent('octubre 2026');
+    fireEvent.click(within(october).getByRole('button'));
+
+    fireEvent.click(screen.getByRole('button', { name: /^Filtros/ }));
+    expect(screen.getByLabelText('Desde')).toHaveValue('2026-10-01');
+    expect(screen.getByLabelText('Hasta')).toHaveValue('2026-10-20');
+  });
+});
+
+const named = (id: string, name: string, value: string, date = '2026-11-10') =>
+  entry(id, date, name, value);
+
+describe('Nombres con más gasto (INS-08, INS-09)', () => {
+  it('groups spellings of one name, keeps an emoji variant apart and shows count and total', () => {
+    openResumen(
+      inline([
+        named('n1', 'Café', '-10.00'),
+        named('n2', 'Café', '-10.00'),
+        named('n3', 'cafe', '-10.00'),
+        named('n4', 'CAFE', '-10.00'),
+        named('n5', 'Café ☕', '-100.00'),
+      ]),
+    );
+
+    const items = rowsOf(es.topNamesTitle);
+    expect(items.map((item) => ws(item.textContent ?? ''))).toEqual([
+      ws(`Café ☕${es.timesTotal(1, formatEur(10000))}`),
+      ws(`Café${es.timesTotal(4, formatEur(4000))}`),
+    ]);
+  });
+
+  it('opens Gastos searched by the label, which may list more rows than the row count', () => {
+    openResumen(
+      inline([
+        named('n1', 'Super', '-50.00'),
+        named('n2', 'Super Mercado', '-20.00'),
+        named('n3', 'Bar', '-5.00'),
+      ]),
+    );
+
+    const superRow = rowsOf(es.topNamesTitle)[0];
+    if (superRow === undefined) throw new Error('no row');
+    expect(superRow).toHaveTextContent('Super');
+    expect(superRow).toHaveTextContent(es.timesTotal(1, formatEur(5000)));
+    fireEvent.click(within(superRow).getByRole('button'));
+
+    expect(screen.getByRole('searchbox', { name: 'Buscar por nombre' })).toHaveValue('Super');
+    expect(screen.queryAllByText(/^(Super|Super Mercado|Bar)$/).map((n) => n.textContent)).toEqual([
+      'Super Mercado',
+      'Super',
+    ]);
+  });
+
+  it('shows no Ver más with five rows and one with six, never more than ten', () => {
+    const names = (count: number) =>
+      inline(
+        Array.from({ length: count }, (_, i) =>
+          named(`k${i}`, `Nombre ${String.fromCharCode(65 + i)}`, `-${10 + i}.00`),
+        ),
+      );
+    const five = render(<Shell ledger={names(5)} token={TOKEN} today={TODAY} />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Resumen' }));
+    expect(rowsOf(es.topNamesTitle)).toHaveLength(5);
+    expect(within(card(es.topNamesTitle)).queryByRole('button', { name: es.showMore })).toBeNull();
+    five.unmount();
+
+    openResumen(names(12));
+    expect(rowsOf(es.topNamesTitle)).toHaveLength(5);
+    fireEvent.click(within(card(es.topNamesTitle)).getByRole('button', { name: es.showMore }));
+    expect(rowsOf(es.topNamesTitle)).toHaveLength(10);
+  });
+});
+
+describe('card order (D-07)', () => {
+  it('lists the six cards in order', () => {
+    openResumen(monthsLedger);
+    const titles = [
+      es.monthlyTitle,
+      es.categoryTitle,
+      es.payerTitle,
+      es.topMonthsTitle,
+      es.topNamesTitle,
+      es.biggestTitle,
+    ];
+    const seen = screen
+      .getAllByRole('heading', { level: 2 })
+      .map((heading) => heading.textContent)
+      .filter((text) => titles.includes(text ?? ''));
+    expect(seen).toEqual(titles);
   });
 });
