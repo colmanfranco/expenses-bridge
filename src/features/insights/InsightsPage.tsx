@@ -1,7 +1,7 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { categoryById, knownCategoryIds, UNCATEGORIZED_ID } from '../../domain/categories.ts';
 import { type Filters, summarize } from '../../domain/filter.ts';
-import { numericDay } from '../../domain/format.ts';
+import { formatEur, numericDay } from '../../domain/format.ts';
 import {
   biggestExpenses,
   buildMonths,
@@ -15,12 +15,15 @@ import {
   monthStats,
   nameDrill,
   payerTotals,
+  suggestionMinor,
   topMonths,
   topNames,
   yearOverYear,
 } from '../../domain/insights.ts';
 import type { Ledger } from '../../domain/normalize.ts';
 import { es } from '../../i18n/es.ts';
+import { ChevronRightIcon } from '../../ui/icons.tsx';
+import { ReviewHost } from '../expenses/ReviewHost.tsx';
 import { useCategorized } from '../shell/useCategorized.ts';
 import { CategoryList } from './CategoryList.tsx';
 import { FilterBlock } from './FilterBlock.tsx';
@@ -68,7 +71,8 @@ export function InsightsPage({
   onDrill(filters: Filters): void;
   today: string;
 }) {
-  const { custom, rows } = useCategorized(ledger, token);
+  const { custom, rows, pending } = useCategorized(ledger, token);
+  const [reviewOpen, setReviewOpen] = useState(false);
   const known = useMemo(() => knownCategoryIds(custom), [custom]);
   const draft = useMemo(() => withKnownCategory(chosenDraft, known), [chosenDraft, known]);
   const filters = useMemo(() => withKnownCategory(applied, known), [applied, known]);
@@ -78,6 +82,7 @@ export function InsightsPage({
   const mom = useMemo(() => monthOverMonth(months), [months]);
   const yoy = useMemo(() => yearOverYear(rows, filters, months), [rows, filters, months]);
   const shown = useMemo(() => summarize(counted), [counted]);
+  const suggested = useMemo(() => suggestionMinor(counted), [counted]);
   const order = useMemo(() => categoryTotals(counted), [counted]);
   const payers = useMemo(() => payerTotals(counted), [counted]);
   const topMonthItems = useMemo(
@@ -145,6 +150,20 @@ export function InsightsPage({
             mom={mom}
             yoy={yoy}
           />
+          {suggested > 0 && (
+            <button
+              type="button"
+              aria-label={es.reviewLabel}
+              onClick={() => setReviewOpen(true)}
+              className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded border border-gray-300 bg-gray-50 px-4 text-left text-sm motion-safe:transition-colors hover:bg-gray-200 active:bg-gray-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              <span className="min-w-0 flex-1 wrap-break-word">
+                {es.suggestionNote(formatEur(suggested))}
+                <span className="font-semibold">{es.reviewAction}</span>
+              </span>
+              <ChevronRightIcon />
+            </button>
+          )}
           <MonthlyCard
             months={months}
             order={order}
@@ -168,6 +187,15 @@ export function InsightsPage({
             onPick={(name) => onDrill(nameDrill(filters, name))}
           />
         </>
+      )}
+      {reviewOpen && (
+        <ReviewHost
+          token={token}
+          rows={rows}
+          custom={custom}
+          pending={pending}
+          onClose={() => setReviewOpen(false)}
+        />
       )}
     </div>
   );

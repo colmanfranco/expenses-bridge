@@ -24,7 +24,7 @@ import { CategorySheet } from './CategorySheet.tsx';
 import { FilteredExpenses } from './FilteredExpenses.tsx';
 import { MonthGrid } from './MonthGrid.tsx';
 import { PushPreview } from './PushPreview.tsx';
-import { ReviewSheet } from './ReviewSheet.tsx';
+import { ReviewHost } from './ReviewHost.tsx';
 import { SuggestionStrip } from './SuggestionStrip.tsx';
 
 // The id is random so categories made at the same time on two devices never collide; it matches
@@ -111,45 +111,6 @@ export function ExpenseList({
     });
   };
 
-  // The review's confirm (D-05): the rows of each ticked name that still show a suggestion, written
-  // with the chosen category. A single expense is one optimistic write; more run as a paced bulk
-  // (D-17), whose 'Reintentar' plans again from freshly loaded data, so a row that gained a Tricount
-  // category meanwhile drops out. Unticked names and stored categories are never in the set (D-05).
-  const confirmReview = (choices: { nameKey: string; categoryId: string }[]) => {
-    setReviewOpen(false);
-    const suggestionWrites = (all: readonly CategorizedRow[]) =>
-      choices.flatMap(({ nameKey, categoryId }) => {
-        const label = categoryById(categoryId, custom)?.label ?? es.uncategorized;
-        return all
-          .filter(
-            (row) =>
-              row.kind === 'expense' &&
-              row.nameKey === nameKey &&
-              row.source === 'suggestion' &&
-              // The review picker can still offer OTHER; such a row keeps its suggestion and is not
-              // written (D-22 answer 1).
-              !(categoryId === 'OTHER' && keepsCustomText(row)),
-          )
-          .map((row) => ({ id: row.id, categoryId, label }));
-      });
-    const [only, ...rest] = suggestionWrites(rows);
-    if (only === undefined) return;
-    if (rest.length === 0) {
-      writeOne(only.id, only.categoryId, only.label);
-      return;
-    }
-    startBulk({
-      title: es.reviewTitleBulk,
-      plan: (snapshot) =>
-        suggestionWrites(
-          categorizeWithDerived(normalize(snapshot).rows, tags.customCategories),
-        ).map((write) => ({
-          entryId: write.id,
-          ...toTricount(write.categoryId, write.label),
-        })),
-    });
-  };
-
   if (ledger.rows.length === 0) {
     return <p className="text-gray-600">{es.noMovements}</p>;
   }
@@ -201,10 +162,11 @@ export function ExpenseList({
         </Sheet>
       )}
       {reviewOpen && (
-        <ReviewSheet
-          pending={pending}
+        <ReviewHost
+          token={token}
+          rows={rows}
           custom={custom}
-          onConfirm={confirmReview}
+          pending={pending}
           onClose={() => setReviewOpen(false)}
         />
       )}

@@ -35,6 +35,13 @@ export function countedRows(rows: readonly CategorizedRow[], f: InsightFilters):
   );
 }
 
+// The part of the counted spending that is still an unconfirmed suggestion (D-09).
+export function suggestionMinor(counted: readonly CategorizedRow[]): number {
+  let total = 0;
+  for (const row of counted) if (row.source === 'suggestion') total += row.amountMinor;
+  return total;
+}
+
 // One bucket per calendar month from the first to the last month that has counted spending in the
 // whole ledger (not the category-filtered rows, so the axis does not jump when the category
 // changes). A month with no spending is a zero bucket, never a gap (D-08).

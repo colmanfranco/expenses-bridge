@@ -135,6 +135,7 @@ export const es = {
   pendingStrip: (n: number) =>
     n === 1 ? '1 sugerencia pendiente · ' : `${n} sugerencias pendientes · `,
   reviewAction: 'Revisar',
+  suggestionNote: (amount: string) => `Incluye ${amount} en sugerencias sin confirmar · `,
   reviewLabel: 'Revisar sugerencias pendientes',
   reviewTitle: 'Revisar sugerencias',
   reviewTitleBulk: 'Confirmar sugerencias',
