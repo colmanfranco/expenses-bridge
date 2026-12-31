@@ -10,6 +10,7 @@ import {
   MAX_AXIS_MONTHS,
   monthOverMonth,
   monthStats,
+  payerTotals,
   share,
   yearOverYear,
 } from '../../src/domain/insights.ts';
@@ -212,6 +213,59 @@ describe('reconcile (D-08)', () => {
       { categoryId: 'b', totalMinor: 150 },
       { categoryId: 'a', totalMinor: 100 },
     ]);
+  });
+});
+
+describe('three views against the Total (INS-03, D-08)', () => {
+  // Two payers, four categories and an empty February; spending only (D-18).
+  const rows = [
+    row('a', '2025-01-05', 12345, { categoryId: 'GROCERIES', payerName: 'Persona A' }),
+    row('b', '2025-01-20', 6789, { categoryId: 'TRANSPORT', payerName: 'Persona B' }),
+    row('c', '2025-03-02', 4000, { categoryId: 'FOOD_AND_DRINK', payerName: 'Persona B' }),
+    row('d', '2025-03-15', 1, { categoryId: 'none', payerName: 'Persona A' }),
+    row('e', '2025-03-31', 999, { categoryId: 'GROCERIES', payerName: 'Persona B' }),
+    row('f', '2025-04-01', 5000, { categoryId: 'TRANSPORT', payerName: 'Persona A' }),
+    // Rows that never count, whatever the filter.
+    row('g', '2025-02-10', 777, { kind: 'income', payerName: 'Persona A' }),
+    row('h', '2025-03-10', 888, { counts: false, payerName: 'Persona B' }),
+  ];
+
+  const cases: [string, InsightFilters][] = [
+    ['empty filters', EMPTY_INSIGHT_FILTERS],
+    ['a category filter', filters(null, null, 'GROCERIES')],
+    ['a date range cutting two months', filters('2025-01-10', '2025-03-20')],
+    ['a category and a date range', filters('2025-01-01', '2025-03-31', 'TRANSPORT')],
+    ['a range that matches nothing', filters('2026-01-01', null)],
+  ];
+
+  it.each(cases)('has monthly, category and payer sums equal to the Total for %s', (_, applied) => {
+    const counted = countedRows(rows, applied);
+    const total = summarize(counted).totalMinor;
+    const sum = (list: { totalMinor: number }[]) => list.reduce((acc, x) => acc + x.totalMinor, 0);
+    expect(sum(buildMonths(rows, applied, TODAY))).toBe(total);
+    expect(sum(categoryTotals(counted))).toBe(total);
+    expect(sum(payerTotals(counted))).toBe(total);
+  });
+
+  it('has each month byPayer adding up to the month total', () => {
+    for (const month of buildMonths(rows, EMPTY_INSIGHT_FILTERS, TODAY)) {
+      const sum = [...month.byPayer.values()].reduce((acc, minor) => acc + minor, 0);
+      expect(sum).toBe(month.totalMinor);
+    }
+  });
+
+  it('puts the larger payer first and breaks ties by name whatever the input order', () => {
+    expect(payerTotals(countedRows(rows, EMPTY_INSIGHT_FILTERS))).toEqual([
+      { payerName: 'Persona A', totalMinor: 17346 },
+      { payerName: 'Persona B', totalMinor: 11788 },
+    ]);
+    const tied = [
+      row('p', '2025-01-01', 100, { payerName: 'Zoe' }),
+      row('q', '2025-01-01', 100, { payerName: 'Ana' }),
+    ];
+    const order = (list: CategorizedRow[]) => payerTotals(list).map((p) => p.payerName);
+    expect(order(tied)).toEqual(['Ana', 'Zoe']);
+    expect(order([...tied].reverse())).toEqual(['Ana', 'Zoe']);
   });
 });
 
