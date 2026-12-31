@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 current_phase: 03
 current_phase_name: Spending Insights
 status: executing
-stopped_at: Completed 03-05-PLAN.md
-last_updated: "2026-12-31T21:28:46.107Z"
+stopped_at: Completed 03-06-PLAN.md
+last_updated: "2026-12-31T21:33:09.969Z"
 last_activity: 2026-12-31
 last_activity_desc: Phase 03 execution started
-state_head: 7d02374444ebab9aaa98e9e2b9864de882a81b30
+state_head: 0cb25a188a42e2c2680731ec358a297476d27383
 progress:
   total_phases: 5
   completed_phases: 3
   total_plans: 53
-  completed_plans: 47
-  percent: 69
+  completed_plans: 48
+  percent: 71
 ---
 
 # Project State
@@ -28,11 +28,11 @@ See: .planning/PROJECT.md (updated 2026-12-31)
 ## Current Position
 
 Phase: 03 (Spending Insights) — EXECUTING
-Plan: 6 of 11
+Plan: 7 of 11
 Status: In progress
 Last activity: 2026-12-31 — Phase 03 execution started
 
-Progress: [███████░░░] 69%
+Progress: [███████░░░] 71%
 
 ## Performance Metrics
 
@@ -105,6 +105,7 @@ Progress: [███████░░░] 69%
 | Phase 03 P03 | 6 min | 3 tasks | 14 files |
 | Phase 03 P04 | 4 min | 3 tasks | 11 files |
 | Phase 03 P05 | 6 min | 2 tasks | 8 files |
+| Phase 03 P06 | 5 min | 2 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -183,6 +184,7 @@ Recent decisions affecting current work:
 - [Phase 03]: 03-04: Resumen FilterBlock form is noValidate so a reversed Desde/Hasta range reaches Aplicar and shows its dedicated empty copy
 - [Phase 03]: 03-04: with no counted spending in the whole tricount InsightsPage keeps nothingToSummarize and renders no filter block
 - [Phase 03]: 03-05: pill hover/pressed is color-only (brightness) on the chip via group-hover; PushPreview banner button uses the Filled recipe on gray-50
+- [Phase 03]: 03-06: Gastos view and filters live in Shell as optional controlled props with an uncontrolled fallback; drill-down focus uses a one-shot useRef flag consumed by a callback ref (no effect), cleared by the tab handler
 
 ### Pending Todos
 
@@ -227,6 +229,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-31T21:28:45.919Z
-Stopped at: Completed 03-05-PLAN.md
+Last session: 2026-12-31T21:33:09.776Z
+Stopped at: Completed 03-06-PLAN.md
 Resume file: None
