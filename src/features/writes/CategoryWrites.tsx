@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { createContext, type ReactNode, useContext, useRef, useState } from 'react';
+import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { patchSnapshotEntry, WRITE_GAP_MS } from '../../../shared/categoryWrite.ts';
 import type { Snapshot } from '../../../shared/snapshot.ts';
 import { type BulkItem, type BulkResult, bulkTiming, runBulk } from '../../data/bulkWrite.ts';
@@ -104,6 +104,17 @@ export function CategoryWritesProvider({
   // The run in progress, if any. Closing the sheet aborts it, and a run that is no longer the current
   // one never touches the sheet's state.
   const running = useRef<{ controller: AbortController; request: BulkRequest } | null>(null);
+  const mounted = useRef(true);
+
+  // External system: the in-flight requests of the paced bulk run end with the provider, so leaving
+  // the tricount (key={token} unmount) stops the writes and silences its onDone.
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      running.current?.controller.abort();
+    };
+  }, []);
 
   // One request every WRITE_GAP_MS. Each success patches only its own entry in the cached snapshot, so
   // the list stays current without a refetch per item; one refetch follows the whole run (D-08).
@@ -131,6 +142,8 @@ export function CategoryWritesProvider({
         (state) => state && { ...state, processed: result.done + result.failed.length, result },
       );
     }
+    // The provider left while the run was in flight: its tricount is gone, so nothing is reported.
+    if (!mounted.current) return;
     void client.invalidateQueries({ queryKey: snapshotKey });
     request.onDone?.(result);
   };

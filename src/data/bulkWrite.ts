@@ -27,7 +27,14 @@ export async function runBulk<T extends { entryId: string }>(
       result.stoppedBy = 'aborted';
       break;
     }
-    if (index > 0) await options.sleep(options.gapMs);
+    if (index > 0) {
+      await options.sleep(options.gapMs);
+      // The run may have been stopped while it waited: send nothing more.
+      if (options.signal.aborted) {
+        result.stoppedBy = 'aborted';
+        break;
+      }
+    }
     try {
       await options.post(item);
       result.done += 1;

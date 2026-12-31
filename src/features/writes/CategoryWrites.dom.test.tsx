@@ -45,6 +45,29 @@ function holdFirstGap(): () => void {
   return release;
 }
 
+function Starter({ onDone }: { onDone(result: BulkResult): void }) {
+  const { startBulk } = useCategoryWrites();
+  return (
+    <button
+      type="button"
+      onClick={() =>
+        startBulk({
+          title: 'Push',
+          plan: (snapshot) =>
+            snapshot.entries.map((item) => ({
+              entryId: item.id,
+              category: 'ENTERTAINMENT',
+              categoryCustom: '',
+            })),
+          onDone,
+        })
+      }
+    >
+      Go
+    </button>
+  );
+}
+
 const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 
 beforeEach(() => {
@@ -95,33 +118,11 @@ describe('bulk run lifetime (WR-04)', () => {
     const onDone = vi.fn((_result: BulkResult) => {});
     const release = holdFirstGap();
 
-    function Starter() {
-      const { startBulk } = useCategoryWrites();
-      return (
-        <button
-          type="button"
-          onClick={() =>
-            startBulk({
-              title: 'Push',
-              plan: (snapshot) =>
-                snapshot.entries.map((item) => ({
-                  entryId: item.id,
-                  category: 'ENTERTAINMENT',
-                  categoryCustom: '',
-                })),
-              onDone,
-            })
-          }
-        >
-          Go
-        </button>
-      );
-    }
     const tree = (withProvider: boolean) => (
       <QueryClientProvider client={client}>
         {withProvider && (
           <CategoryWritesProvider token={TOKEN}>
-            <Starter />
+            <Starter onDone={onDone} />
           </CategoryWritesProvider>
         )}
       </QueryClientProvider>
