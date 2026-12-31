@@ -154,12 +154,18 @@ describe('CategoryForm in the tagging sheet', () => {
       ]),
     );
 
-    // Tricount's custom text 'Mascotas 🐶' now matches the live label and locks that entry (D-04).
-    const locked = rowNamed('Con adjunto');
-    expect(within(locked).getByText('Mascotas')).toBeInTheDocument();
-    expect(within(locked).getByText('desde Tricount')).toBeInTheDocument();
+    // Tricount's custom text 'Mascotas 🐶' now matches the live label: the entry reads as confirmed and
+    // stays editable (D-04, D-07).
+    const written = rowNamed('Con adjunto');
+    expect(within(written).getByText('Mascotas')).toBeInTheDocument();
+    expect(
+      within(written).getByRole('button', {
+        name: 'Mascotas, confirmada. Cambiar categoría de Con adjunto',
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('desde Tricount')).toBeNull();
 
-    // Offered next time, after the predefined ones (Alquiler is locked now, so another row opens it).
+    // Offered next time, after the predefined ones (another row opens it).
     await user.click(pillOf(rowNamed('Café')));
     const reopened = screen.getByRole('dialog');
     const labels = within(reopened)

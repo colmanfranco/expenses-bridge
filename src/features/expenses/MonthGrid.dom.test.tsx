@@ -243,6 +243,9 @@ describe('month sheet', () => {
       .getAllByRole('listitem')
       .find((li) => within(li).queryByText('Sit') !== null) as HTMLElement;
     expect(within(row).getByText('Ocio')).toBeInTheDocument();
-    expect(within(row).getByText('desde Tricount')).toBeInTheDocument();
+    expect(
+      within(row).getByRole('button', { name: /Ocio, confirmada\. Cambiar categoría de Sit/ }),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByText('desde Tricount')).toBeNull();
   });
 });

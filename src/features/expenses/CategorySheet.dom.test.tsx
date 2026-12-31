@@ -338,10 +338,15 @@ describe('CategorySheet', () => {
           { entryId: 'x-2', category: 'ENTERTAINMENT', categoryCustom: '' },
         ]),
       );
-      // Tricount's category now decides the row, so it is shown as coming from Tricount.
+      // Tricount's category now decides the row: it reads as confirmed and stays editable (D-07).
       const written = screen.getAllByRole('listitem')[1] as HTMLElement;
       expect(within(written).getByText('Ocio')).toBeInTheDocument();
-      expect(within(written).getByText('desde Tricount')).toBeInTheDocument();
+      expect(
+        within(written).getByRole('button', {
+          name: 'Ocio, confirmada. Cambiar categoría de Lorem',
+        }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText('desde Tricount')).toBeNull();
       // The other expense of the name was not written; it only shows Ocio as an unconfirmed
       // suggestion from the name's Tricount history (D-03, D-05).
       const sibling = within(screen.getAllByRole('listitem')[0] as HTMLElement).getByText('Ocio')
@@ -875,5 +880,51 @@ describe('Todos count, failure, pause, cancel and retry (D-02, D-17, D-18)', () 
     expect(reads).toBe(1);
     expect(api.puts).toHaveLength(3);
     await closeProgress(user);
+  });
+});
+
+describe('Editing a category Tricount already stores (D-07, CAT-04)', () => {
+  const storedPair = () => [
+    { ...entry('s-1', 'Lorem', '2026-12-02'), category: 'GROCERIES' },
+    { ...entry('s-2', 'Lorem', '2026-12-01'), category: 'GROCERIES' },
+  ];
+
+  it('opens the tagging sheet on the stored category and writes the new one to that expense only', async () => {
+    const user = userEvent.setup();
+    const api = await renderWithTricount(user, snapshotOf(storedPair()));
+
+    const pill = within(screen.getAllByRole('listitem')[0] as HTMLElement).getByRole('button', {
+      name: 'Supermercado, confirmada. Cambiar categoría de Lorem',
+    });
+    await user.click(pill);
+    const dialog = screen.getByRole('dialog', { name: 'Categoría de «Lorem»' });
+    expect(within(dialog).getByRole('button', { name: 'Supermercado' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(within(dialog).getByRole('button', { name: 'Ocio' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+
+    await user.click(within(dialog).getByRole('radio', { name: 'Solo este' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Ocio' }));
+
+    await waitFor(() =>
+      expect(api.puts).toEqual([{ entryId: 's-1', category: 'ENTERTAINMENT', categoryCustom: '' }]),
+    );
+    const first = screen.getAllByRole('listitem')[0] as HTMLElement;
+    expect(
+      await within(first).findByRole('button', {
+        name: 'Ocio, confirmada. Cambiar categoría de Lorem',
+      }),
+    ).toBeInTheDocument();
+    // The other expense keeps the category Tricount stores for it.
+    expect(
+      within(screen.getAllByRole('listitem')[1] as HTMLElement).getByRole('button', {
+        name: 'Supermercado, confirmada. Cambiar categoría de Lorem',
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('desde Tricount')).toBeNull();
   });
 });

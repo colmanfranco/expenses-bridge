@@ -273,19 +273,22 @@ describe('ExpenseList', () => {
       expect(pill).not.toHaveAttribute('data-cat');
     });
 
-    it('locks a Tricount-categorized row and says where the category comes from', () => {
+    it('lets a Tricount-categorized row be edited: a button that reads confirmada, with no lock or marker (D-07)', () => {
       renderAll(<ExpenseList ledger={ledger} token={TOKEN} />);
       const row = rowNamed('Supermercado');
       const pill = row.querySelector('[data-cat]') as HTMLElement;
       expect(pill).toHaveAttribute('data-cat', 'green');
       expect(pill).toHaveClass('bg-(--cat)');
-      expect(pill.textContent).toBe('Supermercado, desde Tricount, no se puede cambiar aquí');
-      expect(within(row).getByText('desde Tricount')).toBeInTheDocument();
-      // D-03: a lock icon and no button; the tagging control (02-04) never wraps a locked pill.
-      expect(pill.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-      expect(within(row).queryByRole('button')).toBeNull();
-      // Rows without a Tricount category show no such line.
-      expect(within(rowNamed('Alquiler')).queryByText('desde Tricount')).toBeNull();
+      expect(pill.textContent).toBe('Supermercado');
+      expect(pill.querySelector('svg')).toBeNull();
+      expect(
+        within(row).getByRole('button', {
+          name: 'Supermercado, confirmada. Cambiar categoría de Supermercado',
+        }),
+      ).toBeInTheDocument();
+      // Nothing on screen says a category is locked or where it came from.
+      expect(screen.queryByText('desde Tricount')).toBeNull();
+      expect(screen.queryByText(/no se puede cambiar/)).toBeNull();
     });
 
     it('gives income and settle-up rows no pill and a SETTLED expense a pill that is not dimmed', () => {
