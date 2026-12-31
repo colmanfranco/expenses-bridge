@@ -179,7 +179,7 @@ Plans:
   3. User sees the top expense names and the biggest single expenses for the current filters, and clicking a category or month opens the Expenses tab filtered to the matching expenses.
   4. User can mark a single expense "excluir de los gráficos"; it drops out of every chart and figure with a visible count of excluded expenses, and the flag survives a page reload.
   5. Every amount and date reads in es-ES format (for example "12.345,50 €"), the whole UI is in Spanish, and the charts are readable in both light and dark mode.
-**Plans**: 7/11 plans executed
+**Plans**: 8/11 plans executed
 
 Plans:
 **Wave 1**
@@ -200,7 +200,7 @@ Plans:
 - [x] 03-07-PLAN.md — Ranked category rows with amount, share, bar and accessible name
 
 **Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 03-08-PLAN.md — Pagado por card (split bar, payer rows, per-month grouped chart) and the three-views equality check, including the real-data reconcile
+- [x] 03-08-PLAN.md — Pagado por card (split bar, payer rows, per-month grouped chart) and the three-views equality check, including the real-data reconcile
 
 **Wave 7** *(blocked on Wave 6 completion)*
 - [ ] 03-09-PLAN.md — Meses con más gasto, Nombres con más gasto and Gastos más grandes cards with drill-down rows
@@ -222,7 +222,7 @@ Phases execute in numeric order: 1 → 2 → 2.1 → 3 → 4
 | 1. Live Tricount Expenses | 9/9 | Complete    | 2026-12-30 |
 | 2. Categorize Expenses | 14/14 | Complete    | 2026-12-31 |
 | 2.1. Sync tags to Tricount | 19/19 | Complete    | 2026-12-31 |
-| 3. Spending Insights | 7/11 | In Progress | - |
+| 3. Spending Insights | 8/11 | In Progress | - |
 | 4. Edit Expenses | 0/0 | Not started | - |
 
 ### Phase 4: Edit Expenses
