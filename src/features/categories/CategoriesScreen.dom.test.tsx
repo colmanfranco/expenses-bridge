@@ -304,6 +304,17 @@ describe('CategoriesScreen', () => {
       expect(confirmed).toEqual(['RENT_AND_UTILITIES']);
     });
 
+    // D-22 answer 1: every expense of a custom category keeps its text in Tricount, which would show
+    // again under OTHER.
+    it('offers Sin categoría first and the codes, but never OTHER', () => {
+      renderDialog(3);
+      const select = within(screen.getByRole('dialog')).getByLabelText('Mover a');
+      expect(within(select).getAllByRole('option')[0]).toHaveTextContent('Sin categoría');
+      expect(within(select).getByRole('option', { name: 'GROCERIES' })).toBeInTheDocument();
+      expect(within(select).getByRole('option', { name: 'SHOPPING' })).toBeInTheDocument();
+      expect(within(select).queryByRole('option', { name: 'OTHER' })).not.toBeInTheDocument();
+    });
+
     it('lists a category whose text Tricount refuses as a disabled option (D-11)', () => {
       renderDialog(2);
       const select = within(screen.getByRole('dialog')).getByLabelText('Mover a');

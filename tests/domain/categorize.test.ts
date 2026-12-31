@@ -6,6 +6,7 @@ import {
   categorizeRows,
   categoryUsage,
   historySuggestions,
+  keepsCustomText,
   pendingSuggestions,
   resolveContext,
   scopeCount,
@@ -762,5 +763,61 @@ describe('writeSetForName (D-01, D-02, Pitfall 12)', () => {
       EMPTY_TAGS,
     );
     expect(writeSetForName(rows, lorem, 'ENTERTAINMENT')).toEqual([]);
+  });
+});
+
+// D-22 answer 1: Tricount never clears custom text and shows it whenever the category is OTHER, so OTHER
+// with empty text over an entry that carries text would show the old text. The app never plans or
+// suggests it for such a row.
+describe('OTHER over custom text (D-22 answer 1)', () => {
+  const textOf = (standard: string, custom: string) => ({ tricount: { standard, custom } });
+
+  it.each(['OTHER', 'UNCATEGORIZED', 'SHOPPING'])(
+    'keepsCustomText is true for text under %s, and false for none or blanks',
+    (standard) => {
+      expect(keepsCustomText(textOf(standard, 'Regalos'))).toBe(true);
+      expect(keepsCustomText(textOf(standard, ' x '))).toBe(true);
+      expect(keepsCustomText(textOf(standard, ''))).toBe(false);
+      expect(keepsCustomText(textOf(standard, '   '))).toBe(false);
+    },
+  );
+
+  // 'Regalo cumple' has no keyword (D-22), so only the history can suggest for it.
+  it('never suggests OTHER from the history for a row that keeps text (SYNC-03)', () => {
+    const rows = categorizeRows(
+      rowsOf([
+        entry({
+          id: 'k-1',
+          description: 'Regalo cumple',
+          category: 'UNCATEGORIZED',
+          categoryCustom: 'Regalos',
+        }),
+        entry({ id: 'k-2', description: 'Regalo cumple', category: 'OTHER' }),
+        entry({ id: 'k-3', description: 'Regalo cumple', category: 'UNCATEGORIZED' }),
+      ]),
+      EMPTY_TAGS,
+    );
+    const byId = (id: string) => rows.find((row) => row.id === id);
+    expect(byId('k-3')).toMatchObject({ categoryId: 'OTHER', source: 'suggestion' });
+    expect(byId('k-1')).toMatchObject({ categoryId: 'none', source: 'none' });
+  });
+
+  it('still suggests another category from the history for a row that keeps text', () => {
+    const rows = categorizeRows(
+      rowsOf([
+        entry({ id: 'a', description: 'Lorem', category: 'GROCERIES' }),
+        entry({
+          id: 'b',
+          description: 'Lorem',
+          category: 'UNCATEGORIZED',
+          categoryCustom: 'Viejo',
+        }),
+      ]),
+      EMPTY_TAGS,
+    );
+    expect(rows.find((row) => row.id === 'b')).toMatchObject({
+      categoryId: 'GROCERIES',
+      source: 'suggestion',
+    });
   });
 });

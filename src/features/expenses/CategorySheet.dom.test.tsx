@@ -15,6 +15,7 @@ import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
 import { bulkTiming } from '../../data/bulkWrite.ts';
 import { type Ledger, normalize } from '../../domain/normalize.ts';
+import { es } from '../../i18n/es.ts';
 import { useTagsStore } from '../../state/tagsStore.ts';
 import { installTricountApi, renderApp } from '../../test-utils/tricountApi.tsx';
 import { CategorySheet } from './CategorySheet.tsx';
@@ -998,5 +999,54 @@ describe('a category Tricount cannot store is not assignable (D-11)', () => {
     await renderWithTricount(user, snapshotOf([entry('i-1', 'Ipsum', '2026-12-01')]));
     await user.click(within(rowNamed('Ipsum')).getByRole('button'));
     expect(screen.queryByText(/Las categorías atenuadas/)).toBeNull();
+  });
+});
+
+// D-22 answer 1: OTHER is not offered over an expense whose Tricount entry keeps custom text.
+describe('CategorySheet otherBlocked (D-22 answer 1)', () => {
+  it('disables the OTHER chip with its hint and keeps Sin categoría and the other codes enabled', () => {
+    render(
+      <CategorySheet
+        name="Lorem"
+        currentId={null}
+        custom={[]}
+        otherBlocked={() => true}
+        onPick={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    const dialog = screen.getByRole('dialog');
+    const other = within(dialog).getByRole('button', { name: 'OTHER' });
+    expect(other).toBeDisabled();
+    expect(other).toHaveAccessibleDescription(es.otherBlockedHint);
+    expect(within(dialog).getByText(es.otherBlockedHint)).toBeVisible();
+    for (const chip of chips(dialog).filter((candidate) => candidate !== other)) {
+      expect(chip).toBeEnabled();
+    }
+    expect(chips(dialog)).toHaveLength(11);
+  });
+
+  it('blocks OTHER under Todos only: the selected chip is disabled, Guardar is disabled, and Solo este frees it', async () => {
+    const user = userEvent.setup();
+    render(
+      <CategorySheet
+        name="Lorem"
+        currentId="OTHER"
+        custom={[]}
+        countFor={() => 2}
+        otherBlocked={(scope) => scope === 'all'}
+        onPick={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    const dialog = screen.getByRole('dialog');
+    const other = () => within(dialog).getByRole('button', { name: 'OTHER' });
+    expect(other()).toBeDisabled();
+    expect(other()).toHaveAttribute('aria-pressed', 'true');
+    expect(within(dialog).getByRole('button', { name: 'Guardar' })).toBeDisabled();
+
+    await user.click(within(dialog).getByRole('radio', { name: 'Solo este' }));
+    expect(other()).toBeEnabled();
+    expect(within(dialog).queryByText(es.otherBlockedHint)).toBeNull();
   });
 });

@@ -13,8 +13,10 @@ import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
+import { bulkTiming } from '../../data/bulkWrite.ts';
 import { type Ledger, normalize } from '../../domain/normalize.ts';
 import { EMPTY_TAGS, type TagsData } from '../../domain/tags.ts';
+import { es } from '../../i18n/es.ts';
 import { useTags, useTagsStore } from '../../state/tagsStore.ts';
 import { installTricountApi, renderApp } from '../../test-utils/tricountApi.tsx';
 import { ExpenseList } from './ExpenseList.tsx';
@@ -433,5 +435,108 @@ describe('a category filter whose category was deleted (WR-02)', () => {
     expect(screen.queryByText('Nada coincide con tu búsqueda')).toBeNull();
     expect(screen.getAllByText('Ipsum').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Lorem').length).toBeGreaterThan(0);
+  });
+});
+
+// D-22 answer 1: OTHER with empty text is never written over an expense whose Tricount entry keeps
+// custom text, because the API cannot clear that text and Tricount would keep showing it.
+describe('OTHER over custom text (D-22 answer 1)', () => {
+  beforeEach(() => {
+    vi.spyOn(bulkTiming, 'sleep').mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  // 'Regalo cumple' has no keyword (D-22): k-1 keeps text, k-2 is stored OTHER, k-3 is untagged and
+  // suggested OTHER by the history of k-2.
+  const seed = (): Snapshot => {
+    const entries = [
+      stored('k-1', 'Regalo cumple', '2026-12-01 10:00:00.000000', 'UNCATEGORIZED', 'Regalos'),
+      stored('k-2', 'Regalo cumple', '2026-12-02 10:00:00.000000', 'OTHER'),
+      entry('k-3', 'Regalo cumple', '2026-12-03 10:00:00.000000'),
+    ];
+    return { ...snapshot, entries, diagnostics: { dropped: 0, totalUpstreamEntries: 3 } };
+  };
+
+  async function openPill(user: ReturnType<typeof userEvent.setup>, pill: RegExp) {
+    await user.click(await screen.findByRole('radio', { name: 'Todos' }));
+    await user.click(await screen.findByRole('button', { name: pill }));
+    return screen.getByRole('dialog', { name: 'Categoría de «Regalo cumple»' });
+  }
+
+  it("blocks OTHER under 'Solo este' for an expense that keeps text, and still writes another code", async () => {
+    const user = userEvent.setup();
+    const api = installTricountApi({ snapshot: seed() });
+    renderApp(seed());
+    const dialog = await openPill(
+      user,
+      /^Sin categoría, sin categoría\. Cambiar categoría de Regalo cumple$/,
+    );
+    await user.click(within(dialog).getByRole('radio', { name: 'Solo este' }));
+
+    const other = within(dialog).getByRole('button', { name: 'OTHER' });
+    expect(other).toBeDisabled();
+    expect(other).toHaveAccessibleDescription(es.otherBlockedHint);
+    await user.click(within(dialog).getByRole('button', { name: 'SHOPPING' }));
+    await waitFor(() =>
+      expect(api.puts).toEqual([{ entryId: 'k-1', category: 'SHOPPING', categoryCustom: '' }]),
+    );
+  });
+
+  it("offers OTHER under 'Solo este' for an expense with no text", async () => {
+    const user = userEvent.setup();
+    const api = installTricountApi({ snapshot: seed() });
+    renderApp(seed());
+    const dialog = await openPill(
+      user,
+      /^OTHER, sugerida sin confirmar\. Cambiar categoría de Regalo cumple$/,
+    );
+    await user.click(within(dialog).getByRole('radio', { name: 'Solo este' }));
+
+    expect(within(dialog).getByRole('button', { name: 'OTHER' })).toBeEnabled();
+    await user.click(within(dialog).getByRole('button', { name: 'OTHER' }));
+    await waitFor(() =>
+      expect(api.puts).toEqual([{ entryId: 'k-3', category: 'OTHER', categoryCustom: '' }]),
+    );
+  });
+
+  it("blocks OTHER under 'Todos' when any expense of the name keeps text, and writes nothing", async () => {
+    const user = userEvent.setup();
+    const api = installTricountApi({ snapshot: seed() });
+    renderApp(seed());
+    const dialog = await openPill(user, /^OTHER, confirmada\. Cambiar categoría de Regalo cumple$/);
+
+    expect(within(dialog).getByRole('button', { name: 'OTHER' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Guardar' })).toBeDisabled();
+    expect(api.puts).toEqual([]);
+  });
+
+  it('skips a row that keeps text when the review confirms OTHER for its name', async () => {
+    const user = userEvent.setup();
+    const entries = [
+      stored('c-1', 'Café', '2026-12-01 10:00:00.000000', 'UNCATEGORIZED', 'Viejo'),
+      entry('c-2', 'Café', '2026-12-02 10:00:00.000000'),
+    ];
+    const cafe: Snapshot = {
+      ...snapshot,
+      entries,
+      diagnostics: { dropped: 0, totalUpstreamEntries: 2 },
+    };
+    const api = installTricountApi({ snapshot: cafe });
+    renderApp(cafe);
+    await user.click(await screen.findByRole('radio', { name: 'Todos' }));
+
+    await user.click(await screen.findByRole('button', { name: 'Revisar sugerencias pendientes' }));
+    const review = screen.getByRole('dialog', { name: 'Revisar sugerencias' });
+    await user.click(within(review).getByRole('button', { name: /Cambiar categoría de Café/ }));
+    const draft = screen.getByRole('dialog', { name: 'Categoría de «Café»' });
+    await user.click(within(draft).getByRole('button', { name: 'OTHER' }));
+    await user.click(within(review).getByRole('button', { name: 'Confirmar seleccionadas' }));
+
+    await waitFor(() =>
+      expect(api.puts).toEqual([{ entryId: 'c-2', category: 'OTHER', categoryCustom: '' }]),
+    );
   });
 });

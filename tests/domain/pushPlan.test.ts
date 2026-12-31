@@ -233,3 +233,24 @@ describe('planPush is resumable and pure (D-06)', () => {
     expect(legacy).toEqual(legacyBefore);
   });
 });
+
+// D-22 answer 1: OTHER with empty text would show the old text again over an entry that keeps text.
+describe('planPush never writes OTHER over custom text (D-22 answer 1, SYNC-04)', () => {
+  const rows = (): Entry[] => [
+    entry({ id: 'x-1', description: 'Lorem', category: 'UNCATEGORIZED', categoryCustom: 'Viejo' }),
+    entry({ id: 'x-2', description: 'Lorem', category: 'UNCATEGORIZED' }),
+  ];
+
+  it('skips the row that keeps text when the rule is OTHER', () => {
+    const legacy = withTags({ nameRules: { [nameKey('Lorem')]: 'OTHER' } });
+    expect(plan(rows(), legacy)).toEqual([{ entryId: 'x-2', categoryId: 'OTHER' }]);
+  });
+
+  it('still plans both rows for any other code', () => {
+    const legacy = withTags({ nameRules: { [nameKey('Lorem')]: 'GROCERIES' } });
+    expect(plan(rows(), legacy)).toEqual([
+      { entryId: 'x-1', categoryId: 'GROCERIES' },
+      { entryId: 'x-2', categoryId: 'GROCERIES' },
+    ]);
+  });
+});
