@@ -5,8 +5,11 @@ import { parseEnv } from 'node:util';
 import { nowMs } from '../shared/clock.ts';
 import { snapshotSchema } from '../shared/snapshot.ts';
 
-// Deployed lock-down matrix (405, 400, 400, 403, 200 twice). The share token is the only secret
-// involved: it is never logged, and neither is any URL that contains it.
+// Deployed lock-down matrix: read cases (400, 400, 403, 200 twice) plus write-gate cases (405, 415,
+// 400, 400, 403, 404). No case ever sends a write that passes every gate: each write case is refused
+// before Tricount is called, and the one that gets past the allowlist uses an entry id that cannot
+// exist, so a PUT never reaches Tricount. The share token is the only secret involved: it is never
+// logged, neither is any request body, nor any URL that contains the token.
 
 type SmokeOptions = {
   baseUrl: string;
@@ -18,8 +21,10 @@ type SmokeOptions = {
 
 type Case = {
   name: string;
-  method: 'GET' | 'PUT';
+  method: 'GET' | 'PUT' | 'POST';
   query: string;
+  headers?: Record<string, string>;
+  body?: string;
   expectStatus?: number;
   expectCode?: string;
 };
@@ -32,6 +37,32 @@ export async function runSmoke(opts: SmokeOptions): Promise<boolean> {
     method: 'GET',
     query: `?token=${token}`,
     ...(opts.expectCode === undefined ? { expectStatus: 200 } : { expectCode: opts.expectCode }),
+  });
+
+  // A schema-shaped write aimed at an entry id that cannot exist. Variants below break one gate each.
+  const NO_SUCH_ENTRY = 'smoke-no-such-entry';
+  const writeBody = (overrides: Record<string, unknown> = {}) =>
+    JSON.stringify({
+      token,
+      entryId: NO_SUCH_ENTRY,
+      category: 'GROCERIES',
+      categoryCustom: '',
+      ...overrides,
+    });
+  const JSON_HEADERS = { 'Content-Type': 'application/json' };
+  const postCase = (
+    name: string,
+    expectStatus: number,
+    expectCode: string,
+    init: Partial<Case>,
+  ) => ({
+    name,
+    method: 'POST' as const,
+    query: '',
+    headers: JSON_HEADERS,
+    expectStatus,
+    expectCode,
+    ...init,
   });
 
   const cases: Case[] = [
@@ -65,6 +96,27 @@ export async function runSmoke(opts: SmokeOptions): Promise<boolean> {
     },
     tokenCase('allowlisted token (1st)'),
     tokenCase('allowlisted token (2nd)'),
+    postCase('POST text/plain', 415, 'UNSUPPORTED_MEDIA_TYPE', {
+      headers: { 'Content-Type': 'text/plain' },
+      body: writeBody(),
+    }),
+    postCase('POST empty body', 400, 'INVALID_REQUEST', { body: '' }),
+    postCase('POST extra field', 400, 'INVALID_REQUEST', { body: writeBody({ amount: 1 }) }),
+    postCase('POST non-allowlisted token', 403, 'TOKEN_NOT_ALLOWED', {
+      body: writeBody({ token: 'tZZZZZZZZZZZZ' }),
+    }),
+    // The only write case that calls Tricount (to resolve the entry), so with --expect it shares the
+    // read cases' outcome (for example the outdated-client code) instead of a 404.
+    opts.expectCode === undefined
+      ? postCase('POST unknown entry', 404, 'ENTRY_NOT_FOUND', { body: writeBody() })
+      : {
+          name: 'POST unknown entry',
+          method: 'POST',
+          query: '',
+          headers: JSON_HEADERS,
+          body: writeBody(),
+          expectCode: opts.expectCode,
+        },
   ];
 
   let allPassed = true;
@@ -76,6 +128,8 @@ export async function runSmoke(opts: SmokeOptions): Promise<boolean> {
     try {
       const response = await opts.fetch(`${endpoint}${testCase.query}`, {
         method: testCase.method,
+        ...(testCase.headers === undefined ? {} : { headers: testCase.headers }),
+        ...(testCase.body === undefined ? {} : { body: testCase.body }),
       });
       statusText = String(response.status);
       const text = await response.text();
