@@ -78,6 +78,32 @@ describe('what the store writes loads back (WR-03)', () => {
   );
 });
 
+describe('the store writes the trimmed label it validated', () => {
+  const label40 = 'a'.repeat(40);
+  const id = 'cus:00000000-0000-4000-8000-000000000002';
+
+  it('creates a 40-character label with a trailing space and loads it back', async () => {
+    useTagsStore
+      .getState()
+      .createCategory('tTRIM00001', { id, label: `${label40} `, color: paletteFor('a') });
+    await useTagsStore.persist.rehydrate();
+    expect(useTagsStore.getState().quarantine).toEqual({});
+    expect(useTagsStore.getState().byToken.tTRIM00001?.customCategories[0]?.label).toBe(label40);
+  });
+
+  it('renames to a 40-character label with a leading space and loads it back', async () => {
+    useTagsStore
+      .getState()
+      .createCategory('tTRIM00001', { id, label: 'Plantas', color: paletteFor('plantas') });
+    useTagsStore
+      .getState()
+      .updateCategory('tTRIM00001', id, { label: ` ${label40}`, color: paletteFor('plantas') });
+    await useTagsStore.persist.rehydrate();
+    expect(useTagsStore.getState().quarantine).toEqual({});
+    expect(useTagsStore.getState().byToken.tTRIM00001?.customCategories[0]?.label).toBe(label40);
+  });
+});
+
 describe('stored version 1 loads on version 2 (D-22)', () => {
   it('rehydrates the version-1 fixture with the codes and writes the blob back at version 2', async () => {
     localStorage.setItem('eb:tags', JSON.stringify(tagsV1));

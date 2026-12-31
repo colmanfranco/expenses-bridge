@@ -168,7 +168,12 @@ export const useTagsStore = create<TagsState>()(
         set((s) => {
           const current = tagsFor(s.byToken, token);
           if (validateCategoryLabel(category.label, current.customCategories) !== null) return s;
-          return { byToken: { ...s.byToken, [token]: createCategory(current, category) } };
+          return {
+            byToken: {
+              ...s.byToken,
+              [token]: createCategory(current, { ...category, label: category.label.trim() }),
+            },
+          };
         }),
       // One `set`: the moved rules, the moved exceptions and the removed category are persisted
       // together, so a reload never sees a half-applied delete (CAT-08).
@@ -186,7 +191,10 @@ export const useTagsStore = create<TagsState>()(
           const current = tagsFor(s.byToken, token);
           if (validateCategoryLabel(patch.label, current.customCategories, id) !== null) return s;
           return {
-            byToken: { ...s.byToken, [token]: updateCategory(current, id, patch) },
+            byToken: {
+              ...s.byToken,
+              [token]: updateCategory(current, id, { ...patch, label: patch.label.trim() }),
+            },
           };
         }),
       // After the one-time push (D-06): one `set` empties this token's rules and exceptions and keeps
