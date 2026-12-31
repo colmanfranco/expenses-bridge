@@ -425,8 +425,11 @@ describe('a category filter whose category was deleted (WR-02)', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Filtros' }));
     await user.selectOptions(screen.getByLabelText('Categoría'), 'Plantas');
+    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
     expect(screen.getByRole('button', { name: 'Filtros (1)' })).toBeInTheDocument();
     expect(screen.queryAllByText('Ipsum')).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: 'Filtros (1)' }));
+    expect(screen.getByLabelText('Categoría')).toHaveValue(CUSTOM_ID);
 
     // The Categorías screen deletes the category while the filter is still set.
     act(() => useTagsStore.getState().deleteCategory(TOKEN, CUSTOM_ID, 'none'));

@@ -156,6 +156,7 @@ export const es = {
   rowsSummary: (n: number, total: string) =>
     n === 1 ? `1 movimiento · ${total}` : `${n} movimientos · ${total}`,
   clearFilters: 'Limpiar filtros',
+  applyFilters: 'Aplicar',
   filtersButton: (n: number) => (n === 0 ? 'Filtros' : `Filtros (${n})`),
   filterCategory: 'Categoría',
   filterPeriod: 'Período',

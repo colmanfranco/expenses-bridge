@@ -8,7 +8,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
 import { EMPTY_FILTERS } from '../../domain/filter.ts';
@@ -208,15 +208,17 @@ describe('filter panel (EXP-02)', () => {
     const all = screen.getAllByRole('listitem').length;
     await user.click(screen.getByRole('button', { name: 'Filtros' }));
     await user.selectOptions(screen.getByLabelText('Categoría'), 'GROCERIES');
+    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
 
     expect(screen.getByRole('button', { name: 'Filtros (1)' })).toBeInTheDocument();
     expect(screen.getByText(/^\d+ movimientos? · /)).toBeInTheDocument();
     expect(screen.getAllByRole('listitem').length).toBeLessThan(all);
 
     await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
-    expect(screen.getByLabelText('Categoría')).toHaveValue('');
     expect(screen.getByRole('button', { name: 'Filtros' })).toBeInTheDocument();
     expect(screen.getAllByRole('listitem')).toHaveLength(all);
+    await user.click(screen.getByRole('button', { name: 'Filtros' }));
+    expect(screen.getByLabelText('Categoría')).toHaveValue('');
   });
 
   it('filters by period and by category', async () => {
@@ -225,20 +227,27 @@ describe('filter panel (EXP-02)', () => {
     await user.click(screen.getByRole('button', { name: 'Filtros' }));
     fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-11-01' } });
     fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2026-11-30' } });
+    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
     const items = screen.getAllByRole('listitem');
     expect(items).toHaveLength(1);
     expect(within(items[0] as HTMLElement).getAllByText('Supermercado')[0]).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Filtros (1)' })).toBeInTheDocument();
 
+    await user.click(screen.getByRole('button', { name: 'Filtros (1)' }));
     fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '' } });
     fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '' } });
+    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
     expect(screen.getAllByRole('listitem').length).toBeGreaterThan(1);
     expect(screen.getByRole('button', { name: 'Filtros' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Filtros' }));
     await user.selectOptions(screen.getByLabelText('Categoría'), 'GROCERIES');
+    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Filtros (1)' })).toBeInTheDocument();
 
+    await user.click(screen.getByRole('button', { name: 'Filtros (1)' }));
     await user.selectOptions(screen.getByLabelText('Categoría'), 'Sin categoría');
+    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
     for (const item of screen.getAllByRole('listitem')) {
       expect(item.textContent).not.toContain('Nómina compartida');
       expect(item.textContent).not.toContain('Liquidación');
@@ -253,9 +262,10 @@ describe('period range and search row (quick 261231-qjx)', () => {
     await user.click(screen.getByRole('button', { name: 'Filtros' }));
     fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-12-01' } });
     fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2026-11-01' } });
-    expect(screen.getByText('Nada coincide con tu búsqueda')).toBeInTheDocument();
     expect(screen.getByLabelText('Hasta')).toHaveAttribute('min', '2026-12-01');
     expect(screen.getByLabelText('Desde')).toHaveAttribute('max', '2026-11-01');
+    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
+    expect(screen.getByText('Nada coincide con tu búsqueda')).toBeInTheDocument();
   });
 
   it('puts a decorative magnifier inside the search box without changing its name', () => {
@@ -308,5 +318,149 @@ describe('showPeriod={false}', () => {
     expect(screen.queryByLabelText('Desde')).toBeNull();
     const panel = screen.getByLabelText('Categoría').closest('div.grid');
     expect(panel).toHaveClass('sm:grid-cols-2');
+  });
+});
+
+describe('draft filters and Aplicar (quick 261231-scp)', () => {
+  const searchbox = () => screen.getByRole('searchbox', { name: 'Buscar por nombre' });
+
+  it('does not change the list before Aplicar, then applies, closes and focuses the toggle', async () => {
+    const user = userEvent.setup();
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
+    const all = screen.getAllByRole('listitem').length;
+    await user.click(screen.getByRole('button', { name: 'Filtros' }));
+    await user.selectOptions(screen.getByLabelText('Categoría'), 'GROCERIES');
+    expect(screen.getAllByRole('listitem')).toHaveLength(all);
+    expect(screen.getByRole('button', { name: 'Filtros' })).toBeInTheDocument();
+    expect(screen.queryByText(/movimientos? · /)).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
+    expect(screen.getAllByRole('listitem').length).toBeLessThan(all);
+    const toggle = screen.getByRole('button', { name: 'Filtros (1)' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByLabelText('Categoría')).toBeNull();
+    expect(toggle).toHaveFocus();
+  });
+
+  it('discards the draft when the panel is closed with the toggle', async () => {
+    const user = userEvent.setup();
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
+    const all = screen.getAllByRole('listitem').length;
+    await user.click(screen.getByRole('button', { name: 'Filtros' }));
+    await user.selectOptions(screen.getByLabelText('Categoría'), 'GROCERIES');
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-11-01' } });
+    await user.click(screen.getByRole('button', { name: 'Filtros' }));
+    expect(screen.getByRole('button', { name: 'Filtros' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(screen.getAllByRole('listitem')).toHaveLength(all);
+
+    await user.click(screen.getByRole('button', { name: 'Filtros' }));
+    expect(screen.getByLabelText('Categoría')).toHaveValue('');
+    expect(screen.getByLabelText('Desde')).toHaveValue('');
+  });
+
+  it('seeds a reopened panel from the applied filters', async () => {
+    const user = userEvent.setup();
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
+    await user.click(screen.getByRole('button', { name: 'Filtros' }));
+    await user.selectOptions(screen.getByLabelText('Categoría'), 'GROCERIES');
+    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
+    await user.click(screen.getByRole('button', { name: 'Filtros (1)' }));
+    expect(screen.getByLabelText('Categoría')).toHaveValue('GROCERIES');
+  });
+
+  it('does not bring cleared filters back when Limpiar filtros is pressed with the panel open', async () => {
+    const user = userEvent.setup();
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
+    const all = screen.getAllByRole('listitem').length;
+    await user.click(screen.getByRole('button', { name: 'Filtros' }));
+    await user.selectOptions(screen.getByLabelText('Categoría'), 'GROCERIES');
+    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
+    await user.click(screen.getByRole('button', { name: 'Filtros (1)' }));
+    await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
+    expect(screen.getByLabelText('Categoría')).toHaveValue('');
+    expect(screen.getAllByRole('listitem')).toHaveLength(all);
+    expect(screen.getByRole('button', { name: 'Filtros' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
+    expect(screen.getAllByRole('listitem')).toHaveLength(all);
+    expect(screen.getByRole('button', { name: 'Filtros' })).toBeInTheDocument();
+  });
+
+  it('does not bring cleared filters back when the empty-state Limpiar filtros is pressed with the panel open', async () => {
+    const user = userEvent.setup();
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
+    await user.click(screen.getByRole('button', { name: 'Filtros' }));
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-12-01' } });
+    fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2026-11-01' } });
+    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
+    expect(screen.getByText('Nada coincide con tu búsqueda')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Filtros (1)' }));
+    const clear = screen.getAllByRole('button', { name: 'Limpiar filtros' });
+    await user.click(clear[clear.length - 1] as HTMLElement);
+    expect(screen.getByLabelText('Desde')).toHaveValue('');
+    expect(screen.getByLabelText('Hasta')).toHaveValue('');
+    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
+    expect(screen.getAllByRole('listitem').length).toBeGreaterThan(1);
+    expect(screen.getByRole('button', { name: 'Filtros' })).toBeInTheDocument();
+  });
+
+  it('keeps pending panel edits while the search is live and calls onChange once on Aplicar', async () => {
+    const user = userEvent.setup();
+    const spy = vi.fn();
+    const { rerender } = render(
+      <FilterBar filters={EMPTY_FILTERS} onChange={spy} custom={[]} summary={null} />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Filtros' }));
+    await user.selectOptions(screen.getByLabelText('Categoría'), 'GROCERIES');
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-11-01' } });
+    expect(spy).not.toHaveBeenCalled();
+
+    rerender(
+      <FilterBar
+        filters={{ ...EMPTY_FILTERS, query: 'alq' }}
+        onChange={spy}
+        custom={[]}
+        summary={null}
+      />,
+    );
+    expect(screen.getByLabelText('Categoría')).toHaveValue('GROCERIES');
+    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledWith({
+      query: 'alq',
+      categoryId: 'GROCERIES',
+      period: { from: '2026-11-01', to: null },
+    });
+    expect(screen.queryByLabelText('Categoría')).toBeNull();
+  });
+
+  it('filters on every keystroke of the search while panel edits are pending', async () => {
+    const user = userEvent.setup();
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
+    await user.click(screen.getByRole('button', { name: 'Filtros' }));
+    await user.selectOptions(screen.getByLabelText('Categoría'), 'GROCERIES');
+    await user.type(searchbox(), 'alq');
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    expect(screen.getByLabelText('Categoría')).toHaveValue('GROCERIES');
+  });
+
+  it('gives Aplicar a full-width primary look with hover, pressed and focus states', async () => {
+    const user = userEvent.setup();
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
+    await user.click(screen.getByRole('button', { name: 'Filtros' }));
+    expect(screen.getByRole('button', { name: 'Aplicar' })).toHaveClass(
+      'min-h-11',
+      'w-full',
+      'bg-black',
+      'text-white',
+      'cursor-pointer',
+      'hover:bg-gray-800',
+      'active:bg-gray-700',
+      'focus-visible:outline-2',
+    );
   });
 });
