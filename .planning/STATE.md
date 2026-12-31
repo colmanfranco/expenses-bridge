@@ -4,10 +4,10 @@ current_phase: 3
 current_phase_name: Spending Insights
 status: planning
 stopped_at: Phase 3 context gathered
-last_updated: "2026-12-31T18:26:40.683Z"
+last_updated: "2026-12-31T19:05:08.367Z"
 last_activity: 2026-12-31
 last_activity_desc: Phase 02 complete, transitioned to Phase 3
-state_head: 9b26de505654b07f8f8da31d07cc92d9b2601bb0
+state_head: a9bfb7d3f50b61adbc237d5282c5a09e5b14e448
 progress:
   total_phases: 5
   completed_phases: 3
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-31)
 Phase: 3 — Spending Insights
 Plan: Not started
 Status: Ready to plan
-Last activity: 2026-12-31 - Completed quick task 261231-qjx: Gastos UI cleanup (tag pills, date-only sort, search row, Desde/Hasta range, sheet transition, pill hover)
+Last activity: 2026-12-31 - Completed quick task 261231-rlg: Gastos filter polish and bottom-anchored sheet
 
 Progress: [██████░░░░] 60%
 
@@ -197,6 +197,7 @@ None yet.
 | 7 | Icon-only Actualizar on phones; title row stays one line | 2026-12-30 | 07b0c40 | — |
 | 8 | Update time + Actualizar moved to the Volver row; title full width | 2026-12-30 | 0756c7a | — |
 | 261231-qjx | Gastos UI cleanup: tag pills, date-only sort, search row, Desde/Hasta range, sheet transition, pill hover | 2026-12-31 | ea19d35 | [261231-qjx-gastos-screen-ui-cleanup-tag-pills-date-](./quick/261231-qjx-gastos-screen-ui-cleanup-tag-pills-date-/) |
+| 261231-rlg | Gastos filter polish: Desde/Hasta captions in boxes, Pagó filter dropped, button hover states, bottom-anchored sheet | 2026-12-31 | a9bfb7d | [261231-rlg-gastos-filter-polish-date-helper-text-in](./quick/261231-rlg-gastos-filter-polish-date-helper-text-in/) |
 
 ### Roadmap Evolution
 
