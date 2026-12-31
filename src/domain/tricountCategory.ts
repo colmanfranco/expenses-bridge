@@ -1,6 +1,21 @@
 import type { WRITABLE_CATEGORIES } from '../../shared/categoryWrite.ts';
-import { UNCATEGORIZED_ID } from './categories.ts';
-import { TRICOUNT_MAP } from './categorize.ts';
+import {
+  type Category,
+  PALETTE_IDS,
+  type PaletteId,
+  PREDEFINED_CATEGORIES,
+  UNCATEGORIZED_ID,
+  UNCATEGORIZED_LABEL,
+} from './categories.ts';
+import {
+  type CategorizedRow,
+  categorizeRows,
+  showsCustomText,
+  TRICOUNT_MAP,
+} from './categorize.ts';
+import { fnv1a } from './hash.ts';
+import { labelKey } from './names.ts';
+import type { LedgerRow } from './normalize.ts';
 
 // The write mapping, the exact inverse of the read mapping (D-09, D-10). Derived from TRICOUNT_MAP
 // and never retyped, so the two cannot drift: a category id that has a Tricount type is written as
@@ -23,4 +38,85 @@ export function toTricount(categoryId: string, label: string): TricountCategory 
     return { category: ENUM_BY_ID[categoryId] as TricountCategory['category'], categoryCustom: '' };
   }
   return { category: 'OTHER', categoryCustom: label.trim() };
+}
+
+// The color of a custom category comes from its label alone (D-12), so both phones show the same one
+// whoever created the category and whatever color was stored for it.
+export function paletteFor(key: string): PaletteId {
+  return PALETTE_IDS[fnv1a(key) % PALETTE_IDS.length] as PaletteId;
+}
+
+const collator = new Intl.Collator('es');
+
+// The custom categories Tricount itself holds (D-11, RESEARCH Pitfall 9): the custom text of every
+// expense whose category the Tricount app shows as text (`showsCustomText`), so text the partner
+// typed there is a category here, and leftover text under a built-in type or Sin categoría is not.
+// Text that is a predefined label or 'Sin categoría' belongs to that category, and text with no letter
+// or digit has nothing to compare by. Texts that differ only in case, accents, spaces or emoji are one
+// category (grouped by labelKey); its label is the most frequent text, then the newest, then the
+// smaller one by code point, so both phones show the same label whatever the row order. Ids are
+// `cus:` + the key and live in memory only: recomputed on every render, never stored.
+export function deriveCustomCategories(rows: readonly LedgerRow[]): Category[] {
+  const reserved = new Set(
+    [UNCATEGORIZED_LABEL, ...PREDEFINED_CATEGORIES.map((category) => category.label)].map(labelKey),
+  );
+  type Text = { count: number; newest: string };
+  const groups = new Map<string, Map<string, Text>>();
+  for (const row of rows) {
+    if (row.kind !== 'expense' || !showsCustomText(row.tricount.standard)) continue;
+    const text = row.tricount.custom.trim();
+    const key = labelKey(text);
+    if (key === '' || reserved.has(key)) continue;
+    const texts = groups.get(key) ?? new Map<string, Text>();
+    const seen = texts.get(text) ?? { count: 0, newest: row.sortKey };
+    seen.count += 1;
+    if (row.sortKey > seen.newest) seen.newest = row.sortKey;
+    texts.set(text, seen);
+    groups.set(key, texts);
+  }
+  const derived: Category[] = [];
+  for (const [key, texts] of groups) {
+    let label = '';
+    let best: Text | null = null;
+    for (const [text, seen] of texts) {
+      if (
+        best === null ||
+        seen.count > best.count ||
+        (seen.count === best.count &&
+          (seen.newest > best.newest || (seen.newest === best.newest && text < label)))
+      ) {
+        label = text;
+        best = seen;
+      }
+    }
+    derived.push({ id: `cus:${key}`, label, color: paletteFor(key) });
+  }
+  return derived.sort((a, b) => collator.compare(a.label, b.label));
+}
+
+// The derived list, then the categories only this device knows (created and not used by any expense
+// yet, D-11): a local one whose label is already derived is the same category and is hidden. Every
+// color is the label's, so a category made here shows the color the derived one will have (D-12).
+export function mergeCustomCategories(
+  derived: readonly Category[],
+  local: readonly Category[],
+): Category[] {
+  const derivedKeys = new Set(derived.map((category) => labelKey(category.label)));
+  return [
+    ...derived,
+    ...local
+      .filter((category) => !derivedKeys.has(labelKey(category.label)))
+      .map((category) => ({ ...category, color: paletteFor(labelKey(category.label)) })),
+  ];
+}
+
+// Categorizes rows with the custom list Tricount's own text yields plus the device-only categories.
+// For a fresh snapshot the derived list is recomputed from it.
+export function categorizeWithDerived(
+  rows: readonly LedgerRow[],
+  local: readonly Category[],
+): CategorizedRow[] {
+  return categorizeRows(rows, {
+    customCategories: mergeCustomCategories(deriveCustomCategories(rows), local),
+  });
 }

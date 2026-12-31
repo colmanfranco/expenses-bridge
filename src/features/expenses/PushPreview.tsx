@@ -1,10 +1,10 @@
 import { useId, useMemo, useState } from 'react';
 import { allCategories, categoryById } from '../../domain/categories.ts';
-import { type CategorizedRow, categorizeRows } from '../../domain/categorize.ts';
+import type { CategorizedRow } from '../../domain/categorize.ts';
 import { normalize } from '../../domain/normalize.ts';
 import { planPush } from '../../domain/pushPlan.ts';
 import type { TagsData } from '../../domain/tags.ts';
-import { toTricount } from '../../domain/tricountCategory.ts';
+import { categorizeWithDerived, toTricount } from '../../domain/tricountCategory.ts';
 import { es } from '../../i18n/es.ts';
 import { useTagsStore } from '../../state/tagsStore.ts';
 import { Sheet } from '../../ui/Sheet.tsx';
@@ -48,14 +48,18 @@ export function PushPreview({
     startBulk({
       title: es.pushTitle,
       // A run starts from the snapshot it is given, so 'Reintentar' writes only what is still missing.
+      // The snapshot is categorized with the custom categories its own text yields, so text the
+      // partner typed in Tricount counts as a stored category and is never overwritten (D-06, D-11).
       plan: (snapshot) =>
-        planPush(categorizeRows(normalize(snapshot).rows, tags), tags).map((item) => ({
-          entryId: item.entryId,
-          ...toTricount(
-            item.categoryId,
-            categoryById(item.categoryId, tags.customCategories)?.label ?? '',
-          ),
-        })),
+        planPush(categorizeWithDerived(normalize(snapshot).rows, tags.customCategories), tags).map(
+          (item) => ({
+            entryId: item.entryId,
+            ...toTricount(
+              item.categoryId,
+              categoryById(item.categoryId, tags.customCategories)?.label ?? '',
+            ),
+          }),
+        ),
       onDone: (result) => {
         if (result.failed.length === 0 && result.stoppedBy === null) clearLegacyTags(token);
       },

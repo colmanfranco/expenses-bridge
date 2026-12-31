@@ -15,6 +15,7 @@ import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
 import { bulkTiming } from '../../data/bulkWrite.ts';
 import { MAX_CUSTOM_CATEGORIES } from '../../domain/categories.ts';
 import { type Ledger, normalize } from '../../domain/normalize.ts';
+import { paletteFor } from '../../domain/tricountCategory.ts';
 import { tagsFor, useTagsStore } from '../../state/tagsStore.ts';
 import { installTricountApi, renderApp } from '../../test-utils/tricountApi.tsx';
 import { ExpenseList } from '../expenses/ExpenseList.tsx';
@@ -134,46 +135,43 @@ describe('CategoryForm in the tagging sheet', () => {
     expect(within(dialog).getByText('Escribe un nombre para la categoría.')).toBeInTheDocument();
     expect(tagsFor(useTagsStore.getState().byToken, TOKEN).customCategories).toEqual([]);
 
-    await user.type(input, 'Mascotas');
+    await user.type(input, 'Plantas');
     await user.click(within(dialog).getByRole('radio', { name: 'Índigo' }));
     await user.click(within(dialog).getByRole('button', { name: 'Crear y asignar categoría' }));
 
     expect(screen.queryByRole('dialog')).toBeNull();
-    const pill = within(rowNamed('Alquiler')).getByText('Mascotas').parentElement as HTMLElement;
-    expect(pill).toHaveAttribute('data-cat', 'indigo');
+    const pill = within(rowNamed('Alquiler')).getByText('Plantas').parentElement as HTMLElement;
+    // A category's color is its label's, wherever it was made (D-12): the picked one is not shown.
+    expect(pill).toHaveAttribute('data-cat', paletteFor('plantas'));
     const stored = tagsFor(useTagsStore.getState().byToken, TOKEN);
     expect(stored.customCategories).toHaveLength(1);
     const created = stored.customCategories[0];
-    expect(created).toMatchObject({ label: 'Mascotas', color: 'indigo' });
+    expect(created).toMatchObject({ label: 'Plantas', color: 'indigo' });
     expect(created?.id).toMatch(/^cus:[0-9a-f-]{36}$/);
     // Todos writes the category to the expense in Tricount and stores no name rule (D-01).
     expect(stored.nameRules).toEqual({});
     await waitFor(() =>
-      expect(api.puts).toEqual([
-        { entryId: 'e-02', category: 'OTHER', categoryCustom: 'Mascotas' },
-      ]),
+      expect(api.puts).toEqual([{ entryId: 'e-02', category: 'OTHER', categoryCustom: 'Plantas' }]),
     );
 
-    // Tricount's custom text 'Mascotas 🐶' now matches the live label: the entry reads as confirmed and
-    // stays editable (D-04, D-07).
+    // The expense Tricount already holds as 'Mascotas 🐶' keeps its own derived category, untouched.
     const written = rowNamed('Con adjunto');
-    expect(within(written).getByText('Mascotas')).toBeInTheDocument();
     expect(
       within(written).getByRole('button', {
-        name: 'Mascotas, confirmada. Cambiar categoría de Con adjunto',
+        name: 'Mascotas 🐶, confirmada. Cambiar categoría de Con adjunto',
       }),
     ).toBeInTheDocument();
     expect(screen.queryByText('desde Tricount')).toBeNull();
 
-    // Offered next time, after the predefined ones (another row opens it).
+    // Offered next time, after the predefined ones (another row opens it): the derived categories
+    // are Tricount's, the device-only list adds what no expense uses yet, so 'Plantas' is one now.
     await user.click(pillOf(rowNamed('Café')));
     const reopened = screen.getByRole('dialog');
     const labels = within(reopened)
       .getAllByRole('button')
       .filter((button) => button.hasAttribute('aria-pressed'))
       .map((button) => button.textContent);
-    expect(labels.at(-1)).toBe('Mascotas');
-    expect(labels.at(-2)).toBe('Otros');
+    expect(labels.slice(-3)).toEqual(['Otros', 'Mascotas 🐶', 'Plantas']);
 
     // Survives a reload.
     await useTagsStore.persist.rehydrate();
@@ -278,7 +276,7 @@ describe('CategoryForm validation and scope', () => {
     let dialog = await openNewCategoryForm(user, 'Alquiler');
     await user.type(
       within(dialog).getByRole('textbox', { name: 'Nombre de la categoría' }),
-      'Mascotas',
+      'Plantas',
     );
     await submit(user, dialog);
     expect(customCount()).toBe(1);
@@ -288,7 +286,7 @@ describe('CategoryForm validation and scope', () => {
     dialog = await openNewCategoryForm(user, 'Café');
     await user.type(
       within(dialog).getByRole('textbox', { name: 'Nombre de la categoría' }),
-      'Mascotas',
+      'Plantas',
     );
     await submit(user, dialog);
     expect(within(dialog).getByText('Ya existe una categoría con ese nombre.')).toBeInTheDocument();

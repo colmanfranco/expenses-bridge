@@ -7,6 +7,7 @@ import {
 } from '../../domain/categories.ts';
 import { categorizeRows, categoryUsage } from '../../domain/categorize.ts';
 import type { Ledger } from '../../domain/normalize.ts';
+import { deriveCustomCategories, mergeCustomCategories } from '../../domain/tricountCategory.ts';
 import { es } from '../../i18n/es.ts';
 import { useTags, useTagsStore } from '../../state/tagsStore.ts';
 import { Sheet } from '../../ui/Sheet.tsx';
@@ -15,7 +16,7 @@ import { CategoryForm } from './CategoryForm.tsx';
 // Where the expenses of a custom category go when it is deleted (CAT-08). Mounted only while the
 // dialog is open, so the target starts at 'Sin categoría' (D-16) each time. Nothing is written
 // until 'Eliminar categoría'; keep, Escape and the backdrop only close it.
-function DeleteDialog({
+export function DeleteDialog({
   category,
   custom,
   count,
@@ -102,10 +103,20 @@ export function CategoriesScreen({
   const [creating, setCreating] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const deleting = tags.customCategories.find((category) => category.id === deletingId) ?? null;
+  // Tricount's own custom text first, then the categories only this device knows (D-11).
+  const custom = useMemo(
+    () => mergeCustomCategories(deriveCustomCategories(ledger.rows), tags.customCategories),
+    [ledger.rows, tags.customCategories],
+  );
+  // Editar and Eliminar act on the stored categories only; derived ones get them in 02.1-13.
+  const stored = useMemo(
+    () => new Set(tags.customCategories.map((category) => category.id)),
+    [tags.customCategories],
+  );
+  const deleting = custom.find((category) => category.id === deletingId) ?? null;
   const usage = useMemo(
-    () => categoryUsage(categorizeRows(ledger.rows, tags)),
-    [ledger.rows, tags],
+    () => categoryUsage(categorizeRows(ledger.rows, { customCategories: custom })),
+    [ledger.rows, custom],
   );
 
   function row(category: Category, manage = false) {
@@ -115,7 +126,7 @@ export function CategoriesScreen({
         <li key={category.id} className="py-3">
           <CategoryForm
             initial={category}
-            custom={tags.customCategories}
+            custom={custom}
             exceptId={category.id}
             submitLabel={es.saveCategory}
             cancelLabel={es.discardChanges}
@@ -141,7 +152,7 @@ export function CategoriesScreen({
             {es.usage(usage.get(category.id) ?? 0)}
           </span>
         </div>
-        {manage && (
+        {manage && stored.has(category.id) && (
           <div className="mt-1 flex justify-end">
             <button
               type="button"
@@ -169,7 +180,7 @@ export function CategoriesScreen({
     <Sheet title={es.categoriesTitle} variant="full" onClose={onClose}>
       {creating ? (
         <CategoryForm
-          custom={tags.customCategories}
+          custom={custom}
           submitLabel={es.createCategory}
           cancelLabel={es.dontCreate}
           onSubmit={(label, color) => {
@@ -198,11 +209,11 @@ export function CategoriesScreen({
           </section>
           <section className="space-y-1">
             <h3 className="text-lg font-semibold">{es.customSection}</h3>
-            {tags.customCategories.length === 0 ? (
+            {custom.length === 0 ? (
               <p className="text-sm text-gray-600">{es.noCustom}</p>
             ) : (
               <ul className="divide-y divide-gray-200">
-                {tags.customCategories.map((category) => row(category, true))}
+                {custom.map((category) => row(category, true))}
               </ul>
             )}
           </section>
@@ -211,7 +222,7 @@ export function CategoriesScreen({
       {deleting !== null && (
         <DeleteDialog
           category={deleting}
-          custom={tags.customCategories}
+          custom={custom}
           count={usage.get(deleting.id) ?? 0}
           onConfirm={(targetId) => {
             deleteCategory(token, deleting.id, targetId);

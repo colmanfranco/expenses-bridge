@@ -3,12 +3,12 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
-import { PREDEFINED_CATEGORIES } from '../../domain/categories.ts';
+import { type Category, PALETTE_IDS, PREDEFINED_CATEGORIES } from '../../domain/categories.ts';
 import { type Ledger, normalize } from '../../domain/normalize.ts';
 import { paletteFor } from '../../domain/tricountCategory.ts';
 import { useTagsStore } from '../../state/tagsStore.ts';
 import { installTricountApi, renderApp } from '../../test-utils/tricountApi.tsx';
-import { CategoriesScreen } from './CategoriesScreen.tsx';
+import { CategoriesScreen, DeleteDialog } from './CategoriesScreen.tsx';
 
 const TOKEN = 'tSYNTH12345';
 const snapshot = snapshotSchema.parse(syntheticSnapshot);
@@ -25,10 +25,14 @@ function ledgerWith(stored: Record<string, { category: string; categoryCustom?: 
   });
 }
 
-// Alquiler, Café and the entry that already carries the text 'Mascotas 🐶': three expenses of Mascotas.
-const MASCOTAS_ROWS = {
-  'e-02': { category: 'OTHER', categoryCustom: 'Mascotas' },
-  'e-12': { category: 'OTHER', categoryCustom: 'Mascotas' },
+// The synthetic ledger without the one text Tricount holds ('Mascotas 🐶'): no derived category, so a
+// category made on this device stays the only custom one.
+const plainLedger = ledgerWith({ 'e-11': { category: 'UNCATEGORIZED' } });
+
+const PLANTAS: Category = {
+  id: 'cus:00000000-0000-0000-0000-0000000000aa',
+  label: 'Plantas',
+  color: 'teal',
 };
 
 beforeEach(() => {
@@ -82,7 +86,7 @@ describe('CategoriesScreen', () => {
   });
 
   it('shows the empty message while there are no custom categories', () => {
-    renderScreen();
+    renderScreen(plainLedger);
     expect(
       within(section('Personalizadas')).getByText(
         'Aún no tienes categorías personalizadas. Crea una para agrupar los gastos a tu manera.',
@@ -142,44 +146,34 @@ describe('CategoriesScreen', () => {
   });
 
   describe('deleting a custom category (CAT-08)', () => {
-    function createMascotas(): string {
-      const id = 'cus:00000000-0000-0000-0000-0000000000aa';
-      useTagsStore.getState().createCategory(TOKEN, { id, label: 'Mascotas', color: 'teal' }, null);
-      return id;
-    }
-
-    it('counts, keeps on Mantener categoría, and deletes the category on confirm', async () => {
+    it('keeps on Mantener categoría, and deletes the category on confirm', async () => {
       const user = userEvent.setup();
-      const id = createMascotas();
-      renderScreen(ledgerWith(MASCOTAS_ROWS));
+      useTagsStore.getState().createCategory(TOKEN, PLANTAS, null);
+      renderScreen(plainLedger);
+      // A category only this device knows has no expense: a category an expense uses is derived from
+      // Tricount's text, and gets Editar and Eliminar in 02.1-13.
       expect(
-        within(section('Personalizadas')).getByText('Mascotas').closest('li'),
-      ).toHaveTextContent('3 movimientos');
+        within(section('Personalizadas')).getByText('Plantas').closest('li'),
+      ).toHaveTextContent('Sin movimientos');
 
-      await user.click(screen.getByRole('button', { name: 'Eliminar categoría «Mascotas»' }));
-      let dialog = screen.getByRole('dialog', { name: 'Eliminar «Mascotas»' });
-      expect(
-        within(dialog).getByText('3 movimientos usan esta categoría. Se moverán a:'),
-      ).toBeVisible();
-      const select = within(dialog).getByLabelText('Mover a');
-      expect(select).toHaveValue('none');
-      expect(within(select).getAllByRole('option')[0]).toHaveTextContent('Sin categoría');
-      expect(within(select).queryByRole('option', { name: 'Mascotas' })).not.toBeInTheDocument();
-
+      await user.click(screen.getByRole('button', { name: 'Eliminar categoría «Plantas»' }));
+      const dialog = screen.getByRole('dialog', { name: 'Eliminar «Plantas»' });
       const before = structuredClone(useTagsStore.getState().byToken[TOKEN]);
       await user.click(within(dialog).getByRole('button', { name: 'Mantener categoría' }));
-      expect(screen.queryByRole('dialog', { name: 'Eliminar «Mascotas»' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog', { name: 'Eliminar «Plantas»' })).not.toBeInTheDocument();
       expect(useTagsStore.getState().byToken[TOKEN]).toEqual(before);
 
-      await user.click(screen.getByRole('button', { name: 'Eliminar categoría «Mascotas»' }));
-      dialog = screen.getByRole('dialog', { name: 'Eliminar «Mascotas»' });
-      await user.selectOptions(within(dialog).getByLabelText('Mover a'), 'Hogar');
-      await user.click(within(dialog).getByRole('button', { name: 'Eliminar categoría' }));
+      await user.click(screen.getByRole('button', { name: 'Eliminar categoría «Plantas»' }));
+      await user.click(
+        within(screen.getByRole('dialog', { name: 'Eliminar «Plantas»' })).getByRole('button', {
+          name: 'Eliminar categoría',
+        }),
+      );
 
       // The confirm still deletes the local category only; 02.1-13 turns it into a Tricount rewrite.
       const stored = useTagsStore.getState().byToken[TOKEN];
-      expect(stored?.customCategories.some((c) => c.id === id)).toBe(false);
-      expect(screen.queryByRole('dialog', { name: 'Eliminar «Mascotas»' })).not.toBeInTheDocument();
+      expect(stored?.customCategories.some((c) => c.id === PLANTAS.id)).toBe(false);
+      expect(screen.queryByRole('dialog', { name: 'Eliminar «Plantas»' })).not.toBeInTheDocument();
       expect(
         within(section('Personalizadas')).getByText(/Aún no tienes categorías personalizadas/),
       ).toBeVisible();
@@ -187,40 +181,34 @@ describe('CategoriesScreen', () => {
   });
 
   describe('editing a custom category (CAT-07)', () => {
-    it('shows the form filled, and renames and recolors the category', async () => {
+    it("shows the form filled, and renames the category, whose color stays the label's (D-12)", async () => {
       const user = userEvent.setup();
-      const id = 'cus:00000000-0000-0000-0000-0000000000aa';
-      useTagsStore.getState().createCategory(TOKEN, { id, label: 'Mascotas', color: 'teal' }, null);
-      renderScreen(ledgerWith(MASCOTAS_ROWS));
+      useTagsStore.getState().createCategory(TOKEN, PLANTAS, null);
+      renderScreen(plainLedger);
       const custom = () => section('Personalizadas');
-      expect(within(custom()).getByText('Mascotas').closest('li')).toHaveTextContent(
-        '3 movimientos',
-      );
 
-      await user.click(screen.getByRole('button', { name: 'Editar categoría «Mascotas»' }));
-      expect(screen.getByLabelText('Nombre de la categoría')).toHaveValue('Mascotas');
-      expect(screen.getByRole('radio', { name: 'Verde azulado' })).toBeChecked();
+      await user.click(screen.getByRole('button', { name: 'Editar categoría «Plantas»' }));
+      expect(screen.getByLabelText('Nombre de la categoría')).toHaveValue('Plantas');
+      const radios = within(screen.getByRole('group', { name: 'Color' })).getAllByRole('radio');
+      // The form starts from the color shown, the label's own, not the one stored (teal).
+      expect(radios[PALETTE_IDS.indexOf(paletteFor('plantas'))]).toBeChecked();
       expect(screen.getByRole('button', { name: 'Descartar cambios' })).toBeVisible();
 
       await user.clear(screen.getByLabelText('Nombre de la categoría'));
       await user.type(screen.getByLabelText('Nombre de la categoría'), 'Animales');
-      await user.click(screen.getByRole('radio', { name: 'Rosa' }));
       await user.click(screen.getByRole('button', { name: 'Guardar nombre y color' }));
 
       const stored = useTagsStore.getState().byToken[TOKEN];
-      expect(stored?.customCategories).toEqual([{ id, label: 'Animales', color: 'pink' }]);
+      expect(stored?.customCategories.map((c) => c.label)).toEqual(['Animales']);
       const row = within(custom()).getByText('Animales').closest('li');
-      expect(row?.querySelector('[data-cat="pink"]')).not.toBeNull();
-      // Tricount still holds the old text 'Mascotas' on those expenses, so the renamed category
-      // matches none of them until the rename rewrites them there (D-13, 02.1-12 and 02.1-13).
+      expect(row?.querySelector(`[data-cat="${paletteFor('animales')}"]`)).not.toBeNull();
       expect(row).toHaveTextContent('Sin movimientos');
       expect(screen.queryByLabelText('Nombre de la categoría')).not.toBeInTheDocument();
     });
 
     it('refuses a taken name but accepts saving the unchanged label', async () => {
       const user = userEvent.setup();
-      const id = 'cus:00000000-0000-0000-0000-0000000000aa';
-      useTagsStore.getState().createCategory(TOKEN, { id, label: 'Plantas', color: 'teal' }, null);
+      useTagsStore.getState().createCategory(TOKEN, PLANTAS, null);
       renderScreen();
       await user.click(screen.getByRole('button', { name: 'Editar categoría «Plantas»' }));
       await user.clear(screen.getByLabelText('Nombre de la categoría'));
@@ -229,12 +217,18 @@ describe('CategoriesScreen', () => {
       expect(screen.getByText('Ya existe una categoría con ese nombre.')).toBeVisible();
       expect(useTagsStore.getState().byToken[TOKEN]?.customCategories[0]?.label).toBe('Plantas');
 
+      // A name Tricount already holds as custom text is taken too.
+      await user.clear(screen.getByLabelText('Nombre de la categoría'));
+      await user.type(screen.getByLabelText('Nombre de la categoría'), 'mascotas');
+      await user.click(screen.getByRole('button', { name: 'Guardar nombre y color' }));
+      expect(screen.getByText('Ya existe una categoría con ese nombre.')).toBeVisible();
+
       await user.clear(screen.getByLabelText('Nombre de la categoría'));
       await user.type(screen.getByLabelText('Nombre de la categoría'), 'Plantas');
       await user.click(screen.getByRole('button', { name: 'Guardar nombre y color' }));
       expect(screen.queryByLabelText('Nombre de la categoría')).not.toBeInTheDocument();
       expect(useTagsStore.getState().byToken[TOKEN]?.customCategories).toEqual([
-        { id, label: 'Plantas', color: 'teal' },
+        { ...PLANTAS, color: paletteFor('plantas') },
       ]);
     });
 
@@ -262,26 +256,57 @@ describe('CategoriesScreen', () => {
   });
 
   describe('delete dialog copy (CAT-08, D-04)', () => {
-    const id = 'cus:00000000-0000-0000-0000-0000000000aa';
-
     it('says no expense uses the category and shows no Mover a', async () => {
       const user = userEvent.setup();
-      useTagsStore.getState().createCategory(TOKEN, { id, label: 'Plantas', color: 'teal' }, null);
-      renderScreen();
+      useTagsStore.getState().createCategory(TOKEN, PLANTAS, null);
+      renderScreen(plainLedger);
       await user.click(screen.getByRole('button', { name: 'Eliminar categoría «Plantas»' }));
       const dialog = screen.getByRole('dialog', { name: 'Eliminar «Plantas»' });
       expect(within(dialog).getByText('Ningún movimiento usa esta categoría.')).toBeVisible();
       expect(within(dialog).queryByLabelText('Mover a')).not.toBeInTheDocument();
     });
+  });
 
-    it('uses the singular copy for one expense, counted from its Tricount text', async () => {
+  // The dialog is rendered directly: until 02.1-13 gives derived categories Editar and Eliminar, no
+  // category an expense uses can be deleted from the screen.
+  describe('Mover a in the delete dialog (CAT-08)', () => {
+    const MASCOTAS = { id: 'cus:mascotas', label: 'Mascotas', color: 'teal' } as const;
+
+    function renderDialog(count: number, onConfirm: (id: string) => void = () => {}) {
+      return render(
+        <DeleteDialog
+          category={MASCOTAS}
+          custom={[MASCOTAS]}
+          count={count}
+          onConfirm={onConfirm}
+          onClose={() => {}}
+        />,
+      );
+    }
+
+    it('counts, offers Sin categoría first, never the deleted category, and confirms the target', async () => {
       const user = userEvent.setup();
-      useTagsStore.getState().createCategory(TOKEN, { id, label: 'Mascotas', color: 'teal' }, null);
-      renderScreen();
-      await user.click(screen.getByRole('button', { name: 'Eliminar categoría «Mascotas»' }));
+      const confirmed: string[] = [];
+      renderDialog(3, (id) => confirmed.push(id));
       const dialog = screen.getByRole('dialog', { name: 'Eliminar «Mascotas»' });
       expect(
-        within(dialog).getByText('1 movimiento usa esta categoría. Se moverá a:'),
+        within(dialog).getByText('3 movimientos usan esta categoría. Se moverán a:'),
+      ).toBeVisible();
+      const select = within(dialog).getByLabelText('Mover a');
+      expect(select).toHaveValue('none');
+      expect(within(select).getAllByRole('option')[0]).toHaveTextContent('Sin categoría');
+      expect(within(select).queryByRole('option', { name: 'Mascotas' })).not.toBeInTheDocument();
+      await user.selectOptions(select, 'Hogar');
+      await user.click(within(dialog).getByRole('button', { name: 'Eliminar categoría' }));
+      expect(confirmed).toEqual(['std:hogar']);
+    });
+
+    it('uses the singular copy for one expense', () => {
+      renderDialog(1);
+      expect(
+        within(screen.getByRole('dialog')).getByText(
+          '1 movimiento usa esta categoría. Se moverá a:',
+        ),
       ).toBeVisible();
     });
   });

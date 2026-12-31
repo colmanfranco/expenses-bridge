@@ -633,18 +633,16 @@ describe('Solo este failures and create-and-write (D-16, D-18)', () => {
     await user.click(screen.getByRole('radio', { name: 'Solo este' }));
     const dialog = screen.getByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Nueva categoría' }));
-    await user.type(within(dialog).getByLabelText('Nombre de la categoría'), 'Mascotas');
+    await user.type(within(dialog).getByLabelText('Nombre de la categoría'), 'Plantas');
     await user.click(within(dialog).getByRole('button', { name: 'Crear y asignar categoría' }));
 
     await waitFor(() =>
-      expect(api.puts).toEqual([
-        { entryId: 'e-12', category: 'OTHER', categoryCustom: 'Mascotas' },
-      ]),
+      expect(api.puts).toEqual([{ entryId: 'e-12', category: 'OTHER', categoryCustom: 'Plantas' }]),
     );
     const tags = JSON.parse(localStorage.getItem('eb:tags') as string).state.byToken[TOKEN];
-    expect(tags.customCategories.map((c: { label: string }) => c.label)).toEqual(['Mascotas']);
+    expect(tags.customCategories.map((c: { label: string }) => c.label)).toEqual(['Plantas']);
     expect(tags.exceptions).toEqual({});
-    expect(await within(rowNamed('Café')).findByText('Mascotas')).toBeInTheDocument();
+    expect(await within(rowNamed('Café')).findByText('Plantas')).toBeInTheDocument();
   });
 });
 

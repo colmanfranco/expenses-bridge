@@ -408,19 +408,20 @@ describe('a category filter whose category was deleted (WR-02)', () => {
 
   it('falls back to all categories, in the select, the count and the list', async () => {
     const user = userEvent.setup();
-    // The custom category exists on this device; the expense carries its label as Tricount custom text.
-    await seedTags({ customCategories: [{ id: CUSTOM_ID, label: 'Mascotas', color: 'blue' }] });
+    // The custom category exists on this device only: no expense carries its label as Tricount custom
+    // text (one that did would make it a category Tricount holds, which a local delete cannot remove).
+    await seedTags({ customCategories: [{ id: CUSTOM_ID, label: 'Plantas', color: 'blue' }] });
     renderAll(
       <ExpenseList
         ledger={inline([
-          stored('x-1', 'Lorem', '2026-12-02 10:00:00.000000', 'OTHER', 'Mascotas'),
+          entry('x-1', 'Lorem', '2026-12-02 10:00:00.000000'),
           entry('x-2', 'Ipsum', '2026-12-01 10:00:00.000000'),
         ])}
         token={TOKEN}
       />,
     );
     await user.click(screen.getByRole('button', { name: 'Filtros' }));
-    await user.selectOptions(screen.getByLabelText('Categoría'), 'Mascotas');
+    await user.selectOptions(screen.getByLabelText('Categoría'), 'Plantas');
     expect(screen.getByRole('button', { name: 'Filtros (1)' })).toBeInTheDocument();
     expect(screen.queryAllByText('Ipsum')).toHaveLength(0);
 

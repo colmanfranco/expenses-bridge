@@ -17,7 +17,12 @@ import {
 import { monthLabel } from '../../domain/format.ts';
 import { dataYears, defaultYear, monthsOfYear } from '../../domain/list.ts';
 import { type Ledger, normalize } from '../../domain/normalize.ts';
-import { toTricount } from '../../domain/tricountCategory.ts';
+import {
+  categorizeWithDerived,
+  deriveCustomCategories,
+  mergeCustomCategories,
+  toTricount,
+} from '../../domain/tricountCategory.ts';
 import { es } from '../../i18n/es.ts';
 import { useTags, useTagsStore } from '../../state/tagsStore.ts';
 import { SegmentedControl } from '../../ui/SegmentedControl.tsx';
@@ -59,7 +64,16 @@ export function ExpenseList({
   const [reviewOpen, setReviewOpen] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const [target, setTarget] = useState<CategorizedRow | null>(null);
-  const rows = useMemo(() => categorizeRows(ledger.rows, tags), [ledger.rows, tags]);
+  // Tricount's own custom text first, then the categories only this device knows (D-11): derived on
+  // every render, never stored. Every picker, label lookup and resolver below reads this one list.
+  const custom = useMemo(
+    () => mergeCustomCategories(deriveCustomCategories(ledger.rows), tags.customCategories),
+    [ledger.rows, tags.customCategories],
+  );
+  const rows = useMemo(
+    () => categorizeRows(ledger.rows, { customCategories: custom }),
+    [ledger.rows, custom],
+  );
   // Derived over every row: the strip ignores any filter and nothing here is stored (D-12).
   const pending = useMemo(() => pendingSuggestions(rows), [rows]);
   const years = useMemo(() => dataYears(ledger.rows), [ledger.rows]);
@@ -85,7 +99,7 @@ export function ExpenseList({
       title: es.bulkTitle(row.name),
       plan: (snapshot) =>
         writeSetForName(
-          categorizeRows(normalize(snapshot).rows, tags),
+          categorizeWithDerived(normalize(snapshot).rows, tags.customCategories),
           row.nameKey,
           categoryId,
         ).map((member) => ({ entryId: member.id, ...toTricount(categoryId, label) })),
@@ -100,7 +114,7 @@ export function ExpenseList({
     setReviewOpen(false);
     const suggestionWrites = (all: readonly CategorizedRow[]) =>
       choices.flatMap(({ nameKey, categoryId }) => {
-        const label = categoryById(categoryId, tags.customCategories)?.label ?? es.uncategorized;
+        const label = categoryById(categoryId, custom)?.label ?? es.uncategorized;
         return all
           .filter(
             (row) =>
@@ -117,7 +131,9 @@ export function ExpenseList({
     startBulk({
       title: es.reviewTitleBulk,
       plan: (snapshot) =>
-        suggestionWrites(categorizeRows(normalize(snapshot).rows, tags)).map((write) => ({
+        suggestionWrites(
+          categorizeWithDerived(normalize(snapshot).rows, tags.customCategories),
+        ).map((write) => ({
           entryId: write.id,
           ...toTricount(write.categoryId, write.label),
         })),
@@ -148,7 +164,7 @@ export function ExpenseList({
         <FilteredExpenses
           rows={rows}
           memberNames={ledger.memberNames}
-          custom={tags.customCategories}
+          custom={custom}
           today={todayValue}
           onTag={setTarget}
         />
@@ -173,7 +189,7 @@ export function ExpenseList({
           <FilteredExpenses
             rows={openGroup.rows}
             memberNames={ledger.memberNames}
-            custom={tags.customCategories}
+            custom={custom}
             today={todayValue}
             singleMonth
             onTag={setTarget}
@@ -183,7 +199,7 @@ export function ExpenseList({
       {reviewOpen && (
         <ReviewSheet
           pending={pending}
-          custom={tags.customCategories}
+          custom={custom}
           onConfirm={confirmReview}
           onClose={() => setReviewOpen(false)}
         />
@@ -193,7 +209,7 @@ export function ExpenseList({
           key={target.id}
           name={target.name}
           currentId={target.source === 'tricount' ? target.categoryId : null}
-          custom={tags.customCategories}
+          custom={custom}
           countFor={(targetId) =>
             targetId === null
               ? scopeCount(rows, target.nameKey)
@@ -203,7 +219,7 @@ export function ExpenseList({
             // 'Solo este' writes this one expense's category to Tricount (D-16); a pick equal to what
             // Tricount already stores sends nothing. 'Todos' writes the category to every expense of
             // the name now and stores no rule (D-01).
-            const label = categoryById(id, tags.customCategories)?.label ?? es.uncategorized;
+            const label = categoryById(id, custom)?.label ?? es.uncategorized;
             if (scope === 'one') {
               if (storedCategoryId(target) !== (id === UNCATEGORIZED_ID ? null : id)) {
                 writeOne(target.id, id, label);

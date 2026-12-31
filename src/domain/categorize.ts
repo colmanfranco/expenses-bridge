@@ -138,8 +138,12 @@ function resolveCategory(
 
 // Only expense rows resolve, whatever their status or `counts` (D-17: SETTLED rows are taggable);
 // income, settle-up and unknown rows always resolve to none (D-11). Never mutates its input. The tags
-// only supply the custom categories whose labels Tricount's custom text can match (D-11).
-export function categorizeRows(rows: readonly LedgerRow[], tags: TagsData): CategorizedRow[] {
+// only supply the custom categories whose labels Tricount's custom text can match (D-11); callers
+// pass the merged list (derived from Tricount's text plus the device-only ones), never the stored one.
+export function categorizeRows(
+  rows: readonly LedgerRow[],
+  tags: Pick<TagsData, 'customCategories'>,
+): CategorizedRow[] {
   const ctx = resolveContext(tags.customCategories);
   const history = historySuggestions(rows, ctx.byLabel);
   return rows.map((row) => ({
