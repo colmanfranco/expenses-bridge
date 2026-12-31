@@ -270,7 +270,7 @@ describe('category write hardening', () => {
       expect(s.calls).toHaveLength(0);
     });
 
-    it('still refuses padding around custom text sent with a predefined category', async () => {
+    it('treats whitespace-only custom text with a predefined category as empty', async () => {
       const s = setup();
       const response = await s.post(write('e-12', 'GROCERIES', '   '));
       expect(response.status).toBe(200);

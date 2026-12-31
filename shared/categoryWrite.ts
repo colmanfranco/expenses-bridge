@@ -43,12 +43,15 @@ export const categoryWriteSchema = z
     categoryCustom: z
       .string()
       .refine(noControlChars)
-      .refine((text) => [...text.trim()].length <= MAX_CUSTOM_TEXT),
+      // The bound is checked on, and the schema outputs, the trimmed text, so what is forwarded to
+      // Tricount is exactly what was validated (WR-01). The object refinements below see it too.
+      .transform((text) => text.trim())
+      .refine((text) => [...text].length <= MAX_CUSTOM_TEXT),
   })
   .refine((write) => write.category === 'OTHER' || write.categoryCustom === '', {
     message: 'custom text only with OTHER',
   })
-  .refine((write) => write.category !== 'OTHER' || write.categoryCustom.trim() !== '', {
+  .refine((write) => write.category !== 'OTHER' || write.categoryCustom !== '', {
     message: 'OTHER needs a label',
   });
 
