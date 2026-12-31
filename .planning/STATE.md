@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 current_phase: "02.1"
 current_phase_name: Sync tags to Tricount
 status: executing
-stopped_at: Completed 02.1-05-PLAN.md
-last_updated: "2026-12-31T08:56:15.696Z"
+stopped_at: Completed 02.1-06-PLAN.md
+last_updated: "2026-12-31T09:00:33.945Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 02.1 execution started
-state_head: bbf5c312caef2cf17039d42e1653616e4707d0ba
+state_head: 64155f20caed52fbba6e8c9d248f12ef26983c6c
 progress:
   total_phases: 4
   completed_phases: 1
   total_plans: 40
-  completed_plans: 30
-  percent: 60
+  completed_plans: 31
+  percent: 62
 ---
 
 # Project State
@@ -28,11 +28,11 @@ See: .planning/PROJECT.md (updated 2026-12-30)
 ## Current Position
 
 Phase: 02.1 (Sync tags to Tricount) — EXECUTING
-Plan: 6 of 17 (next open in wave order; 02.1-16 and 02.1-17 already done)
+Plan: 7 of 17 (next open in wave order; 02.1-16 and 02.1-17 already done)
 Status: In progress
 Last activity: 2026-12-30 — Phase 02.1 execution started
 
-Progress: [██████░░░░] 60%
+Progress: [██████░░░░] 62%
 Also planned: Phase 02.1 (Sync tags to Tricount) — 17 plans
 
 ## Performance Metrics
@@ -87,6 +87,7 @@ Also planned: Phase 02.1 (Sync tags to Tricount) — 17 plans
 | Phase 02.1 P16 | 8 min | 2 tasks | 4 files |
 | Phase 02.1 P17 | 25 min | 2 tasks | 4 files |
 | Phase 02.1 P05 | 10 min | 2 tasks | 4 files |
+| Phase 02.1 P06 | 2 min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -141,6 +142,7 @@ Recent decisions affecting current work:
 - [Phase 02.1]: 02.1-16: runBulk stops on a rate-limit answer without a final progress tick; SETTLED rows stay in the write set and fail per row if Tricount refuses (A8)
 - [Phase 02.1]: Fixture writes in the dev API stay in memory; a dev server restart resets them
 - [Phase 02.1]: Smoke --expect mode: the unknown-entry write case shares the read cases' expected code, since it is the only write case that calls Tricount
+- [Phase 02.1]: 02.1-06: write client tracer built narrower than the final client so the error-mapping task had a valid RED; toTricount derived from TRICOUNT_MAP and never writes custom text under a built-in type
 
 ### Pending Todos
 
@@ -179,6 +181,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-31T08:56:15.540Z
-Stopped at: Completed 02.1-05-PLAN.md
+Last session: 2026-12-31T09:00:33.793Z
+Stopped at: Completed 02.1-06-PLAN.md
 Resume file: None
