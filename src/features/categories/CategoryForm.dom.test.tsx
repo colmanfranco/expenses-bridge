@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
 import { bulkTiming } from '../../data/bulkWrite.ts';
-import { MAX_CUSTOM_CATEGORIES } from '../../domain/categories.ts';
+import { type Category, MAX_CUSTOM_CATEGORIES } from '../../domain/categories.ts';
 import { type Ledger, normalize } from '../../domain/normalize.ts';
 import { paletteFor } from '../../domain/tricountCategory.ts';
 import { tagsFor, useTagsStore } from '../../state/tagsStore.ts';
@@ -292,6 +292,37 @@ describe('CategoryForm validation and scope', () => {
     expect(within(dialog).getByText('Ya existe una categoría con ese nombre.')).toBeInTheDocument();
     expect(customCount()).toBe(1);
     expect(api.puts).toHaveLength(1);
+  });
+
+  it('offers a category made on this device before any expense uses it, and shows one category once an expense carries it (D-11)', async () => {
+    const user = userEvent.setup();
+    const created: Category = {
+      id: 'cus:00000000-0000-4000-8000-000000000001',
+      label: 'Plantas',
+      color: 'teal',
+    };
+    useTagsStore.getState().createCategory(TOKEN, created, null);
+    const api = await renderWithTricount(user, snapshot);
+    const chips = (dialog: HTMLElement) =>
+      within(dialog)
+        .getAllByRole('button')
+        .filter((button) => button.hasAttribute('aria-pressed'))
+        .map((button) => button.textContent);
+
+    await user.click(pillOf(rowNamed('Alquiler')));
+    let dialog = screen.getByRole('dialog');
+    expect(chips(dialog).filter((label) => label === 'Plantas')).toHaveLength(1);
+    await user.click(within(dialog).getByRole('radio', { name: 'Solo este' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Plantas' }));
+    await waitFor(() =>
+      expect(api.puts).toEqual([{ entryId: 'e-02', category: 'OTHER', categoryCustom: 'Plantas' }]),
+    );
+
+    // The expense now carries the text: the derived category takes the device-only one's place.
+    await user.click(pillOf(rowNamed('Café')));
+    dialog = screen.getByRole('dialog');
+    expect(chips(dialog).filter((label) => label === 'Plantas')).toHaveLength(1);
+    expect(tagsFor(useTagsStore.getState().byToken, TOKEN).customCategories).toEqual([created]);
   });
 
   it('with Solo este keeps the category on this device and writes it to that row only', async () => {

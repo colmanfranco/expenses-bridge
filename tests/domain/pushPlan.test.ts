@@ -5,6 +5,7 @@ import { nameKey } from '../../src/domain/names.ts';
 import { normalize } from '../../src/domain/normalize.ts';
 import { planPush } from '../../src/domain/pushPlan.ts';
 import { EMPTY_TAGS, type TagsData } from '../../src/domain/tags.ts';
+import { categorizeWithDerived } from '../../src/domain/tricountCategory.ts';
 import syntheticSnapshot from '../fixtures/synthetic-snapshot.json';
 
 const snapshot = snapshotSchema.parse(syntheticSnapshot);
@@ -95,6 +96,40 @@ describe('planPush skips (D-06)', () => {
         rule,
       ),
     ).toEqual([{ entryId: 'b', categoryId: 'std:ocio' }]);
+  });
+
+  it('plans a row whose only trace in Tricount is leftover custom text under Sin categoría (SPIKE App display)', () => {
+    // The Tricount app shows no category there, so the row is uncategorized and the rule applies.
+    expect(
+      plan(
+        [
+          entry({
+            id: 'a',
+            description: 'Lorem',
+            category: 'UNCATEGORIZED',
+            categoryCustom: 'Ocio',
+          }),
+          entry({ id: 'b', description: 'Lorem', category: 'OTHER', categoryCustom: 'Ocio' }),
+        ],
+        rule,
+      ),
+    ).toEqual([{ entryId: 'a', categoryId: 'std:ocio' }]);
+  });
+
+  it('leaves out a row whose text the partner typed in Tricount, a category of its own (D-06, D-11)', () => {
+    const entries = [
+      entry({ id: 'a', description: 'Lorem', category: 'OTHER', categoryCustom: 'Plantas' }),
+      entry({ id: 'b', description: 'Lorem' }),
+    ];
+    const rows = categorizeWithDerived(
+      normalize({
+        ...snapshot,
+        entries,
+        diagnostics: { dropped: 0, totalUpstreamEntries: entries.length },
+      }).rows,
+      [],
+    );
+    expect(planPush(rows, rule)).toEqual([{ entryId: 'b', categoryId: 'std:ocio' }]);
   });
 
   it('leaves out income and settle-up rows', () => {

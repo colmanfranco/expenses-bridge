@@ -271,12 +271,13 @@ describe('CategoriesScreen', () => {
   // category an expense uses can be deleted from the screen.
   describe('Mover a in the delete dialog (CAT-08)', () => {
     const MASCOTAS = { id: 'cus:mascotas', label: 'Mascotas', color: 'teal' } as const;
+    const LONG = { id: 'cus:long', label: 'L'.padEnd(41, 'x'), color: 'pink' } as const;
 
     function renderDialog(count: number, onConfirm: (id: string) => void = () => {}) {
       return render(
         <DeleteDialog
           category={MASCOTAS}
-          custom={[MASCOTAS]}
+          custom={[MASCOTAS, LONG]}
           count={count}
           onConfirm={onConfirm}
           onClose={() => {}}
@@ -299,6 +300,13 @@ describe('CategoriesScreen', () => {
       await user.selectOptions(select, 'Hogar');
       await user.click(within(dialog).getByRole('button', { name: 'Eliminar categoría' }));
       expect(confirmed).toEqual(['std:hogar']);
+    });
+
+    it('lists a category whose text Tricount refuses as a disabled option (D-11)', () => {
+      renderDialog(2);
+      const select = within(screen.getByRole('dialog')).getByLabelText('Mover a');
+      expect(within(select).getByRole('option', { name: LONG.label })).toBeDisabled();
+      expect(within(select).getByRole('option', { name: 'Hogar' })).toBeEnabled();
     });
 
     it('uses the singular copy for one expense', () => {

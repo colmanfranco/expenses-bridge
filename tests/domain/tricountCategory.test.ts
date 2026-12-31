@@ -1,12 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { WRITABLE_CATEGORIES } from '../../shared/categoryWrite.ts';
+import { categoryWriteSchema, WRITABLE_CATEGORIES } from '../../shared/categoryWrite.ts';
+import { type Snapshot, snapshotSchema } from '../../shared/snapshot.ts';
 import {
   type Category,
+  PALETTE_IDS,
   PREDEFINED_CATEGORIES,
   UNCATEGORIZED_ID,
 } from '../../src/domain/categories.ts';
 import { resolveContext, TRICOUNT_MAP, tricountCategoryId } from '../../src/domain/categorize.ts';
-import { toTricount } from '../../src/domain/tricountCategory.ts';
+import { fnv1a } from '../../src/domain/hash.ts';
+import { normalize } from '../../src/domain/normalize.ts';
+import {
+  deriveCustomCategories,
+  isAssignable,
+  mergeCustomCategories,
+  paletteFor,
+  toTricount,
+} from '../../src/domain/tricountCategory.ts';
+import syntheticSnapshot from '../fixtures/synthetic-snapshot.json';
 
 const MASCOTAS: Category = { id: 'cus:mascotas', label: 'Mascotas', color: 'teal' };
 const { byLabel } = resolveContext([MASCOTAS]);
@@ -127,4 +138,203 @@ describe('custom text is read only under OTHER or an empty type (SPIKE App displ
       }
     },
   );
+});
+
+const snapshot = snapshotSchema.parse(syntheticSnapshot);
+type Entry = Snapshot['entries'][number];
+
+function entry(overrides: Partial<Entry> = {}): Entry {
+  return {
+    id: 'x-1',
+    date: '2026-12-01 10:00:00.000000',
+    description: 'Concepto',
+    typeTransaction: 'NORMAL',
+    status: 'ACTIVE',
+    amount: { value: '-10.00', currency: 'EUR' },
+    payerUuid: 'mem-a',
+    category: 'OTHER',
+    categoryCustom: '',
+    ...overrides,
+  };
+}
+
+function rowsOf(entries: Entry[]) {
+  return normalize({
+    ...snapshot,
+    entries,
+    diagnostics: { dropped: 0, totalUpstreamEntries: entries.length },
+  }).rows;
+}
+
+// An expense Tricount stores as OTHER with `text`, the shape the partner's app writes.
+const typed = (id: string, text: string, date = '2026-12-01 10:00:00.000000') =>
+  entry({ id, categoryCustom: text, date });
+
+describe('deriveCustomCategories (D-11, RESEARCH Pitfall 9)', () => {
+  it('folds case, accents, surrounding spaces and emoji into one category with the most frequent text', () => {
+    const derived = deriveCustomCategories(
+      rowsOf([
+        typed('a', 'Mascotas'),
+        typed('b', 'Mascotas'),
+        typed('c', 'mascotas '),
+        typed('d', 'Mascotas 🐶'),
+      ]),
+    );
+    expect(derived).toEqual([
+      { id: 'cus:mascotas', label: 'Mascotas', color: paletteFor('mascotas') },
+    ]);
+  });
+
+  it('breaks a tie with the newest row, then the smaller text, whatever the row order', () => {
+    const tie = [
+      typed('a', 'Plantas', '2026-12-01 10:00:00.000000'),
+      typed('b', 'plantas', '2026-12-02 10:00:00.000000'),
+    ];
+    expect(deriveCustomCategories(rowsOf(tie))[0]?.label).toBe('plantas');
+    expect(deriveCustomCategories(rowsOf([...tie].reverse()))[0]?.label).toBe('plantas');
+
+    const sameDay = [typed('a', 'Plantas'), typed('b', 'plantas')];
+    // 'P' sorts before 'p' by code point.
+    expect(deriveCustomCategories(rowsOf(sameDay))[0]?.label).toBe('Plantas');
+    expect(deriveCustomCategories(rowsOf([...sameDay].reverse()))[0]?.label).toBe('Plantas');
+  });
+
+  it('sorts the categories by label', () => {
+    const derived = deriveCustomCategories(
+      rowsOf([typed('a', 'Zapatos'), typed('b', 'Árboles'), typed('c', 'Mascotas')]),
+    );
+    expect(derived.map((c) => c.label)).toEqual(['Árboles', 'Mascotas', 'Zapatos']);
+  });
+
+  it('makes no category of a predefined label, of an emoji alone or of Sin categoría', () => {
+    expect(
+      deriveCustomCategories(
+        rowsOf([
+          typed('a', 'Supermercado'),
+          typed('b', '🐶'),
+          typed('c', 'Sin categoría'),
+          typed('d', '  '),
+        ]),
+      ),
+    ).toEqual([]);
+  });
+
+  it('ignores income and settle-up rows', () => {
+    expect(
+      deriveCustomCategories(
+        rowsOf([
+          entry({ id: 'a', typeTransaction: 'INCOME', categoryCustom: 'Plantas' }),
+          entry({ id: 'b', typeTransaction: 'BALANCE', categoryCustom: 'Plantas' }),
+        ]),
+      ),
+    ).toEqual([]);
+  });
+
+  // The Tricount app shows custom text only under OTHER (or an empty type), and the API cannot clear
+  // it, so leftover text must neither create a category nor keep one alive (SPIKE App display).
+  it.each(['UNCATEGORIZED', 'GROCERIES', 'SHOPPING', 'INSURANCE', 'WEIRD'])(
+    'makes no category of leftover text under %s',
+    (category) => {
+      expect(
+        deriveCustomCategories(rowsOf([entry({ category, categoryCustom: 'Plantas' })])),
+      ).toEqual([]);
+    },
+  );
+
+  it('reads text under an empty type, the custom-text shape', () => {
+    expect(
+      deriveCustomCategories(rowsOf([entry({ category: '', categoryCustom: 'Plantas' })])),
+    ).toHaveLength(1);
+  });
+
+  it('lets Sin categoría reset a custom category: the text left behind no longer keeps it alive', () => {
+    const before = deriveCustomCategories(rowsOf([typed('a', 'Plantas'), typed('b', 'Plantas')]));
+    expect(before).toHaveLength(1);
+    // One expense goes back to Sin categoría (UNCATEGORIZED, text stays upstream), one is rewritten.
+    const after = deriveCustomCategories(
+      rowsOf([
+        entry({ id: 'a', category: 'UNCATEGORIZED', categoryCustom: 'Plantas' }),
+        entry({ id: 'b', category: 'GROCERIES', categoryCustom: 'Plantas' }),
+      ]),
+    );
+    expect(after).toEqual([]);
+  });
+
+  it('never changes its input', () => {
+    const rows = rowsOf([typed('a', 'Plantas')]);
+    const copy = structuredClone(rows);
+    deriveCustomCategories(rows);
+    expect(rows).toEqual(copy);
+  });
+});
+
+describe('paletteFor and fnv1a (D-12)', () => {
+  it('matches the FNV-1a test vectors', () => {
+    expect(fnv1a('')).toBe(0x811c9dc5);
+    expect(fnv1a('a')).toBe(0xe40c292c);
+  });
+
+  it('returns a palette id, the same one for the same key', () => {
+    for (const key of ['mascotas', 'plantas', 'x', '']) {
+      expect(PALETTE_IDS).toContain(paletteFor(key));
+      expect(paletteFor(key)).toBe(paletteFor(key));
+    }
+    expect(paletteFor('mascotas')).toBe(PALETTE_IDS[fnv1a('mascotas') % 12]);
+  });
+});
+
+describe('mergeCustomCategories (D-11, D-12)', () => {
+  const derived: Category[] = [{ id: 'cus:mascotas', label: 'Mascotas', color: 'pink' }];
+
+  it('hides a local category that is already derived and keeps one that is not', () => {
+    const local: Category[] = [
+      { id: 'cus:00000000-0000-4000-8000-000000000001', label: 'mascotas 🐶', color: 'teal' },
+      { id: 'cus:00000000-0000-4000-8000-000000000002', label: 'Plantas', color: 'teal' },
+    ];
+    expect(mergeCustomCategories(derived, local).map((c) => c.label)).toEqual([
+      'Mascotas',
+      'Plantas',
+    ]);
+  });
+
+  it('recolors a local category by its label, as the derived one will be', () => {
+    const [plantas] = mergeCustomCategories(
+      [],
+      [{ id: 'cus:00000000-0000-4000-8000-000000000002', label: 'Plantas', color: 'teal' }],
+    );
+    expect(plantas?.color).toBe(paletteFor('plantas'));
+    expect(plantas?.id).toBe('cus:00000000-0000-4000-8000-000000000002');
+  });
+});
+
+// D-11, RESEARCH A7: the app offers a category as a write target only when Tricount's write path takes
+// its text, which is exactly what the write schema decides.
+describe('isAssignable matches the write schema', () => {
+  const base = 'Ñandú 🐶';
+  const text40 = base + 'x'.repeat(40 - [...base].length);
+  const cases: [string, Category][] = [
+    ...PREDEFINED_CATEGORIES.map((c): [string, Category] => [`predefined ${c.label}`, c]),
+    ['40 code points with an emoji and accents', { id: 'cus:a', label: text40, color: 'teal' }],
+    ['41 code points', { id: 'cus:b', label: `${text40}x`, color: 'teal' }],
+    ['a control character', { id: 'cus:c', label: 'Pla\u0007ntas', color: 'teal' }],
+  ];
+
+  it('counts the emoji text as 40 code points', () => {
+    expect([...text40]).toHaveLength(40);
+  });
+
+  it.each(cases)('agrees with the schema for %s', (_name, category) => {
+    const parsed = categoryWriteSchema.safeParse({
+      token: 'tSYNTH12345',
+      entryId: 'e-1',
+      ...toTricount(category.id, category.label),
+    });
+    expect(isAssignable(category)).toBe(parsed.success);
+  });
+
+  it('says yes to 40 code points and no to 41 or a control character', () => {
+    expect(isAssignable({ id: 'cus:a', label: text40 })).toBe(true);
+    expect(isAssignable({ id: 'cus:b', label: `${text40}x` })).toBe(false);
+    expect(isAssignable({ id: 'cus:c', label: 'Pla\u0007ntas' })).toBe(false);
+  });
 });
