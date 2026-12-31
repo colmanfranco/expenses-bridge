@@ -2,13 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../shared/snapshot.ts';
 import { type Category, PREDEFINED_CATEGORIES } from '../../src/domain/categories.ts';
 import {
+  type CategorizedRow,
   categorizeRows,
   categoryUsage,
   pendingSuggestions,
   resolveContext,
   scopeCount,
+  storedCategoryId,
   TRICOUNT_MAP,
   tricountCategoryId,
+  writeSetForName,
 } from '../../src/domain/categorize.ts';
 import { displayLabel } from '../../src/domain/list.ts';
 import { nameKey } from '../../src/domain/names.ts';
@@ -525,5 +528,107 @@ describe('categoryUsage', () => {
     const rows = rowsOf([entry({ id: 'a', description: 'Lorem', status: 'SETTLED' })]);
     const tags = assignName(EMPTY_TAGS, nameKey('Lorem'), 'std:hogar');
     expect(categoryUsage(categorizeRows(rows, tags)).get('std:hogar')?.total).toBe(1);
+  });
+});
+
+describe('storedCategoryId', () => {
+  const rows = categorizeRows(
+    rowsOf([
+      entry({ id: 'a', description: 'Lorem', category: 'GROCERIES' }),
+      entry({ id: 'b', description: 'Ipsum' }),
+      entry({ id: 'c', description: 'Dolor' }),
+      entry({ id: 'd', description: 'Sit', category: 'OTHER', categoryCustom: 'Ocio' }),
+    ]),
+    {
+      ...EMPTY_TAGS,
+      nameRules: { [nameKey('Ipsum')]: 'std:ocio' },
+      exceptions: { c: 'std:hogar' },
+    },
+  );
+
+  it('is the category id when Tricount stores the category', () => {
+    expect(storedCategoryId(rows[0] as CategorizedRow)).toBe('std:supermercado');
+    expect(storedCategoryId(rows[3] as CategorizedRow)).toBe('std:ocio');
+  });
+
+  it('is null when the category comes from a rule or an exception', () => {
+    expect(rows[1]?.source).toBe('rule');
+    expect(rows[2]?.source).toBe('exception');
+    expect(storedCategoryId(rows[1] as CategorizedRow)).toBeNull();
+    expect(storedCategoryId(rows[2] as CategorizedRow)).toBeNull();
+  });
+
+  it('is null when no level decides the row', () => {
+    const [row] = categorizeRows(rowsOf([entry({ id: 'z', description: 'Zzz' })]), EMPTY_TAGS);
+    expect(storedCategoryId(row as CategorizedRow)).toBeNull();
+  });
+});
+
+describe('writeSetForName (D-01, D-02, Pitfall 12)', () => {
+  const lorem = nameKey('Lorem');
+  const ids = (rows: CategorizedRow[]) => rows.map((row) => row.id);
+
+  it('holds the rows of the name whose Tricount category differs from the target', () => {
+    const rows = categorizeRows(
+      rowsOf([
+        entry({ id: 'none-1', description: 'Lorem' }),
+        entry({ id: 'other-cat', description: 'Lorem', category: 'GROCERIES' }),
+        entry({ id: 'settled', description: 'Lorem', status: 'SETTLED' }),
+        entry({ id: 'on-target', description: 'Lorem', category: 'ENTERTAINMENT' }),
+      ]),
+      EMPTY_TAGS,
+    );
+    expect(ids(writeSetForName(rows, lorem, 'std:ocio'))).toEqual([
+      'none-1',
+      'other-cat',
+      'settled',
+    ]);
+  });
+
+  it('excludes income rows, settle-up rows and rows of other names', () => {
+    const rows = categorizeRows(
+      rowsOf([
+        entry({ id: 'keep', description: 'Lorem' }),
+        entry({ id: 'income', description: 'Lorem', typeTransaction: 'INCOME' }),
+        entry({ id: 'settle-up', description: 'Lorem', typeTransaction: 'BALANCE' }),
+        entry({ id: 'other-name', description: 'Ipsum' }),
+      ]),
+      EMPTY_TAGS,
+    );
+    expect(ids(writeSetForName(rows, lorem, 'std:ocio'))).toEqual(['keep']);
+  });
+
+  it("with target 'none' leaves out rows without a Tricount category and keeps the others", () => {
+    const rows = categorizeRows(
+      rowsOf([
+        entry({ id: 'empty', description: 'Lorem' }),
+        entry({ id: 'tagged', description: 'Lorem', category: 'GROCERIES' }),
+      ]),
+      EMPTY_TAGS,
+    );
+    expect(ids(writeSetForName(rows, lorem, 'none'))).toEqual(['tagged']);
+  });
+
+  it('keeps a row whose category comes from a local rule or exception, because Tricount does not store it', () => {
+    const rows = categorizeRows(
+      rowsOf([
+        entry({ id: 'by-rule', description: 'Lorem' }),
+        entry({ id: 'by-exception', description: 'Lorem' }),
+      ]),
+      {
+        ...EMPTY_TAGS,
+        nameRules: { [lorem]: 'std:ocio' },
+        exceptions: { 'by-exception': 'std:ocio' },
+      },
+    );
+    expect(ids(writeSetForName(rows, lorem, 'std:ocio'))).toEqual(['by-rule', 'by-exception']);
+  });
+
+  it('is empty when every row of the name already sits on the target', () => {
+    const rows = categorizeRows(
+      rowsOf([entry({ id: 'a', description: 'Lorem', category: 'ENTERTAINMENT' })]),
+      EMPTY_TAGS,
+    );
+    expect(writeSetForName(rows, lorem, 'std:ocio')).toEqual([]);
   });
 });

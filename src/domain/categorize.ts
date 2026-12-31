@@ -169,3 +169,16 @@ export function categoryUsage(rows: readonly CategorizedRow[]): ReadonlyMap<stri
   }
   return usage;
 }
+
+// RED skeleton (02.1-16): signatures only, behavior arrives in the GREEN commit.
+export function storedCategoryId(_row: CategorizedRow): string | null {
+  return null;
+}
+
+export function writeSetForName(
+  _rows: readonly CategorizedRow[],
+  _nameKey: string,
+  _targetId: string,
+): CategorizedRow[] {
+  return [];
+}
