@@ -36,6 +36,8 @@ export function errorMessage(code: string): string {
   return Object.hasOwn(messages, code) ? messages[code] : 'Ha ocurrido un error inesperado.';
 }
 
+const savedCount = (n: number) => (n === 1 ? '1 guardado' : `${n} guardados`);
+
 export const es = {
   appName: 'Expenses Bridge',
   tagline: 'Pega el enlace de vuestro Tricount y mira los gastos al día.',
@@ -67,10 +69,14 @@ export const es = {
   bulkTitle: (name: string) => `Categoría de «${name}» en Tricount`,
   bulkProgress: (n: number, total: number) => `Guardando ${n} de ${total}…`,
   bulkResult: (done: number, failed: number) => {
-    const saved = done === 1 ? '1 guardado' : `${done} guardados`;
+    const saved = savedCount(done);
     if (failed === 0) return saved;
     return `${saved}, ${failed === 1 ? '1 falló' : `${failed} fallaron`}`;
   },
+  // The first rate-limit answer stops the run (D-17); the rest is for the user to retry later.
+  bulkPaused: (done: number) =>
+    `Tricount pidió una pausa. ${savedCount(done)}; vuelve a intentarlo en unos minutos.`,
+  retry: 'Reintentar',
   tagAnnouncement: (name: string, category: string) => `Categoría de «${name}»: ${category}.`,
   // `reason` comes from errorMessage and already ends with a period.
   writeFailed: (reason: string) => `No se pudo guardar en Tricount. ${reason}`,

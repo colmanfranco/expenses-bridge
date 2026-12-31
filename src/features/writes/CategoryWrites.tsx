@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { createContext, type ReactNode, useContext, useState } from 'react';
+import { createContext, type ReactNode, useContext, useRef, useState } from 'react';
 import { patchSnapshotEntry, WRITE_GAP_MS } from '../../../shared/categoryWrite.ts';
 import type { Snapshot } from '../../../shared/snapshot.ts';
 import { type BulkItem, bulkTiming, runBulk } from '../../data/bulkWrite.ts';
@@ -97,36 +97,81 @@ export function CategoryWritesProvider({
     },
   });
 
+  // The run in progress, if any. Closing the sheet aborts it, and a run that is no longer the current
+  // one never touches the sheet's state.
+  const running = useRef<{ controller: AbortController; request: BulkRequest } | null>(null);
+
   // One request every WRITE_GAP_MS. Each success patches only its own entry in the cached snapshot, so
   // the list stays current without a refetch per item; one refetch follows the whole run (D-08).
-  const runItems = async (items: BulkItem[]) => {
+  const runItems = async (items: BulkItem[], request: BulkRequest) => {
     await client.cancelQueries({ queryKey: snapshotKey });
-    const controller = new AbortController();
+    const run = { controller: new AbortController(), request };
+    running.current = run;
+    const current = () => running.current === run;
     const result = await runBulk(items, {
       post: async (item) => {
-        await postCategoryWrite(token, item, controller.signal);
+        await postCategoryWrite(token, item, run.controller.signal);
         client.setQueryData<Snapshot>(snapshotKey, (snapshot) =>
           snapshot ? patchSnapshotEntry(snapshot, item.entryId, item) : snapshot,
         );
       },
       gapMs: WRITE_GAP_MS,
       sleep: (ms) => bulkTiming.sleep(ms),
-      signal: controller.signal,
-      onProgress: (processed) => setBulk((state) => state && { ...state, processed }),
+      signal: run.controller.signal,
+      onProgress: (processed) => {
+        if (current()) setBulk((state) => state && { ...state, processed });
+      },
     });
-    setBulk(
-      (state) => state && { ...state, processed: result.done + result.failed.length, result },
-    );
+    if (current()) {
+      setBulk(
+        (state) => state && { ...state, processed: result.done + result.failed.length, result },
+      );
+    }
     void client.invalidateQueries({ queryKey: snapshotKey });
   };
 
-  const startBulk = ({ title, plan }: BulkRequest) => {
+  const startBulk = (request: BulkRequest) => {
     const snapshot = client.getQueryData<Snapshot>(snapshotKey);
     if (!snapshot) return;
-    const items = plan(snapshot);
+    const items = request.plan(snapshot);
     if (items.length === 0) return;
-    setBulk({ title, total: items.length, processed: 0, result: null });
-    void runItems(items);
+    setBulk({ title: request.title, total: items.length, processed: 0, result: null });
+    void runItems(items, request);
+  };
+
+  // 'Reintentar' is a user tap: it loads Tricount's data again and plans again, so a write that landed
+  // is never sent twice (D-17, D-18). Nothing is retried automatically.
+  const retry = async () => {
+    const last = running.current;
+    if (!last) return;
+    const { request } = last;
+    const before = bulk;
+    setBulk((state) => state && { ...state, processed: 0, result: null });
+    let fresh: Snapshot;
+    try {
+      fresh = await client.fetchQuery<Snapshot>({ queryKey: snapshotKey, staleTime: 0 });
+    } catch (failure) {
+      const code = failure instanceof ApiError ? failure.code : 'UPSTREAM_UNAVAILABLE';
+      if (running.current !== last) return;
+      setError(es.writeFailed(errorMessage(code)));
+      setBulk(before);
+      return;
+    }
+    // The sheet was closed while the data loaded: nothing more is written.
+    if (running.current !== last) return;
+    const items = request.plan(fresh);
+    if (items.length === 0) {
+      closeBulk();
+      return;
+    }
+    setBulk((state) => state && { ...state, total: items.length });
+    void runItems(items, request);
+  };
+
+  const closeBulk = () => {
+    running.current?.controller.abort();
+    running.current = null;
+    setBulk(null);
   };
 
   const value: CategoryWrites = {
@@ -140,7 +185,9 @@ export function CategoryWritesProvider({
   return (
     <CategoryWritesContext.Provider value={value}>
       {children}
-      {bulk !== null && <ProgressSheet state={bulk} onClose={() => setBulk(null)} />}
+      {bulk !== null && (
+        <ProgressSheet state={bulk} onRetry={() => void retry()} onClose={closeBulk} />
+      )}
       {error !== null && (
         <div
           role="alert"

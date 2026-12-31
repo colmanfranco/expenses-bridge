@@ -13,8 +13,17 @@ export type BulkState = {
 
 // Progress and result of a bulk write (D-17). The title carries an untrusted expense name and the
 // rest is fixed Spanish copy: React text nodes only.
-export function ProgressSheet({ state, onClose }: { state: BulkState; onClose(): void }) {
+export function ProgressSheet({
+  state,
+  onRetry,
+  onClose,
+}: {
+  state: BulkState;
+  onRetry(): void;
+  onClose(): void;
+}) {
   const { result } = state;
+  const paused = result?.stoppedBy === 'rate-limit';
   return (
     <Sheet title={state.title} variant="dialog" onClose={onClose}>
       {result === null ? (
@@ -23,8 +32,19 @@ export function ProgressSheet({ state, onClose }: { state: BulkState; onClose():
         </p>
       ) : (
         <div className="space-y-3">
-          <p role="status">{es.bulkResult(result.done, result.failed.length)}</p>
+          <p role="status">
+            {paused ? es.bulkPaused(result.done) : es.bulkResult(result.done, result.failed.length)}
+          </p>
           <div className="flex justify-end gap-3">
+            {result.failed.length > 0 && (
+              <button
+                type="button"
+                onClick={onRetry}
+                className="min-h-11 rounded border border-gray-400 px-4 font-semibold"
+              >
+                {es.retry}
+              </button>
+            )}
             <button
               type="button"
               onClick={onClose}
