@@ -69,13 +69,13 @@ export function Header({
         <button
           type="button"
           onClick={onChange}
-          className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded px-2 text-sm text-gray-600 cursor-pointer motion-safe:transition-colors hover:bg-gray-100 hover:text-gray-900 active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+          className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded px-2 text-sm text-gray-600 cursor-pointer motion-safe:transition-colors hover:bg-gray-100 hover:text-gray-900 active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           <ArrowLeftIcon />
           {es.back}
         </button>
         <div className="flex shrink-0 items-center gap-2">
-          <span className="whitespace-nowrap text-xs text-gray-600">
+          <span className="whitespace-nowrap text-sm text-gray-600">
             {updated.day === null
               ? es.updatedToday(updated.time)
               : es.updatedOn(updated.day, updated.time)}
@@ -84,7 +84,7 @@ export function Header({
             type="button"
             onClick={refresh}
             disabled={isFetching}
-            className="whitespace-nowrap rounded border border-gray-300 px-2 py-1 text-sm enabled:cursor-pointer motion-safe:transition-colors enabled:hover:bg-gray-100 enabled:active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black disabled:opacity-50"
+            className="whitespace-nowrap rounded border border-gray-300 px-2 py-1 text-sm enabled:cursor-pointer motion-safe:transition-colors enabled:hover:bg-gray-100 enabled:active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50"
           >
             <span aria-hidden="true">{es.refreshGlyph}</span>{' '}
             {/* Icon only on phones so Volver, the update time and the button fit on one row; the label stays the accessible name. */}
@@ -93,7 +93,7 @@ export function Header({
         </div>
       </div>
       <div className="min-w-0">
-        <h1 className="text-2xl font-bold wrap-break-word">{title}</h1>
+        <h1 className="text-2xl font-semibold wrap-break-word">{title}</h1>
         <p className="text-lg font-semibold">{es.totalSpent(formatEur(totalSpentMinor))}</p>
         {incomeExcludedCount >= 1 && (
           <p className="text-sm text-gray-600">{es.incomeExcluded(incomeExcludedCount)}</p>

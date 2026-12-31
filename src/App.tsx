@@ -53,11 +53,15 @@ export function App() {
               type="button"
               onClick={() => void query.refetch()}
               disabled={query.isFetching}
-              className="rounded bg-black px-3 py-2 text-white disabled:opacity-50"
+              className="min-h-11 cursor-pointer rounded bg-accent px-3 text-on-accent motion-safe:transition-colors enabled:hover:bg-gray-700 enabled:active:bg-gray-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50"
             >
               <span aria-hidden="true">{es.refreshGlyph}</span> {es.refresh}
             </button>
-            <button type="button" onClick={change} className="text-blue-700 underline">
+            <button
+              type="button"
+              onClick={change}
+              className="-mx-2 min-h-11 cursor-pointer rounded px-2 text-blue-700 underline motion-safe:transition-colors hover:bg-gray-100 active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
               {es.change}
             </button>
           </div>
@@ -96,7 +100,7 @@ export function App() {
           <button
             type="button"
             onClick={() => setCategoriesOpen(true)}
-            className="min-h-11 cursor-pointer rounded border border-gray-300 px-3 text-sm font-semibold motion-safe:transition-colors hover:bg-gray-100 active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+            className="min-h-11 cursor-pointer rounded border border-gray-300 px-3 text-sm font-semibold motion-safe:transition-colors hover:bg-gray-100 active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             {es.categoriesButton}
           </button>

@@ -211,7 +211,7 @@ describe('Sheet placement (quick 261231-rlg)', () => {
     expect(screen.getByRole('heading', { name: 'Hoja' }).parentElement).toHaveClass(
       'sticky',
       'top-0',
-      'bg-white',
+      'bg-surface',
     );
   });
 

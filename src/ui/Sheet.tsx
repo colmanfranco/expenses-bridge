@@ -14,10 +14,10 @@ type Variant = 'bottom' | 'full' | 'dialog';
 
 const VARIANT: Record<Variant, string> = {
   bottom:
-    'fixed inset-x-0 top-auto bottom-0 m-0 mx-auto w-full max-w-2xl max-h-[85dvh] overflow-y-auto rounded-t-2xl bg-white px-4 pt-0 pb-[max(1rem,env(safe-area-inset-bottom))] motion-safe:animate-[sheet-up_200ms_ease-out] motion-safe:data-closing:animate-[sheet-down_200ms_ease-in_forwards]',
-  full: 'fixed inset-x-0 bottom-0 m-0 mx-auto w-full max-w-2xl h-dvh max-h-none overflow-y-auto rounded-none bg-white px-4 pt-0 pb-[max(1rem,env(safe-area-inset-bottom))] motion-safe:animate-[sheet-up_200ms_ease-out] motion-safe:data-closing:animate-[sheet-down_200ms_ease-in_forwards]',
+    'fixed inset-x-0 top-auto bottom-0 m-0 mx-auto w-full max-w-2xl max-h-[85dvh] overflow-y-auto rounded-t-2xl bg-surface px-4 pt-0 pb-[max(1rem,env(safe-area-inset-bottom))] motion-safe:animate-[sheet-up_200ms_ease-out] motion-safe:data-closing:animate-[sheet-down_200ms_ease-in_forwards]',
+  full: 'fixed inset-x-0 bottom-0 m-0 mx-auto w-full max-w-2xl h-dvh max-h-none overflow-y-auto rounded-none bg-surface px-4 pt-0 pb-[max(1rem,env(safe-area-inset-bottom))] motion-safe:animate-[sheet-up_200ms_ease-out] motion-safe:data-closing:animate-[sheet-down_200ms_ease-in_forwards]',
   dialog:
-    'm-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-white px-4 pt-0 pb-4 motion-safe:animate-[sheet-fade-in_200ms_ease-out] motion-safe:data-closing:animate-[sheet-fade-out_200ms_ease-in_forwards]',
+    'm-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-surface px-4 pt-0 pb-4 motion-safe:animate-[sheet-fade-in_200ms_ease-out] motion-safe:data-closing:animate-[sheet-fade-out_200ms_ease-in_forwards]',
 };
 
 // The bottom variant sets top-auto: the browser's modal-dialog style pins both top and bottom to 0,
@@ -129,9 +129,9 @@ export function Sheet({
       onAnimationEnd={handleAnimationEnd}
       onClick={handleClick}
       data-closing={closing ? '' : undefined}
-      className={`${VARIANT[variant]} backdrop:bg-black/40 motion-safe:backdrop:animate-[sheet-fade-in_200ms_ease-out] motion-safe:data-closing:backdrop:animate-[sheet-fade-out_200ms_ease-in_forwards]`}
+      className={`${VARIANT[variant]} backdrop:bg-black/40 dark:backdrop:bg-black/60 motion-safe:backdrop:animate-[sheet-fade-in_200ms_ease-out] motion-safe:data-closing:backdrop:animate-[sheet-fade-out_200ms_ease-in_forwards]`}
     >
-      <div className="sticky top-0 z-10 flex items-start justify-between gap-3 bg-white pt-4">
+      <div className="sticky top-0 z-10 flex items-start justify-between gap-3 bg-surface pt-4">
         <h2 id={titleId} className="line-clamp-2 text-lg font-semibold leading-tight">
           {title}
         </h2>
@@ -143,7 +143,7 @@ export function Sheet({
               const dialog = event.currentTarget.closest('dialog');
               if (dialog) requestClose(dialog);
             }}
-            className="-mt-2 -mr-2 inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded motion-safe:transition-colors hover:bg-gray-100 active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+            className="-mt-2 -mr-2 inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded motion-safe:transition-colors hover:bg-gray-100 active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             <CloseIcon />
           </button>
@@ -151,7 +151,7 @@ export function Sheet({
       </div>
       <div className="mt-3">{children}</div>
       {footer !== undefined && (
-        <div className="sticky bottom-0 border-t border-gray-200 bg-white p-4">{footer}</div>
+        <div className="sticky bottom-0 border-t border-gray-200 bg-surface p-4">{footer}</div>
       )}
     </dialog>
   );

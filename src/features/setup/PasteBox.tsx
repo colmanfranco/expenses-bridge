@@ -26,10 +26,10 @@ export function PasteBox({ onSubmit, busy, error }: Props) {
         onSubmit={handleSubmit}
         className="w-full max-w-md space-y-4 rounded-lg border border-gray-200 p-6 shadow-sm"
       >
-        <h1 className="text-2xl font-bold">{es.appName}</h1>
+        <h1 className="text-2xl font-semibold">{es.appName}</h1>
         <p className="text-sm text-gray-600">{es.tagline}</p>
         <div className="space-y-1">
-          <label htmlFor="tricount-link" className="block text-sm font-medium">
+          <label htmlFor="tricount-link" className="block text-sm font-semibold">
             {es.pasteLabel}
           </label>
           <input
@@ -46,7 +46,7 @@ export function PasteBox({ onSubmit, busy, error }: Props) {
         <button
           type="submit"
           disabled={busy}
-          className="w-full rounded bg-black p-2 text-white disabled:opacity-50"
+          className="w-full cursor-pointer rounded bg-accent p-2 text-on-accent motion-safe:transition-colors enabled:hover:bg-gray-700 enabled:active:bg-gray-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50"
         >
           {busy ? es.loading : es.load}
         </button>
