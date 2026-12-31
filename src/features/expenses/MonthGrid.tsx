@@ -26,7 +26,7 @@ export function MonthGrid({
   const index = years.indexOf(year);
   const prev = years[index - 1];
   const next = years[index + 1];
-  const arrow = `inline-flex size-11 items-center justify-center rounded border border-gray-300 disabled:opacity-50 ${FOCUS}`;
+  const arrow = `inline-flex size-11 items-center justify-center rounded border border-gray-300 enabled:cursor-pointer motion-safe:transition-colors enabled:hover:bg-gray-100 enabled:active:bg-gray-200 disabled:opacity-50 ${FOCUS}`;
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
@@ -59,7 +59,7 @@ export function MonthGrid({
               key={group.month}
               type="button"
               onClick={() => onOpen(group.month)}
-              className={`${TILE} border-gray-300 bg-white text-left ${FOCUS}`}
+              className={`${TILE} cursor-pointer border-gray-300 bg-white text-left motion-safe:transition-colors hover:bg-gray-100 active:bg-gray-200 ${FOCUS}`}
             >
               <span className="text-sm font-semibold capitalize">{monthName(group.month)}</span>{' '}
               <span className="whitespace-nowrap text-sm tabular-nums">

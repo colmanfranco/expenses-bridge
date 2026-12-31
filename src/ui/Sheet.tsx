@@ -143,7 +143,7 @@ export function Sheet({
               const dialog = event.currentTarget.closest('dialog');
               if (dialog) requestClose(dialog);
             }}
-            className="-mt-2 -mr-2 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+            className="-mt-2 -mr-2 inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded motion-safe:transition-colors hover:bg-gray-100 active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
           >
             <CloseIcon />
           </button>
