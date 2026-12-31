@@ -1,7 +1,8 @@
 ---
 phase: "03"
 slug: spending-insights
-status: draft
+status: approved
+reviewed_at: 2026-12-31
 shadcn_initialized: false
 preset: none
 created: "2026-12-31"
@@ -13,7 +14,9 @@ created: "2026-12-31"
 
 Sources: 03-CONTEXT.md (D-01..D-17 are locked and used as written), 02-UI-SPEC.md (spacing, typography, accent rules, pill, sheet and segmented-control contracts are inherited, not re-asked), REQUIREMENTS.md (INS-01..INS-10), `.claude/CLAUDE.md` (stack, React `useEffect` rule), and the code in `src/` (plain Tailwind 4, no `components.json`, hand-written components in `src/ui/` and `src/features/`). No RESEARCH.md exists for this phase. Values marked "(default)" are the researcher's choice where CONTEXT left it to discretion; every discretion item named in CONTEXT is decided here so the executor does not have to choose.
 
-Scope of this contract: the Gastos | Resumen tab bar, the Resumen page (filters, stats row, six cards, month breakdown sheet), drill-down into Gastos, and the system-following dark mode of the whole app (D-16). Per-expense exclusion is out of scope (D-01); nothing here hides data from a chart.
+Scope of this contract: the Gastos | Resumen tab bar, the Resumen page (filters, stats row, six cards, month breakdown sheet), drill-down into Gastos, the system-following dark mode of the whole app (D-16), and the hover / pressed / focus states of every interactive control in the app (see Control States). Per-expense exclusion is out of scope (D-01); nothing here hides data from a chart.
+
+Revision 2026-12-31 (user decisions after the first approval, locked): **U1** Gastos and Resumen filters (Categoría, Desde, Hasta) are a draft that only takes effect when the user presses "Aplicar" (Gastos is built by quick 261231-scp; Resumen follows the same pattern); **U2** the Gastos filter toggle is an icon button with a count badge, `aria-label` "Filtros"; **U3** every interactive control has hover and pressed states (month tiles, year arrows, sheet close X and the filter button were reported missing; commits 2dd5fea and f7e92ed fixed them in code). The Resumen sections below, the Control States section and the Copywriting table carry these.
 
 ---
 
@@ -25,10 +28,10 @@ Scope of this contract: the Gastos | Resumen tab bar, the Resumen page (filters,
 | Preset | not applicable |
 | Component library | none (hand-written components). Reused as they are: `SegmentedControl`, `Sheet`, `CategoryPill`, `ReviewSheet`, `icons.tsx`. |
 | Chart library | Recharts 3.11.3 (CLAUDE.md stack; the only new runtime dependency). Peer `react-is` must be a direct dependency pinned to `19.3.1`: the installed transitive copy is 17.0.2 (`node_modules/react-is`, checked 2026-12-31) and a mismatched `react-is` breaks Recharts rendering on React 19. Phase 1's package-legitimacy gate applies at install time. Recharts draws only the two time-series charts (monthly stacked bars, payer trend). Ranked category bars, the payer split bar and the top lists are plain HTML/CSS: lighter, accessible as buttons, and they need no chart library. |
-| Icon library | none installed. Inline SVG in `src/ui/icons.tsx`. This phase adds no icon: it uses `ChevronLeftIcon`, `ChevronRightIcon` (month stepper, drill-down rows) and `CloseIcon` (in `Sheet`). |
+| Icon library | none installed. Inline SVG in `src/ui/icons.tsx`. This phase adds no icon: it uses `ChevronLeftIcon`, `ChevronRightIcon` (month stepper, drill-down rows) and `CloseIcon` (in `Sheet`). The Gastos filter icon button (U2) uses a `FilterIcon` that quick 261231-scp adds to the same file; Resumen has no filter toggle (its filter block is always visible), so it does not use it. |
 | Font | System UI stack from Tailwind's `font-sans`; nothing is loaded (unchanged). Numbers in stats, rows and chart ticks use `tabular-nums`. |
 
-Component Inventory: omitted on purpose (`Tool: none`, per the template). Existing building blocks and where this phase reuses them:
+Component Inventory: omitted on purpose (`Tool: none`, per the template). The table below is a **non-exhaustive reuse map** of the hand-written building blocks this phase is known to reuse, not a closed allowlist and not an inventory of an installed package; other existing components in `src/ui/` and `src/features/` may be reused when the layout needs them.
 
 | Building block | File | Reuse in this phase |
 |----------------|------|---------------------|
@@ -36,7 +39,7 @@ Component Inventory: omitted on purpose (`Tool: none`, per the template). Existi
 | Sheet (`bottom` variant, `footer` prop) | `src/ui/Sheet.tsx` | The month breakdown (D-10). |
 | CategoryPill (read-only `<span>`, no `onPress`) | `src/features/expenses/CategoryPill.tsx` | The category on each "Gastos más grandes" row. |
 | ReviewSheet | `src/features/expenses/ReviewSheet.tsx` | Opened from the suggestion note (D-09). Its confirm flow lives in `ExpenseList` today and must be reachable from Resumen (lift it out; no design change). |
-| Date box markup (`DATE_BOX_CLASS`, `DATE_INPUT_CLASS`) | `src/features/expenses/FilterBar.tsx` | Extract into one shared `DateRangeFields` (suggested `src/ui/DateRangeFields.tsx`) used by Gastos and Resumen so the two tabs cannot drift (D-05). |
+| Date box markup (`DATE_BOX_CLASS`, `DATE_INPUT_CLASS`) | `src/features/expenses/FilterBar.tsx` | Extract into one shared `DateRangeFields` (suggested `src/ui/DateRangeFields.tsx`) used by Gastos and Resumen so the two tabs cannot drift (D-05). It is a controlled pair (`value` / `onChange`), so each tab can feed it its draft values (U1). |
 | `formatEur`, `monthName`, `monthLabel`, `dayLabel`, `displayLabel`, `groupByMonth` | `src/domain/` | All amounts, month names and name grouping. |
 
 ---
@@ -70,6 +73,7 @@ Named size tokens (declared so the scale stays closed; every value in this spec 
 | swatch | 12px (`size-3`) | Legend and payer swatch |
 
 Exceptions:
+- **Accepted off-scale tokens.** Every value in this spec is a multiple of 4, but five of the named tokens are not steps of the 4 / 8 / 16 / 24 / 32 / 48 / 64 scale: `inset` 12px, `swatch` 12px, `pill` 28px, `touch` 44px, and the two chart heights `chart-month` 240px and `chart-payer` 160px. They are accepted exceptions, named and bounded above so no other off-scale value may appear. `inset`, `pill` and `touch` were already declared as named tokens and accepted in 02-UI-SPEC (Spacing table and its Exceptions list; that phase shipped with them); `swatch` reuses the `inset` value; the chart heights are chart dimensions, not layout spacing, and have no scale-step equivalent that fits 28 months of stacked bars. Spacing between elements stays on the scale.
 - The month column hit area is narrower than `touch` on phones with many months (see Layout, monthly card). It is the one place a control is below 44px; it is mitigated by the stepper arrows in the month sheet and by the month select (both 44px). Recorded here instead of left implicit.
 - The focus-indicator offset of 2px is a line property of the outline, not a spacing step (same ruling as 02-UI-SPEC).
 
@@ -77,7 +81,17 @@ Exceptions:
 
 ## Typography
 
-Exactly 4 sizes and 2 weights in every file this phase creates or edits, the same set as 02-UI-SPEC. No chart text is smaller than 14px.
+Exactly 4 sizes and 2 weights in every file this phase creates or edits, the same set as 02-UI-SPEC. No chart text is smaller than 14px. The rule is not waived for files that are edited only for the D-16 dark-mode class migration: editing a file for any reason in this phase also migrates its off-scale type, and this is part of the D-16 work, not a separate task. The off-scale classes that exist today in files this phase edits, and what each becomes:
+
+| File | Today | Becomes |
+|------|-------|---------|
+| `features/setup/PasteBox.tsx` | `h1` `text-2xl font-bold`; field label `text-sm font-medium` | `text-2xl font-semibold`; `text-sm font-semibold` |
+| `features/categories/CategoryForm.tsx` | label `text-sm font-medium` | `text-sm font-semibold` |
+| `features/categories/CategoriesScreen.tsx` | label `text-sm font-medium` | `text-sm font-semibold` |
+| `features/expenses/Header.tsx` | `h1` `text-2xl font-bold`; update-time `text-xs` | `text-2xl font-semibold`; `text-sm` |
+| `features/expenses/FilterBar.tsx` | `Field` label and period legend `font-medium`; date captions `text-xs leading-4` (the captions move to the shared `DateRangeFields`) | `font-semibold`; `text-sm leading-5` |
+
+These files are edited by D-16 (the `bg-white`, `bg-black text-white`, `outline-black` migration table below; `Header.tsx` and `FilterBar.tsx` are also edited for the tabs, the shared date fields and the filter button), so they are in scope of this rule; the earlier 02-UI-SPEC exemption for `PasteBox` ends here. If one of them turns out to need no other edit at all, the executor still applies the row above, because the file is touched by the phase either way.
 
 | Role | Size | Weight | Line Height |
 |------|------|--------|-------------|
@@ -88,8 +102,9 @@ Exactly 4 sizes and 2 weights in every file this phase creates or edits, the sam
 
 Rules:
 - Selects and date inputs are 16px (`text-base`) so iOS Safari does not zoom on focus.
-- `font-medium` and `font-bold` are not used in new or edited files. The shared `DateRangeFields` and the Resumen category label use `font-semibold` for field labels (the existing `Field` in `FilterBar.tsx` uses `font-medium`; it migrates to `font-semibold` when that file is edited).
-- The date-box caption (`Desde` / `Hasta`) is `text-xs` (12px) today (quick 261231-rlg). When it moves into the shared component it becomes `text-sm leading-5` so the 4-size rule holds; the box grows by about 2px and stays at least 44px (`min-h-11`). `Header.tsx` (update time) and other untouched files keep their current `text-xs` until next edited.
+- `font-medium` and `font-bold` are not used in new or edited files (migration list above). The shared `DateRangeFields` and the Resumen category label use `font-semibold` for field labels.
+- The date-box caption (`Desde` / `Hasta`) is `text-xs` (12px) today (quick 261231-rlg). When it moves into the shared component it becomes `text-sm leading-5` so the 4-size rule holds; the box grows by about 2px and stays at least 44px (`min-h-11`).
+- The "Aplicar" button, the unapplied-changes caption and the applied-filters summary line use Label (14px). Button text stays 14 semibold.
 - Tick labels, legend, deltas and every number use `tabular-nums`.
 - Chart SVG text uses the same 14px / 400 / ink-muted style, set through utility classes (`fill-gray-600 text-sm`), not through Recharts' default 12px.
 
@@ -104,16 +119,19 @@ Roles after the dark-mode work (D-16). The light column is today's palette; the 
 | Dominant (60%) `surface` | `#ffffff` | `#111827` | Page, cards, rows, sheet surface |
 | Secondary (30%) `gray-50` / `gray-100` | `#f9fafb` / `#f3f4f6` | `#1f2937` | Filter block, stat tiles, segmented-control track, ranked-bar track, "Sin categoría" pill |
 | Border `gray-300` | `#d1d5db` | `#4b5563` | Card and button borders |
-| Hairline `gray-200` / `gray-100` | `#e5e7eb` / `#f3f4f6` | `#374151` / `#1f2937` | Row dividers, chart grid lines; `gray-200` is also the hover fill |
+| Hairline `gray-200` / `gray-100` | `#e5e7eb` / `#f3f4f6` | `#374151` / `#1f2937` | Row dividers, chart grid lines; `gray-100` / `gray-200` / `gray-300` are also the hover and pressed fills (Control States) |
 | Input border `gray-500` | `#6b7280` | `#9ca3af` | Date boxes, selects |
 | Text `gray-900` | `#111827` | `#f3f4f6` | Primary text (17.7:1 light, 16.1:1 dark on surface) |
 | Text secondary `gray-600` | `#4b5563` | `#9ca3af` | Labels, sub-lines, ticks (7.6:1 light; 7.0:1 on surface and 5.8:1 on `#1f2937` dark) |
 | Accent (10%) `accent` / `on-accent` | `#000000` / `#ffffff` | `#f3f4f6` / `#111827` | See reserved list below |
 
-Accent reserved for (and nothing else):
-1. The selected segment of the Gastos / Resumen tab bar (and every other segmented control, as in Phase 2).
-2. The "Ver gastos" primary button in the month sheet footer.
-3. The keyboard focus outline on every new control (`focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent`).
+**Accent is the primary-action and current-selection color.** It marks the one thing a user is expected to press or the one option that is currently selected, and it is never used as decoration, as a chart color, or to carry a status. Accent is used for exactly these roles, and every existing screen's use of black fill is one of them:
+1. **Selection**: the selected segment of the Gastos / Resumen tab bar and of every other segmented control (as in Phase 2); the selection ring on the current category chip in the tagging sheet (`ring-accent`, Phase 2); the native checkbox tick (`accent-(--color-accent)`); the count badge on the Gastos filter button (U2).
+2. **Primary action**: the filled primary button of a surface, at most one per sheet, panel or screen: "Ver gastos" (month sheet footer), "Aplicar" (Gastos filter panel and Resumen filter block), and the existing primary buttons in `CategorySheet`, `ReviewSheet` (confirm), `PushPreview`, `ProgressSheet`, `CategoriesScreen`, `CategoryForm`, `App`, `ErrorScreen` and `PasteBox`. Their fill is `bg-accent text-on-accent` per the migration table below.
+3. **Progress**: the fill of the `ProgressSheet` progress bar (`bg-accent` on a `gray-200` track).
+4. **Focus**: the keyboard focus outline on every control (`focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent`).
+
+Not accent: secondary buttons (bordered, `border-gray-300`, ink text), text-style buttons, chart series, category pills, deltas, hover and pressed fills (gray steps, Control States), the destructive confirm (`bg-danger`). The old "and nothing else" list is replaced by these four roles so the existing primary buttons are covered by name, not left as contradictions.
 
 Destructive: not used in this phase (no delete or irreversible action). The existing destructive button keeps its meaning and gets a dark-safe token (below).
 
@@ -131,7 +149,7 @@ The whole app follows `prefers-color-scheme`; there is no toggle and nothing is 
 | Existing class | New class |
 |----------------|-----------|
 | `bg-white` | `bg-surface` |
-| `bg-black text-white` (accent fills: selected segment, primary buttons) | `bg-accent text-on-accent` |
+| `bg-black text-white` (accent fills: selected segment, primary buttons), and `bg-black` alone (ProgressSheet progress fill) | `bg-accent text-on-accent`; `bg-accent` |
 | `outline-black`, `ring-black`, `text-black` | `outline-accent`, `ring-accent`, `text-accent` |
 | `accent-black` (checkbox) | `accent-(--color-accent)` |
 | `bg-red-700 text-white` (destructive confirm) | `bg-danger text-white` |
@@ -184,9 +202,13 @@ Register: informal Spanish ("tú"), consistent with Phases 1-2. All strings live
 | Element | Copy |
 |---------|------|
 | Primary CTA (phase) | Ver gastos (month sheet footer; `aria-label` "Ver gastos de {mes}") |
+| Filter CTA (Gastos panel and Resumen block) | Aplicar (`es.applyFilters`; the same string and the same primary-button style on both tabs) |
+| Gastos filter toggle (U2) | Icon button, `FilterIcon`, no visible text; `aria-label` "Filtros" (existing `es.filters`, no count in the label); count badge with the number of applied filters, hidden when 0. Replaces the text "Filtros (N)". |
 | Tab bar (`legend` "Sección") | Gastos / Resumen |
 | Filter block (visually hidden `legend`) | Filtros del resumen |
-| Filter fields | Desde / Hasta (existing `es.periodFrom` / `es.periodTo`), Categoría (existing), options as in Gastos (Todas las categorías, Sin categoría, then predefined, then custom). Link-button: Limpiar filtros (existing), shown only when a filter is set. |
+| Filter fields | Desde / Hasta (existing `es.periodFrom` / `es.periodTo`), Categoría (existing), options as in Gastos (Todas las categorías, Sin categoría, then predefined, then custom). Link-button: Limpiar filtros (existing), shown only when a draft or applied filter is set. |
+| Unapplied-changes caption (Resumen filter block, only while the draft differs from the applied filters) | Cambios sin aplicar |
+| Applied-filters summary line (Resumen, always rendered under the filter block) | Semibold label «Mostrando:» then two parts joined by " · ", both always present so the line never changes shape: the period part is «del {dd/mm/aaaa} al {dd/mm/aaaa}», «desde {fecha}», «hasta {fecha}» or, with both dates empty, «todo el periodo»; the category part is «{categoría}» or «todas las categorías». Example: "Mostrando: del 01/09/2025 al 31/12/2025 · Comida". Same date wording as the Gastos summary line. It always reflects the applied filters, never the draft. |
 | Stat labels and sub-lines | Total · «{N} gastos» (1 gasto). Promedio mensual · «{k} meses completos» (1 mes completo). Mediana mensual · «de {k} meses completos». Último mes vs anterior · «{mes} vs {mes anterior}» (long month names). Año anterior · «vs mismo periodo {año}» (see Figures for other spans). |
 | Stat values when not computable | "—" with the reason as the sub-line: «aún no hay un mes completo» (average, median); «hacen falta 2 meses completos» (month over month); «sin gasto el mes anterior» (month over month, previous month 0); «sin datos del año anterior» (year over year, D-15 verbatim) |
 | Card titles | Gasto por mes · Gasto por categoría · Pagado por · Meses con más gasto · Nombres con más gasto · Gastos más grandes |
@@ -197,9 +219,9 @@ Register: informal Spanish ("tú"), consistent with Phases 1-2. All strings live
 | Ranked rows | «{categoría}», «{importe}», «{share}» ("<1 %" below one percent). Row `aria-label`: «{categoría}: {importe}, {share}. Ver gastos» |
 | Pagado por | Rows «{nombre}» + «{share} · {importe}» (for example "58 % · 7.123,40 €"). Sub-heading for the small chart: Por mes. |
 | Top lists | Month row: «{mes}» + «{importe}», second line «{importe} sobre el promedio» or «{importe} bajo el promedio». Name row: «{nombre}» + «{N} × · {importe}» (existing `es.timesTotal`). Expense row: «{nombre}», «{importe}», «{día} · pagó {nombre}» (existing `es.paidBy`), category pill. Buttons: Ver más / Ver menos. |
-| Empty state heading (filters match nothing) | Nada que mostrar con estos filtros |
-| Empty state body (filters match nothing) | Ningún gasto cumple las fechas y la categoría elegidas. Amplía el rango o limpia los filtros. (button: Limpiar filtros) |
-| Empty state body (Desde after Hasta) | La fecha Desde es posterior a Hasta. Cambia una de las dos o limpia los filtros. (button: Limpiar filtros) |
+| Empty state heading (filters match nothing) | Nada que mostrar con estos filtros (shown only for applied filters, never for an unapplied draft) |
+| Empty state body (filters match nothing) | Ningún gasto cumple las fechas y la categoría aplicadas. Amplía el rango o limpia los filtros. (button: Limpiar filtros) |
+| Empty state body (Desde after Hasta, applied) | La fecha Desde es posterior a Hasta. Cambia una de las dos, pulsa Aplicar o limpia los filtros. (button: Limpiar filtros) |
 | Empty state (tricount has no spending at all) | Todavía no hay gastos que resumir en este tricount. |
 | Empty card state (top months, no full month) | Aún no hay un mes completo en este rango. |
 | Error state | Resumen has no load or submit of its own. Load, refresh and stale-data errors stay with Phase 1 (`StaleBanner`, error screen, existing Spanish messages) and the charts stay rendered from the last data. A drill-down never fails. |
@@ -231,12 +253,16 @@ Under the shared `Header`, before the tab panel: `SegmentedControl` `legend` "Se
 
 One scrolling column, `space-y-4`.
 
-1. **Filter block**, always visible (insights are about narrowing, so no collapse): `rounded border border-gray-300 bg-gray-50 p-4`, a `<fieldset>` with the hidden legend. Grid: `grid-cols-2 gap-2` for the shared Desde / Hasta date boxes (caption inside the box, as in Gastos), and the Categoría `<select>` (`min-h-11 w-full rounded border border-gray-500 bg-surface px-3 text-base`) full width below; from `sm` the three sit in one row (`sm:grid-cols-3`). Date inputs carry `min` / `max` from each other as in Gastos. "Limpiar filtros" below the grid, only when a filter is set.
-2. **Stats row**: `grid grid-cols-2 gap-2`. The Total tile spans both columns; Promedio mensual, Mediana mensual, Último mes vs anterior and Año anterior are four tiles (2 x 2; one row of four from `sm`). Tile: `rounded-lg bg-gray-50 p-3` (no border), label 14 gray-600, value 18 semibold (Total: 24), sub-line 14 gray-600 (may wrap to two lines). Delta values carry an explicit sign ("+12 %", "-3 %", "0 %") and use the es-ES `signDisplay: 'exceptZero'`.
-3. **Suggestion note** (only when the included suggestion amount is above 0): one full-width `<button>` styled like the Gastos `SuggestionStrip` (`min-h-11 rounded border border-gray-300 bg-gray-50 px-4 text-left text-sm`, `ChevronRightIcon` at the right) opening the existing `ReviewSheet`. It sits between the stats row and the first card because it qualifies every figure above and below it. The suggestion amount is the sum of counted spending in the current filters whose source is `suggestion`. "N ingresos excluidos" is not repeated here: the shared Header already shows it on both tabs, and a global count next to filtered figures would mislead.
-4. **Cards**, in this order (D-07): Gasto por mes, Gasto por categoría, Pagado por, Meses con más gasto, Nombres con más gasto, Gastos más grandes. Card: `<section>` with `rounded-lg border border-gray-300 bg-surface p-4`, title `<h2>` (18 semibold). Cards never carry a scroll of their own.
+1. **Filter block**, always visible (insights are about narrowing, and the charts must stay next to the controls that shape them, so there is no collapse and no filter icon toggle here; this is the one deliberate difference from Gastos, whose panel opens from the icon button): `<form>` styled `rounded border border-gray-300 bg-gray-50 p-4`, containing a `<fieldset>` with the hidden legend. Grid: `grid-cols-2 gap-2` for the shared Desde / Hasta date boxes (caption inside the box, as in Gastos), and the Categoría `<select>` (`min-h-11 w-full rounded border border-gray-500 bg-surface px-3 text-base`) full width below; from `sm` the three sit in one row (`sm:grid-cols-3`). Date inputs carry `min` / `max` from each other as in Gastos. **These three fields edit a draft (U1); nothing in the page changes until "Aplicar" is pressed.** Below the grid, a footer row `mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end`:
+   - **"Aplicar"**, `type="submit"` (Enter in a date box or the select also applies): `min-h-11 w-full rounded bg-accent px-4 text-sm font-semibold text-on-accent` on phones, `sm:w-auto sm:min-w-32` from `sm`, right-aligned; it is the block's single primary button and is always enabled (an enabled button always responds, so keyboard focus is never stranded on a disabled control). Pressing it copies the draft into the applied filters, so all figures, charts and lists recompute (synchronous, about 1,000 rows, no spinner), and focus stays on the button.
+   - "Limpiar filtros" (text-style button, below Aplicar on phones, left of it from `sm`), shown when the draft or the applied filters have any value set. It clears the draft **and** the applied filters at once; it does not need an Aplicar.
+   - While the draft differs from the applied filters, the caption "Cambios sin aplicar" (14 gray-600, `role="status"`) sits in the same footer, above Aplicar on phones and left of the buttons from `sm`. It disappears after Aplicar or when the draft is edited back to the applied values.
+2. **Applied-filters summary line**, directly under the filter block, always rendered (`text-sm`, ink `gray-900` when any filter is applied, `gray-600` when none; `wrap-break-word`; `aria-live="polite"` so Aplicar is confirmed to screen readers). It names the filters the figures below actually use (Copywriting table), so the user can tell which filters are applied at a glance, including after a tab switch and while an unapplied draft is open. This is how "which filters are applied" is shown on the page; the charts themselves carry no extra chip.
+3. **Stats row**: `grid grid-cols-2 gap-2`. The Total tile spans both columns; Promedio mensual, Mediana mensual, Último mes vs anterior and Año anterior are four tiles (2 x 2; one row of four from `sm`). Tile: `rounded-lg bg-gray-50 p-3` (no border), label 14 gray-600, value 18 semibold (Total: 24), sub-line 14 gray-600 (may wrap to two lines). Delta values carry an explicit sign ("+12 %", "-3 %", "0 %") and use the es-ES `signDisplay: 'exceptZero'`.
+4. **Suggestion note** (only when the included suggestion amount is above 0): one full-width `<button>` styled like the Gastos `SuggestionStrip` (`min-h-11 rounded border border-gray-300 bg-gray-50 px-4 text-left text-sm`, `ChevronRightIcon` at the right; states per Control States) opening the existing `ReviewSheet`. It sits between the stats row and the first card because it qualifies every figure above and below it. The suggestion amount is the sum of counted spending in the applied filters whose source is `suggestion`. "N ingresos excluidos" is not repeated here: the shared Header already shows it on both tabs, and a global count next to filtered figures would mislead.
+5. **Cards**, in this order (D-07): Gasto por mes, Gasto por categoría, Pagado por, Meses con más gasto, Nombres con más gasto, Gastos más grandes. Card: `<section>` with `rounded-lg border border-gray-300 bg-surface p-4`, title `<h2>` (18 semibold). Cards never carry a scroll of their own.
 
-When the filters match no spending, items 2-4 and all cards are replaced by the empty state; the filter block stays. The monthly chart and the "Pagado por" chart each render only when there is at least one month.
+When the applied filters match no spending, items 3-5 are replaced by the empty state; the filter block and the summary line stay. The monthly chart and the "Pagado por" chart each render only when there is at least one month.
 
 ### Monthly card (INS-01, D-08, D-10, D-14)
 
@@ -257,7 +283,7 @@ Footer (`Sheet` `footer`): "Ver gastos", `min-h-11 w-full rounded bg-accent px-4
 
 ### Gasto por categoría card (INS-02, D-04)
 
-A list, one `<li>` per category with spending in the current filters, largest first, all shown (no cap). Each row is a full-width `<button>` (`min-h-11 -mx-2 rounded px-2 py-2 text-left`, hover `bg-gray-100`, active `bg-gray-200`, `ChevronRightIcon` at the end):
+A list, one `<li>` per category with spending in the current filters, largest first, all shown (no cap). Each row is a full-width `<button>` (`min-h-11 -mx-2 rounded px-2 py-2 text-left`, states per Control States (row recipe), `ChevronRightIcon` at the end):
 
 ```
 Line 1:  [category label, 16 semibold, truncate]        [amount, tabular-nums]   [share, 14 gray-600, w-12 right]   [chevron]
@@ -287,20 +313,65 @@ The pill inside a row is a `<span>` (no nested interactive element). With no ful
 
 ### Drill-down into Gastos (D-04, D-05)
 
-Every tap target above does the same three things: sets the Gastos tab, switches Gastos to its "Todos" view (filters live there, not in "Por mes"), and overwrites the Gastos filters with the carried values (replacing, never merging, any earlier Gastos filters). Carried values always include the Resumen's own filters so the rows that open add up to the figure that was tapped:
+Every tap target above does the same three things: sets the Gastos tab, switches Gastos to its "Todos" view (filters live there, not in "Por mes"), and overwrites the Gastos filters with the carried values (replacing, never merging, any earlier Gastos filters). Carried values always include the Resumen's own **applied** filters (never an unapplied draft) so the rows that open add up to the figure that was tapped. The drill-down writes the Gastos filters directly as applied filters, and Gastos' own draft (if its panel was open) is reset to those values:
 
 | Tapped | Gastos category | Gastos Desde / Hasta | Gastos search |
 |--------|-----------------|----------------------|---------------|
-| Category row | the row's category | the Resumen's Desde / Hasta | empty |
-| "Ver gastos" in the month sheet | the Resumen's category | first and last day of that month, narrowed to the Resumen's range when the range cuts the month (D-05 refinement, so the count equals the month's figure) | empty |
+| Category row | the row's category | the Resumen's applied Desde / Hasta | empty |
+| "Ver gastos" in the month sheet | the Resumen's applied category | first and last day of that month, narrowed to the Resumen's range when the range cuts the month (D-05 refinement, so the count equals the month's figure) | empty |
 | Month row in Meses con más gasto | same as month sheet | same as month sheet | empty |
-| Name row / biggest-expense row | the Resumen's category | the Resumen's Desde / Hasta | the row's name |
+| Name row / biggest-expense row | the Resumen's applied category | the Resumen's applied Desde / Hasta | the row's name |
 
-After the switch the Gastos summary line (Copywriting table) shows what is applied with "Limpiar filtros", and keyboard focus moves to that line (`tabIndex={-1}`). There is no back stack: the user returns with the Resumen tab, whose own filters are untouched. Gastos' search is a substring match on the normalized name, so a name drill-down can list more rows than the "N ×" figure; the summary line shows the real count.
+After the switch the Gastos summary line (Copywriting table) shows what is applied with "Limpiar filtros", and keyboard focus moves to that line (`tabIndex={-1}`). There is no back stack: the user returns with the Resumen tab, whose own filters (draft and applied) are untouched. Gastos' search is a substring match on the normalized name, so a name drill-down can list more rows than the "N ×" figure; the summary line shows the real count.
 
 ### Gastos tab changes
 
-Only these: the tab bar above it, its filter state lifted so drill-down can write it, the shared `DateRangeFields`, the longer summary line, and the dark-theme class migration. No other layout change.
+Only these: the tab bar above it, its filter state lifted so drill-down can write it, the shared `DateRangeFields`, the longer summary line, the dark-theme class migration, and the filter behaviour built by quick 261231-scp, which this contract only aligns with: the filter toggle is an icon button (`FilterIcon`, count badge, `aria-label` "Filtros", U2); Categoría and Desde / Hasta edit a draft; "Aplicar" (primary button, same style and copy as Resumen) applies it and closes the panel; closing the panel without Aplicar discards the draft; search stays live. A drill-down overwrites the applied Gastos filters. Hover, pressed and focus states of all of these follow Control States. No other layout change.
+
+---
+
+## Control States (hover, pressed, focus, disabled; U3)
+
+Every interactive control in the app has a hover state, a pressed state and a focus ring. The user reported missing states four times (month tiles, year arrows, sheet close X, filter button); this table is the checklist so none is left to chance. Classes in code shipped by commits 2dd5fea and f7e92ed are the reference; new controls copy the recipe of their class.
+
+Shared rules:
+- Every control carries `cursor-pointer` (not `<select>` / date boxes, which use the native cursor), `motion-safe:transition-colors`, and no transform, scale or shadow change on any state. Color is the only thing that moves.
+- Pressed (`active:`) is the touch feedback: Tailwind 4 applies `hover:` only on devices that can hover, so a phone gets the pressed fill and nothing sticky.
+- Disableable buttons (`disabled` attribute) guard hover and pressed with the `enabled:` prefix and show `disabled:opacity-50 disabled:cursor-not-allowed`. Disabled controls are exempt from contrast (WCAG 1.4.3 inactive components).
+- Focus is the same on everything: `focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent` (`has-[:focus-visible]:` on a wrapper whose inner input takes focus, as in `SegmentedControl` and the date boxes). It never relies on color change alone.
+- **Dark mode needs no `dark:` prefixes**: the recipes use `gray-*` steps that the dark theme remaps (Color, "Dark mode mechanism" item 3), so each recipe flips by itself. Resulting fills and text contrast, computed 2026-12-31:
+
+| Recipe (used on) | Classes | Light hover / pressed | Dark hover / pressed | Text contrast (hover / pressed) |
+|------------------|---------|-----------------------|----------------------|----------------------------------|
+| Surface (control sits on `surface`) | `hover:bg-gray-100 active:bg-gray-200` | `#f3f4f6` / `#e5e7eb` | `#1f2937` / `#374151` | ink 16.1 / 14.3 light; 13.3 / 9.4 dark |
+| Filled (control sits on a `gray-50` or `gray-100` fill, where `gray-100` would be invisible in dark because both map to `#1f2937`) | `hover:bg-gray-200 active:bg-gray-300` | `#e5e7eb` / `#d1d5db` | `#374151` / `#4b5563` | ink 14.3 / 12.0 light; 9.4 / 6.9 dark |
+| Accent (primary button) | `hover:bg-gray-700 active:bg-gray-600` | `#374151` / `#4b5563` | `#d1d5db` / `#9ca3af` | on-accent 10.3 / 7.6 light; 12.0 / 7.0 dark |
+| Input border (date boxes, selects) | `hover:border-gray-900` | border `#6b7280` to `#111827` | `#9ca3af` to `#f3f4f6` | not applicable (no fill change) |
+| Danger (existing destructive confirm) | `enabled:hover:brightness-90 enabled:active:brightness-75` | darker `#b91c1c` | darker `#dc2626` | white stays at 6.5 or better |
+
+`gray-600` secondary text inside a row that is being pressed in dark mode falls to about 4.1:1 on `#374151`; that is a transient pressed state, accepted, and the hover state (5.8:1 on `#1f2937`) passes.
+
+Per control class:
+
+| Control | Recipe and exact states | Notes |
+|---------|------------------------|-------|
+| Tab bar segments (`SegmentedControl`, also Phase 2 toggles) | Unselected: `cursor-pointer text-gray-900 hover:bg-gray-200 active:bg-gray-300` (Filled recipe, the track is `gray-100`). Selected: accent fill, no hover or pressed change (it is not pressable again). Focus: `has-[:focus-visible]` outline on the segment. | Matches the code in `SegmentedControl.tsx`. |
+| Stepper chevrons (month sheet, 44x44) | Surface recipe, `rounded`. Disabled at the first and last month: `disabled:opacity-50`, no hover or pressed. Focus outline. | Hover shape is the 44px square. |
+| Sheet close X (`Sheet`) | `rounded`, Surface recipe, `min-h-11 min-w-11`. Focus outline. | Matches code (f7e92ed); this is the checker-flagged control. |
+| "Ver gastos" footer button and every other primary button ("Aplicar", Phase 2 confirm buttons) | Accent recipe. Disabled (empty month): `disabled:opacity-50`, no hover or pressed. Focus outline. | One per surface (Color, accent role 2). |
+| Aplicar | Accent recipe, as above, in both the Gastos panel and the Resumen block. | Always enabled in Resumen (Layout, filter block). |
+| Gastos filter icon button (U2) | `min-h-11 min-w-11 rounded border border-gray-300`, Surface recipe, `FilterIcon` `size-6` `aria-hidden`, count badge `bg-accent text-on-accent`, hidden at 0. `aria-expanded` mirrors the panel. Focus outline. | The badge is not a control and has no states. |
+| Secondary bordered buttons (existing `border-gray-300` buttons such as "Actualizar" and the Cancel buttons) | Surface recipe, `rounded border border-gray-300`; `enabled:` guards while the 30 s refresh cooldown disables it. Focus outline. Header "Volver" (text-style, `text-gray-600`) also darkens its text to `gray-900` on hover. | Header buttons sit on `surface`. |
+| Text-style buttons ("Ver más" / "Ver menos", «… categorías ocultas · Mostrar todas», "Limpiar filtros", "Revisar") | `min-h-11 rounded px-2 -mx-2 underline`, Filled recipe when on a gray-50 block (filter block) or Surface recipe on a card. The underline stays in every state. Focus outline. | `px-2 -mx-2` gives the hover fill room without shifting the text. |
+| Legend chips | The hover and pressed fill is on the 28px chip, not the 44px hit area: `rounded-full px-2` Surface recipe. Off chips keep `line-through` in every state. Focus outline on the chip (the 2px offset plus 2px outline fits the `gap-x-2` / `gap-y-4`). | `aria-pressed` carries the on/off state. |
+| Ranked category rows, top-list rows (full-width buttons) | `-mx-2 rounded px-2`, Surface recipe. Focus outline. | Inside a card on `surface`. |
+| Suggestion note, Gastos `SuggestionStrip` | Filled recipe (the strip is `bg-gray-50`), `rounded`. Focus outline. | Both entry points to `ReviewSheet`. |
+| Chart month columns (pointer devices) | Hover: the current-month cursor band (`gray-100`) draws behind the hovered column and the tooltip shows; pressed: band `gray-200`; `cursor-pointer`. SVG columns take no focus; the month select is the keyboard path. | The band is `gray-100` on `surface`, a Surface-recipe step. |
+| Date boxes, Categoría select, month select | Hover: `hover:border-gray-900`. Pressed: native (the browser date picker or select list opens). Focus: `has-[:focus-visible]` outline on the box (date) or `focus-visible` on the select. | No fill change on hover, so the box background stays readable under the native picker. |
+| Native checkbox (`ReviewSheet`) | `cursor-pointer`; hover and pressed native; focus outline on the 24px input; `accent-(--color-accent)`. | Hit area 44px via the label. |
+| Month tiles and year arrows (`MonthGrid`) | Surface recipe on the tiles (`border-gray-300 bg-surface`) and the arrows. Months with no tile content render a non-interactive `div` (`bg-gray-50 opacity-60`) with no pointer, hover or pressed state. Disabled arrow (first or last year): `disabled:opacity-50`, no hover. Focus outline. | Matches f7e92ed. |
+| Category pill button, chips in `CategorySheet`, color swatches, review-sheet rows | Pill: Surface recipe is not used (it is a solid fill): hover and pressed use `hover:brightness-90 active:brightness-75` on the `--cat` fill; a dashed suggestion pill uses Surface recipe. Chips, swatches: `hover:brightness-90 active:brightness-75`. Focus outline (`outline-accent`; the current chip also keeps `ring-accent`). | The read-only (Tricount) pill is a `<span>` with no pointer, hover or pressed styling (Phase 2 rule). |
+| Anything not listed | The recipe of its class: filled colored control gets brightness, neutral control gets Surface or Filled by its background, primary gets Accent. A control with no hover and pressed state is a defect. | Applies to Phase 1 and 2 controls (`PasteBox`, `ErrorScreen`, `CategoriesScreen`, `CategoryForm`, `PushPreview`, `ProgressSheet`) touched by D-16. |
 
 ---
 
@@ -308,6 +379,7 @@ Only these: the tab bar above it, its filter state lifted so drill-down can writ
 
 These decide what the numbers and states on screen are; they are pure functions in `src/domain` with an injected `today`, integer cents, `YYYY-MM-DD` / `YYYY-MM` text (no time zones).
 
+- **Filters mean applied filters.** Everywhere this spec says "the current filters" or "the filters" for Resumen it means the applied Desde / Hasta / Categoría (U1), never the unapplied draft in the filter block.
 - **What counts**: rows with `kind === 'expense'` and `counts === true` (so settle-ups, income, SETTLED and inactive rows never count), resolved category as shown in Gastos including suggestions (D-09), and the Desde / Hasta / Categoría filters. The "Sin categoría" filter value keeps only rows resolved to none.
 - **Month axis**: every calendar month from `max(Desde month, first month with spending in the ledger)` to `min(Hasta month, last month with spending in the ledger)`, so a Desde earlier than the data never adds leading empty bars. Months inside the axis with no spending are zero bars.
 - **Full month**: a month on the axis that is before today's month and that the range does not cut (Desde is null or on/before its first day; Hasta is null or on/after its last day). The first month of the tricount counts as full even if the tricount started mid-month (limitation: the app cannot know; set Desde to the next month's first day to leave it out).
@@ -322,14 +394,15 @@ These decide what the numbers and states on screen are; they are pure functions 
 
 ## Interaction Contract
 
-- **Tabs**: arrow keys move between the two segments (native radios); the selection applies immediately. Drill-down is the only other way to change tab.
-- **Filters** update every figure and chart on each change (about 1,000 rows, no debounce); a start after the end matches nothing and shows the dedicated empty copy. The Categoría select drops a category that disappeared (deleted elsewhere) to "Todas", derived at render, not synced into state.
+- **Tabs**: arrow keys move between the two segments (native radios); the selection applies immediately. Drill-down is the only other way to change tab. Switching tab keeps each tab's draft and applied filters.
+- **Filters (U1, draft + Aplicar)**: in Resumen, Categoría, Desde and Hasta edit a draft held in lifted state (it survives a tab switch within the session and resets on reload, D-06). Figures, charts, lists, the summary line and drill-down carriers read only the applied filters. "Aplicar" (button, or Enter inside the form) copies the draft into the applied filters, recomputes synchronously (about 1,000 rows, no debounce, no spinner) and keeps focus on the button; the summary line announces the result politely. "Limpiar filtros" clears draft and applied together. The filter block is not closable, so there is nothing to discard in Resumen; the draft simply stays until applied, cleared or the page reloads. In Gastos the panel opens from the filter icon button, Aplicar applies and closes it, closing it without Aplicar discards the draft, and search stays live (built by quick 261231-scp). A start after the end is not blocked: once applied it matches nothing and shows the dedicated empty copy. The Categoría select drops a category that disappeared (deleted elsewhere) to "Todas" in both the draft and the applied value, derived at render, not synced into state.
 - **Chart interaction**: monthly column tap or click opens the month sheet; the month select does the same for keyboard users; legend chips toggle with Space or Enter; ranked rows and top-list rows are buttons. No hover-only information: every tooltip fact is also in the sheet, the lists or a label.
 - **Month sheet** is the Phase 2 `Sheet`: Escape and the backdrop close it, focus returns to the opener, slide-up 200ms `ease-out` only under `motion-safe:`. Stepping months never closes it. "Ver gastos" closes the sheet and drills down.
 - **Suggestion note** opens the existing review sheet; confirming there rewrites categories in Tricount through the existing paced flow, and Resumen re-renders from the overlaid snapshot (the note and the category mix update; no spinner of its own).
 - **Refresh** (Header "Actualizar") keeps the charts on screen from the last data, then re-renders; there is no skeleton or spinner in Resumen.
 - **Reduced motion and animation**: charts do not animate at all; sheets follow the Phase 2 `motion-safe:` rule.
 - **Theme**: follows the system scheme live (no reload); nothing is stored. Charts, tooltips, hatches and pills read the CSS variables, so a scheme change repaints without JavaScript.
+- **Control states**: every control has hover, pressed and focus states from the Control States section; a control without them is a defect, in new and in existing screens touched by D-16.
 - **Focus and accessibility floor**: every control is reachable by Tab with the accent focus outline; hit areas are 44px except the documented month-column exception; text contrast is 4.5:1 or better in both themes; chart marks are 3:1 or better on their surface; no information rides on color alone (category and payer names are always text, Sin categoría and payer 2 are hatched, deltas carry a sign or a word); decorative icons are `aria-hidden`; each SVG chart is `role="img"` with a summary `aria-label`.
 - **Resumen has no writes**; nothing in this phase calls the proxy beyond what Gastos already does.
 
@@ -339,15 +412,15 @@ These decide what the numbers and states on screen are; they are pure functions 
 
 > Shape-rooted UI state coverage. Empty-state and error-state copy live in `## Copywriting Contract`; this section references those rows rather than restating them. Open topics (real-time, deep accessibility, i18n depth) are out of this closed taxonomy by design.
 
-Applicable state considerations resolved: 21 covered, 5 backstop, 0 unresolved
+Applicable state considerations resolved: 23 covered, 3 backstop, 0 unresolved (in the closed table below). Two further backstop checks that are not shape-rooted states were re-filed out of the table into the prose-owned notes after it.
 
 | Category | Element(s) | Status | Resolution / Reason |
 |----------|------------|--------|---------------------|
-| empty | list-collection (whole Resumen) | ✅ covered | Filters that match no spending render the "Nada que mostrar con estos filtros" copy with "Limpiar filtros"; Desde after Hasta renders its dedicated copy; a tricount with no spending at all renders "Todavía no hay gastos que resumir en este tricount." |
+| empty | list-collection (whole Resumen) | ✅ covered | Applied filters that match no spending render the "Nada que mostrar con estos filtros" copy with "Limpiar filtros"; an applied Desde after Hasta renders its dedicated copy; an unapplied draft never triggers either; a tricount with no spending at all renders "Todavía no hay gastos que resumir en este tricount." |
 | empty | media (monthly chart, payer chart) | ✅ covered | Neither chart renders without at least one month on the axis; they are replaced by the page empty state, never an empty axis frame |
 | empty | list-collection (month sheet) | ✅ covered | A month with no spending shows "Sin gastos este mes." and a disabled "Ver gastos" |
 | empty | list-collection (Meses con más gasto) | ✅ covered | With no full month the card shows "Aún no hay un mes completo en este rango." and no rows |
-| loading | media, list-collection | ✅ covered | Resumen mounts only after the snapshot is loaded (App renders the loader or error screen before it); during a refresh the charts and lists stay rendered from the last data, with no skeleton and no chart animation |
+| loading | media, list-collection | ✅ covered | Resumen mounts only after the snapshot is loaded (App renders the loader or error screen before it); during a refresh the charts and lists stay rendered from the last data, with no skeleton and no chart animation; pressing "Aplicar" recomputes synchronously, so it has no pending state either |
 | error | media, list-collection | ✅ covered | Load, rate-limit and stale-data failures stay with Phase 1 (`StaleBanner` above the tabs, last data on screen); Resumen has no request of its own, so it adds no error state |
 | populated | media (monthly chart) | ✅ covered | The real tricount (about 958 rows, Sep 2024 onward, about 28 months, 10 predefined plus derived custom categories) renders as 28 stacked columns with a wrapping legend; ticks thin to avoid overlap |
 | populated | list-collection (category list, top lists) | ✅ covered | Every category with spending is listed; top lists show 5 rows and "Ver más" up to 10 |
@@ -362,13 +435,20 @@ Applicable state considerations resolved: 21 covered, 5 backstop, 0 unresolved
 | zero-one-many | list-collection (top lists) | ✅ covered | Fewer than 6 rows shows no "Ver más"; exactly 0 rows shows the empty copy |
 | long-text | static-content (names, payer and category labels) | ✅ covered | Row names, payer names and category labels truncate with an ellipsis (legend chips at 16 characters); month sheet title clamps to 2 lines through `Sheet` |
 | long-text | interactive-control (stat tile values) | 🧪 backstop | A held-out DOM test with a total of 1.234.567,89 € asserts the Total tile (24px) and a 2-column tile (18px) do not overflow at 343px |
-| error | form (Desde / Hasta / Categoría) | ✅ covered | A start after the end is not blocked (the native `min` / `max` guide the picker) but yields the dedicated empty copy, never a crash or a silent empty chart |
-| empty | form (filter block) | ✅ covered | Both dates may be empty (no bound) and the category defaults to all; "Limpiar filtros" appears only when something is set |
-| populated | media (dark mode) | 🧪 backstop | A visual pass in both schemes over Gastos, Resumen, every sheet and the Categorías screen: contrast of text and marks per the Color tables, pills and dashed suggestion outlines legible, native date picker and select follow the scheme, no stray white surface |
+| error | form (Desde / Hasta / Categoría) | ✅ covered | A start after the end is not blocked in the draft (the native `min` / `max` guide the picker); once applied it yields the dedicated empty copy, never a crash or a silent empty chart |
+| empty | form (filter block) | ✅ covered | Both dates may be empty (no bound) and the category defaults to all; "Limpiar filtros" appears only when the draft or the applied filters have something set and clears both |
+| partial | form (Resumen draft vs applied) | ✅ covered | While the draft differs from the applied filters the "Cambios sin aplicar" caption shows and every figure still reflects the applied filters named in the summary line; Aplicar makes them match, and editing the draft back to the applied values removes the caption |
+| long-text | static-content (applied-filters summary line) | ✅ covered | The line wraps (`wrap-break-word`) instead of truncating, so a long custom category name never hides which filter is applied; the category is rendered as a text node |
+| populated | media (dark mode) | 🧪 backstop | A visual pass in both schemes over Gastos, Resumen, every sheet and the Categorías screen: contrast of text and marks per the Color tables, pills and dashed suggestion outlines legible, native date picker and select follow the scheme, no stray white surface, and the hover and pressed fills of every control class in Control States are visible and legible |
 | partial | list-collection (drill-down) | ✅ covered | The Gastos summary line names the applied category, dates and search; "Limpiar filtros" clears all; the real row count is shown even when a name search matches more than the "N ×" figure |
-| overflow | list-collection (net-negative category or month) | 🧪 backstop | A held-out domain test with a refund row (negative amount that counts) asserts the three views still sum to the same Total, the chart Y domain starts at 0, and shares and deltas follow the "—" rules instead of printing a negative share |
-| loading | interactive-control (month sheet, review sheet, native dialog on iOS) | 🧪 backstop | Focus trap, Escape, backdrop tap and bottom-anchoring on iOS Safari are not exercised by jsdom; checked in the end-of-phase iPhone Safari pass, together with the chart tap on a real touch screen |
 | long-text | interactive-control (tab labels, month select) | ✅ covered | "Gastos" and "Resumen" are short and the select shows month names only; both truncate rather than wrap |
+
+Prose-owned verification notes (not shape-rooted element states, so outside the closed taxonomy; still tracked and still verified by explicit evidence, never a silent pass):
+
+| Note | Topic | Status | Verification |
+|------|-------|--------|--------------|
+| Dialog focus and dismissal | Month sheet, review sheet and native `<dialog>` on iOS: focus trap, Escape, backdrop tap, focus return to the opener, bottom-anchoring | 🧪 backstop | Not exercised by jsdom; checked in the end-of-phase iPhone Safari pass, together with the chart tap on a real touch screen |
+| Sign and share rules | Net-negative category or month (a refund row that counts) | 🧪 backstop | A held-out domain test with a refund row asserts the three views still sum to the same Total, the chart Y domain starts at 0, and shares and deltas follow the "—" rules instead of printing a negative share |
 
 ---
 
@@ -385,12 +465,12 @@ The only new dependency is the npm package Recharts 3.11.3 (with `react-is` 19.3
 
 ## Checker Sign-Off
 
-- [ ] Dimension 1 Copywriting: PASS
-- [ ] Dimension 2 Visuals: PASS
-- [ ] Dimension 3 Color: PASS
-- [ ] Dimension 4 Typography: PASS
-- [ ] Dimension 5 Spacing: PASS
-- [ ] Dimension 6 Registry Safety: PASS
-- [ ] Dimension 7 Inventory Provenance: PASS
+- [x] Dimension 1 Copywriting: PASS
+- [x] Dimension 2 Visuals: PASS
+- [x] Dimension 3 Color: PASS
+- [x] Dimension 4 Typography: PASS
+- [x] Dimension 5 Spacing: PASS
+- [x] Dimension 6 Registry Safety: PASS
+- [x] Dimension 7 Inventory Provenance: PASS
 
-**Approval:** pending
+**Approval:** approved 2026-12-31. The checker approved the first draft with four FLAGs (Visuals: control states; Color: accent list; Typography: edited-file rule; Spacing: off-scale tokens). The 2026-12-31 revision resolves all four and applies user decisions U1 to U3 (draft + Aplicar, filter icon button, hover and pressed states everywhere); the checker's approval stands, since the changes are FLAG fixes plus locked user decisions.
