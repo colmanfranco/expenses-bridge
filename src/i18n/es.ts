@@ -64,6 +64,8 @@ export const es = {
   scopeOne: 'Solo este',
   scopeAll: (name: string, n: number) => `Todos "${name}" (${n})`,
   tagAnnouncement: (name: string, category: string) => `Categoría de «${name}»: ${category}.`,
+  // `reason` comes from errorMessage and already ends with a period.
+  writeFailed: (reason: string) => `No se pudo guardar en Tricount. ${reason}`,
   pillState: {
     suggestion: 'sugerida sin confirmar',
     rule: 'confirmada',

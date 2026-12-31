@@ -8,6 +8,7 @@ import { ExpenseList } from './features/expenses/ExpenseList.tsx';
 import { Header } from './features/expenses/Header.tsx';
 import { StaleBanner } from './features/expenses/StaleBanner.tsx';
 import { PasteBox } from './features/setup/PasteBox.tsx';
+import { CategoryWritesProvider } from './features/writes/CategoryWrites.tsx';
 import { errorMessage, es } from './i18n/es.ts';
 import { useAppStore } from './state/appStore.ts';
 
@@ -107,10 +108,16 @@ export function App() {
           age={formatAge(query.data.fetchedAt, nowMs())}
         />
       )}
-      <ExpenseList ledger={ledger} token={token} />
-      {categoriesOpen && (
-        <CategoriesScreen token={token} ledger={ledger} onClose={() => setCategoriesOpen(false)} />
-      )}
+      <CategoryWritesProvider key={token} token={token}>
+        <ExpenseList ledger={ledger} token={token} />
+        {categoriesOpen && (
+          <CategoriesScreen
+            token={token}
+            ledger={ledger}
+            onClose={() => setCategoriesOpen(false)}
+          />
+        )}
+      </CategoryWritesProvider>
     </main>
   );
 }

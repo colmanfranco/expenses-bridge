@@ -4,15 +4,17 @@ import {
   type RenderResult,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
 import { type Ledger, normalize } from '../../domain/normalize.ts';
 import { useTagsStore } from '../../state/tagsStore.ts';
+import { installTricountApi, renderApp } from '../../test-utils/tricountApi.tsx';
 import { CategorySheet } from './CategorySheet.tsx';
 import { ExpenseList } from './ExpenseList.tsx';
 
@@ -24,7 +26,10 @@ beforeEach(() => {
   localStorage.clear();
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 // The list opens on Por mes; these tests read the full list, so they switch to Todos first.
 function renderAll(ui: ReactElement): RenderResult {
@@ -85,6 +90,38 @@ function chips(dialog: HTMLElement): HTMLElement[] {
 function pillOf(row: HTMLElement, label: string): HTMLElement {
   const text = within(row).getAllByText(label)[0] as HTMLElement;
   return text.parentElement as HTMLElement;
+}
+
+function snapshotOf(entries: Snapshot['entries']): Snapshot {
+  return {
+    ...snapshot,
+    entries,
+    diagnostics: { dropped: 0, totalUpstreamEntries: entries.length },
+  };
+}
+
+// Renders the real App over the in-memory Tricount and opens the Todos list.
+async function renderWithTricount(
+  user: ReturnType<typeof userEvent.setup>,
+  seed: Snapshot,
+): Promise<ReturnType<typeof installTricountApi>> {
+  const api = installTricountApi({ snapshot: seed });
+  renderApp(seed);
+  await user.click(await screen.findByRole('radio', { name: 'Todos' }));
+  return api;
+}
+
+// Holds every write POST until `release` is called, so a test can look at the screen mid-request.
+function holdWrites(): () => void {
+  const real = globalThis.fetch;
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
+    init?.method === 'POST' ? gate.then(() => real(input, init)) : real(input, init),
+  );
+  return release;
 }
 
 describe('CategorySheet', () => {
@@ -256,14 +293,16 @@ describe('CategorySheet', () => {
   });
   describe('scope toggle', () => {
     // x-1 is newer, so it is the first row and x-2 the second.
-    const pair = () =>
-      inline([entry('x-1', 'Lorem', '2026-12-02'), entry('x-2', 'Lorem', '2026-12-01')]);
+    const pairEntries = () => [
+      entry('x-1', 'Lorem', '2026-12-02'),
+      entry('x-2', 'Lorem', '2026-12-01'),
+    ];
     const rowButton = (index: number) =>
       within(screen.getAllByRole('listitem')[index] as HTMLElement).getByRole('button');
 
-    it('tags every row with Todos and pins one row with Solo este', async () => {
+    it('tags every row with Todos and writes one row to Tricount with Solo este', async () => {
       const user = userEvent.setup();
-      renderAll(<ExpenseList ledger={pair()} token={TOKEN} />);
+      const api = await renderWithTricount(user, snapshotOf(pairEntries()));
 
       await user.click(rowButton(1));
       const group = screen.getByRole('group', { name: 'Aplicar a' });
@@ -276,71 +315,102 @@ describe('CategorySheet', () => {
       expect(rowButton(0)).toHaveAccessibleName(/^Restaurantes, confirmada/);
       expect(rowButton(1)).toHaveAccessibleName(/^Restaurantes, confirmada/);
       expect(screen.getByRole('status')).toHaveTextContent('Categoría de «Lorem»: Restaurantes.');
+      expect(api.puts).toEqual([]);
 
       await user.click(rowButton(1));
       await user.click(screen.getByRole('radio', { name: 'Solo este' }));
       await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Ocio' }));
 
-      expect(rowButton(1)).toHaveAccessibleName(/^Ocio, solo este movimiento/);
+      await waitFor(() =>
+        expect(api.puts).toEqual([
+          { entryId: 'x-2', category: 'ENTERTAINMENT', categoryCustom: '' },
+        ]),
+      );
+      // Tricount's category now decides the row, so it is shown as coming from Tricount.
+      const written = screen.getAllByRole('listitem')[1] as HTMLElement;
+      expect(within(written).getByText('Ocio')).toBeInTheDocument();
+      expect(within(written).getByText('desde Tricount')).toBeInTheDocument();
       expect(rowButton(0)).toHaveAccessibleName(/^Restaurantes, confirmada/);
-      const stored = JSON.parse(localStorage.getItem('eb:tags') as string);
-      expect(stored.state.byToken[TOKEN].exceptions['x-2']).toBe('std:ocio');
-      expect(stored.state.byToken[TOKEN].nameRules.lorem).toBe('std:restaurantes');
+      expect(stored().nameRules.lorem).toBe('std:restaurantes');
+      expect(stored().exceptions).toEqual({});
     });
 
     const open = async (user: ReturnType<typeof userEvent.setup>, index: number) =>
       user.click(rowButton(index));
     const pick = async (user: ReturnType<typeof userEvent.setup>, label: string) =>
       user.click(within(screen.getByRole('dialog')).getByRole('button', { name: label }));
-    const stored = () => JSON.parse(localStorage.getItem('eb:tags') as string).state.byToken[TOKEN];
+    const stored = () => {
+      const blob = localStorage.getItem('eb:tags');
+      return blob === null
+        ? { nameRules: {}, exceptions: {}, customCategories: [] }
+        : JSON.parse(blob).state.byToken[TOKEN];
+    };
 
-    it('Todos puts the opener back on the rule and leaves other exceptions alone', async () => {
+    it('Todos leaves rows already written to Tricount alone and stores no exception', async () => {
       const user = userEvent.setup();
-      const ledger = inline([
+      const entries = [
         entry('x-1', 'Lorem', '2026-12-03'),
         entry('x-2', 'Lorem', '2026-12-02'),
         entry('x-3', 'Lorem', '2026-12-01'),
-      ]);
-      renderAll(<ExpenseList ledger={ledger} token={TOKEN} />);
+      ];
+      const api = await renderWithTricount(user, snapshotOf(entries));
       await open(user, 1);
       await user.click(screen.getByRole('radio', { name: 'Solo este' }));
       await pick(user, 'Ocio');
+      await waitFor(() => expect(api.puts).toHaveLength(1));
+      await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(3));
+      // x-2 is now locked, so the next row down is the third listitem and still a button.
       await open(user, 2);
       await user.click(screen.getByRole('radio', { name: 'Solo este' }));
       await pick(user, 'Salud');
-      expect(stored().exceptions).toEqual({ 'x-2': 'std:ocio', 'x-3': 'std:salud' });
+      await waitFor(() => expect(api.puts).toHaveLength(2));
+      expect(api.puts.map((put) => [put.entryId, put.category])).toEqual([
+        ['x-2', 'ENTERTAINMENT'],
+        ['x-3', 'HEALTHCARE'],
+      ]);
 
-      await open(user, 1);
-      expect(screen.getByRole('radio', { name: /^Todos "/ })).toBeChecked();
+      await open(user, 0);
+      expect(screen.getByRole('radio', { name: 'Todos "Lorem" (1)' })).toBeChecked();
       await pick(user, 'Supermercado');
       expect(rowButton(0)).toHaveAccessibleName(/^Supermercado, confirmada/);
-      expect(rowButton(1)).toHaveAccessibleName(/^Supermercado, confirmada/);
-      expect(rowButton(2)).toHaveAccessibleName(/^Salud, solo este movimiento/);
-      expect(stored().exceptions).toEqual({ 'x-3': 'std:salud' });
+      const [, second, third] = screen.getAllByRole('listitem') as HTMLElement[];
+      expect(within(second as HTMLElement).getByText('Ocio')).toBeInTheDocument();
+      expect(within(third as HTMLElement).getByText('Salud')).toBeInTheDocument();
+      expect(stored().exceptions).toEqual({});
     });
 
-    it('Solo este stores an exception even when it equals the rule', async () => {
+    it('Solo este on a row Todos already tagged writes that category to Tricount', async () => {
       const user = userEvent.setup();
-      renderAll(<ExpenseList ledger={pair()} token={TOKEN} />);
+      const api = await renderWithTricount(user, snapshotOf(pairEntries()));
       await open(user, 0);
       await pick(user, 'Supermercado');
+      expect(api.puts).toEqual([]);
       await open(user, 0);
       await user.click(screen.getByRole('radio', { name: 'Solo este' }));
       await pick(user, 'Supermercado');
-      expect(stored().exceptions['x-1']).toBe('std:supermercado');
-      expect(rowButton(0)).toHaveAccessibleName(/^Supermercado, solo este movimiento/);
+      await waitFor(() =>
+        expect(api.puts).toEqual([{ entryId: 'x-1', category: 'GROCERIES', categoryCustom: '' }]),
+      );
+      expect(stored().exceptions).toEqual({});
+      expect(
+        within(screen.getAllByRole('listitem')[0] as HTMLElement).getByText('desde Tricount'),
+      ).toBeInTheDocument();
+      expect(rowButton(1)).toHaveAccessibleName(/^Supermercado, confirmada/);
     });
 
-    it('Solo este with Sin categoría stores none and keeps the rule for the others', async () => {
+    it('Solo este with Sin categoría on a row Tricount holds no category for sends nothing', async () => {
       const user = userEvent.setup();
-      renderAll(<ExpenseList ledger={pair()} token={TOKEN} />);
+      const api = await renderWithTricount(user, snapshotOf(pairEntries()));
       await open(user, 0);
       await pick(user, 'Supermercado');
       await open(user, 0);
       await user.click(screen.getByRole('radio', { name: 'Solo este' }));
       await pick(user, 'Sin categoría');
-      expect(stored().exceptions['x-1']).toBe('none');
-      expect(rowButton(0)).toHaveAccessibleName(/^Sin categoría, solo este movimiento/);
+      // The sheet closed and nothing went upstream: Tricount already stores no category.
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(api.puts).toEqual([]);
+      expect(api.upstreamCalls().some((call) => call.method === 'PUT')).toBe(false);
+      expect(stored().exceptions).toEqual({});
       expect(rowButton(1)).toHaveAccessibleName(/^Supermercado, confirmada/);
     });
 
@@ -398,5 +468,39 @@ describe('CategorySheet', () => {
       );
       expect(screen.queryByRole('radio')).toBeNull();
     });
+  });
+});
+
+describe('Solo este writes one expense to Tricount (tracer)', () => {
+  it('changes the pill at once, sends one PUT and still shows the category after the refresh', async () => {
+    const user = userEvent.setup();
+    const api = await renderWithTricount(user, snapshot);
+    const release = holdWrites();
+
+    await user.click(within(rowNamed('Café')).getByRole('button'));
+    await user.click(screen.getByRole('radio', { name: 'Solo este' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Hogar' }));
+
+    // The request is still held: the pill already reads Hogar and Tricount has received nothing.
+    expect(await within(rowNamed('Café')).findByText('Hogar')).toBeInTheDocument();
+    expect(api.puts).toEqual([]);
+
+    release();
+    await waitFor(() =>
+      expect(api.puts).toEqual([
+        { entryId: 'e-12', category: 'RENT_AND_UTILITIES', categoryCustom: '' },
+      ]),
+    );
+    // The refresh after the write reads the category back (the proxy answers it from its write-through
+    // cache, so no second registry read) and saves it in the snapshot cache.
+    await waitFor(() => {
+      const cached = JSON.parse(localStorage.getItem(`eb:snap:${TOKEN}`) as string);
+      const cafe = cached.data.snapshot.entries.find((e: { id: string }) => e.id === 'e-12');
+      expect(cafe.category).toBe('RENT_AND_UTILITIES');
+    });
+    expect(within(rowNamed('Café')).getByText('Hogar')).toBeInTheDocument();
+
+    const blob = localStorage.getItem('eb:tags');
+    expect(blob === null || !blob.includes('e-12')).toBe(true);
   });
 });

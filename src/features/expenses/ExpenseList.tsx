@@ -1,11 +1,17 @@
 import { useMemo, useState } from 'react';
 import { todayIso } from '../../../shared/clock.ts';
-import { type Category, categoryById, type PaletteId } from '../../domain/categories.ts';
+import {
+  type Category,
+  categoryById,
+  type PaletteId,
+  UNCATEGORIZED_ID,
+} from '../../domain/categories.ts';
 import {
   type CategorizedRow,
   categorizeRows,
   pendingSuggestions,
   scopeCount,
+  storedCategoryId,
 } from '../../domain/categorize.ts';
 import { monthLabel } from '../../domain/format.ts';
 import { dataYears, defaultYear, monthsOfYear } from '../../domain/list.ts';
@@ -14,6 +20,7 @@ import { es } from '../../i18n/es.ts';
 import { useTags, useTagsStore } from '../../state/tagsStore.ts';
 import { SegmentedControl } from '../../ui/SegmentedControl.tsx';
 import { Sheet } from '../../ui/Sheet.tsx';
+import { useCategoryWrites } from '../writes/CategoryWrites.tsx';
 import { CategorySheet } from './CategorySheet.tsx';
 import { FilteredExpenses } from './FilteredExpenses.tsx';
 import { MonthGrid } from './MonthGrid.tsx';
@@ -45,9 +52,9 @@ export function ExpenseList({
   const [todayValue] = useState(() => today ?? todayIso());
   const tags = useTags(token);
   const assignName = useTagsStore((s) => s.assignName);
-  const setException = useTagsStore((s) => s.setException);
   const confirmSuggestions = useTagsStore((s) => s.confirmSuggestions);
   const createCategory = useTagsStore((s) => s.createCategory);
+  const { writeOne } = useCategoryWrites();
   const [reviewOpen, setReviewOpen] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const [target, setTarget] = useState<CategorizedRow | null>(null);
@@ -136,22 +143,31 @@ export function ExpenseList({
           custom={tags.customCategories}
           scopeCount={scopeCount(rows, target.nameKey)}
           onPick={(id, scope) => {
-            // 'Solo este' always writes an exception (D-06); 'Todos' writes the rule and clears this
-            // row's own exception so it follows the rule again.
-            if (scope === 'one') setException(token, target.id, id);
-            else assignName(token, target.nameKey, id, target.id);
+            // 'Solo este' writes this one expense's category to Tricount (D-16); a pick equal to what
+            // Tricount already stores sends nothing. 'Todos' writes the rule and clears this row's own
+            // exception so it follows the rule again (until 02.1-07 moves it to Tricount too).
             const label = categoryById(id, tags.customCategories)?.label ?? es.uncategorized;
+            if (scope === 'one') {
+              if (storedCategoryId(target) !== (id === UNCATEGORIZED_ID ? null : id)) {
+                writeOne(target.id, id, label);
+              }
+            } else assignName(token, target.nameKey, id, target.id);
             setAnnouncement(es.tagAnnouncement(target.name, label));
             setTarget(null);
           }}
           onCreate={(label, color, scope) => {
-            createCategory(
-              token,
-              newCategory(label, color),
-              scope === 'one'
-                ? { scope: 'one', rowId: target.id }
-                : { scope: 'all', nameKey: target.nameKey, fromRowId: target.id },
-            );
+            const created = newCategory(label, color);
+            if (scope === 'one') {
+              // The category stays on this device; the expense gets it in Tricount as custom text.
+              createCategory(token, created, null);
+              writeOne(target.id, created.id, label);
+            } else {
+              createCategory(token, created, {
+                scope: 'all',
+                nameKey: target.nameKey,
+                fromRowId: target.id,
+              });
+            }
             setAnnouncement(es.tagAnnouncement(target.name, label));
             setTarget(null);
           }}
