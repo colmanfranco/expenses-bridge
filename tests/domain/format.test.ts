@@ -6,6 +6,7 @@ import {
   formatAxisEur,
   formatDelta,
   formatEur,
+  formatShare,
   monthLabel,
   monthName,
   shortMonth,
@@ -165,5 +166,21 @@ describe('chart axis formats', () => {
     expect(shortMonth('2026-01', true)).toBe('ene 26');
     expect(shortMonth('2026-02', false)).toBe('feb');
     expect(shortMonth('2025-09', true)).toBe('sept 25');
+  });
+});
+
+describe('formatShare', () => {
+  // Intl puts a non-breaking space before the percent sign.
+  const text = (value: number | null) => formatShare(value).replace(/\u00a0/g, ' ');
+
+  it('prints below one percent as <1 % and exactly one percent as 1 %', () => {
+    expect(text(0.0099)).toBe('<1 %');
+    expect(formatShare(0.01).replace(/\u00a0/g, ' ')).toBe('1 %');
+  });
+
+  it('prints zero, null (a zero Total) and an ordinary share', () => {
+    expect(text(0)).toBe('0 %');
+    expect(text(null)).toBe('—');
+    expect(text(0.58)).toBe('58 %');
   });
 });

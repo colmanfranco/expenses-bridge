@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CategorizedRow } from '../../src/domain/categorize.ts';
+import { summarize } from '../../src/domain/filter.ts';
 import {
   buildMonths,
   categoryTotals,
@@ -9,6 +10,7 @@ import {
   MAX_AXIS_MONTHS,
   monthOverMonth,
   monthStats,
+  share,
   yearOverYear,
 } from '../../src/domain/insights.ts';
 import { nameKey } from '../../src/domain/names.ts';
@@ -197,6 +199,39 @@ describe('reconcile (D-08)', () => {
       { categoryId: 'b', totalMinor: 150 },
       { categoryId: 'a', totalMinor: 100 },
     ]);
+  });
+});
+
+describe('share', () => {
+  it('is null for a zero total, 0 for a zero part and part over total otherwise', () => {
+    expect(share(5, 0)).toBeNull();
+    expect(share(0, 100)).toBe(0);
+    expect(share(25, 100)).toBe(0.25);
+  });
+});
+
+describe('category totals against the Total (INS-10)', () => {
+  const rows = [
+    row('a', '2025-01-01', 60000, { categoryId: 'x' }),
+    row('b', '2025-01-02', 30000, { categoryId: 'y' }),
+    row('c', '2025-01-03', 9000, { categoryId: 'z' }),
+    row('d', '2025-01-04', 1000),
+  ];
+
+  it('adds up to the Total of summarize, to the cent', () => {
+    const counted = countedRows(rows, EMPTY_INSIGHT_FILTERS);
+    const sum = categoryTotals(counted).reduce((total, c) => total + c.totalMinor, 0);
+    expect(sum).toBe(summarize(counted).totalMinor);
+  });
+
+  it('puts equal totals in ascending id order whatever the input order', () => {
+    const tied = [
+      row('p', '2025-01-01', 100, { categoryId: 'b' }),
+      row('q', '2025-01-01', 100, { categoryId: 'a' }),
+    ];
+    const order = (list: CategorizedRow[]) => categoryTotals(list).map((c) => c.categoryId);
+    expect(order(tied)).toEqual(['a', 'b']);
+    expect(order([...tied].reverse())).toEqual(['a', 'b']);
   });
 });
 
