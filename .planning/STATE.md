@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 current_phase: "02.1"
 current_phase_name: Sync tags to Tricount
 status: executing
-stopped_at: Completed 02.1-02-PLAN.md
-last_updated: "2026-12-31T08:34:32.851Z"
+stopped_at: Completed 02.1-03-PLAN.md
+last_updated: "2026-12-31T08:39:07.608Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 02.1 execution started
-state_head: 54b7d96c0c8e8e244962d1766f2fa069008c943a
+state_head: e92e18cd06531265458d70f64936e3f30650ecc4
 progress:
   total_phases: 4
   completed_phases: 1
   total_plans: 40
-  completed_plans: 25
-  percent: 53
+  completed_plans: 26
+  percent: 54
 ---
 
 # Project State
@@ -28,11 +28,11 @@ See: .planning/PROJECT.md (updated 2026-12-30)
 ## Current Position
 
 Phase: 02.1 (Sync tags to Tricount) — EXECUTING
-Plan: 3 of 17
+Plan: 4 of 17
 Status: In progress
 Last activity: 2026-12-30 — Phase 02.1 execution started
 
-Progress: [█████░░░░░] 53%
+Progress: [█████░░░░░] 54%
 Also planned: Phase 02.1 (Sync tags to Tricount) — 17 plans
 
 ## Performance Metrics
@@ -82,6 +82,7 @@ Also planned: Phase 02.1 (Sync tags to Tricount) — 17 plans
 | Phase 02 P14 | 3 min | 2 tasks | 8 files |
 | Phase 02.1 P01 | 35 min | 2 tasks | 7 files |
 | Phase 02.1 P02 | 6 min | 3 tasks | 2 files |
+| Phase 02.1 P03 | 25min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -130,6 +131,8 @@ Recent decisions affecting current work:
 - [Phase 02.1]: D-20 spike ruling go-bulk-join (GO-BULK, gap 1500 ms, lockout 900000 ms); bulk writes proceed paced
 - [Phase 02.1]: D-21 production installation joins the real tricount once via 02.1-17 user-run script (one-way)
 - [Phase 02.1]: Read mapping uses category_custom only when category is OTHER; leftover custom text under built-in categories is ignored (matches Tricount app)
+- [Phase 02.1]: 02.1-03: SETTLED entries are written without a pre-upstream 409 while the spike reads SETTLED write: unmeasured
+- [Phase 02.1]: 02.1-03: unknown entry uuid reloads the server index at most once per 30 s; a 429 on a read also arms the write lockout
 
 ### Pending Todos
 
@@ -168,6 +171,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-31T08:34:32.698Z
-Stopped at: Completed 02.1-02-PLAN.md
+Last session: 2026-12-31T08:39:07.466Z
+Stopped at: Completed 02.1-03-PLAN.md
 Resume file: None

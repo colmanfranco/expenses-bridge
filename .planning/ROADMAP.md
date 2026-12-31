@@ -117,7 +117,7 @@ Plans:
 **Goal:** Write each expense's category back to Tricount (category / category_custom) so tags are identical on every device and in the Tricount app. Custom categories go to Tricount as each tagged expense's custom category text (Tricount has no separate category list). Reverses the read-only proxy decision; starts with a spike against a throwaway tricount.
 **Requirements**: TBD
 **Depends on:** Phase 2
-**Plans:** 2/17 plans executed
+**Plans:** 3/17 plans executed
 
 Plans:
 **Wave 1**
@@ -127,7 +127,7 @@ Plans:
 - [x] 02.1-02-PLAN.md — Run the spike on a throwaway tricount, record 02.1-SPIKE.md, user ruling (bulk / join / single-only / abandon)
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 02.1-03-PLAN.md — Proxy POST category-write route with every gate (method, origin, body, schema, allowlist, entry index, lockout)
+- [x] 02.1-03-PLAN.md — Proxy POST category-write route with every gate (method, origin, body, schema, allowlist, entry index, lockout)
 - [ ] 02.1-04-PLAN.md — SYNC-01..07 and revised requirements, roadmap, PROJECT, CLAUDE.md, STACK, Phase 2 threat supersede, README runbook
 - [ ] 02.1-16-PLAN.md — Paced bulk runner and write set by name (pure, test-first)
 - [ ] 02.1-17-PLAN.md — Production join, only on the go-bulk-join ruling (user-run script; retired otherwise)
@@ -186,5 +186,5 @@ Phases execute in numeric order: 1 → 2 → 2.1 → 3
 |-------|----------------|--------|-----------|
 | 1. Live Tricount Expenses | 9/9 | Complete    | 2026-12-30 |
 | 2. Categorize Expenses | 14/14 | In Progress | - |
-| 2.1. Sync tags to Tricount | 2/17 | In Progress | - |
+| 2.1. Sync tags to Tricount | 3/17 | In Progress | - |
 | 3. Spending Insights | 0/TBD | Not started | - |
