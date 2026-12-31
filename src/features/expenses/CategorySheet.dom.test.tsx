@@ -937,6 +937,7 @@ describe('a category Tricount cannot store is not assignable (D-11)', () => {
       { ...entry('l-2', 'Lorem', '2026-12-02'), category: 'OTHER', categoryCustom: LONG },
       entry('i-1', 'Ipsum', '2026-12-01'),
     ]);
+  // es.notAssignableHint, spelled out as the other copy in these tests.
   const HINT =
     'Las categorías atenuadas tienen un nombre que Tricount no admite (más de 40 caracteres), así que no se pueden asignar.';
 

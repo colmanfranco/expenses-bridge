@@ -378,6 +378,7 @@ describe('ReviewSheet with a category Tricount cannot store (D-11, D-05)', () =>
       entry('t-1', 'Taxi', '2026-12-03 10:00:00.000000'),
       entry('t-2', 'Taxi', '2026-12-02 10:00:00.000000'),
     ]);
+  // es.notAssignableRow, spelled out as the other copy in these tests.
   const ROW_HINT = 'Tricount no admite este nombre de categoría (más de 40 caracteres).';
 
   it('lists the name unticked with its checkbox disabled and the reason, and still counts it', async () => {
