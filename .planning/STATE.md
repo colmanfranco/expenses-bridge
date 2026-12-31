@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 current_phase: "02.1"
 current_phase_name: Sync tags to Tricount
-status: executing
-stopped_at: Completed 02.1-18-PLAN.md
-last_updated: "2026-12-31T10:50:32.593Z"
+status: verifying
+stopped_at: Completed 02.1-19-PLAN.md
+last_updated: "2026-12-31T12:01:12.980Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 02.1 execution started
-state_head: ea1310c356b7c0a35b41b90ca7ac7e76f7279c3e
+state_head: 000cc1f33a45ca0f37b8a486619959ad73b08943
 progress:
   total_phases: 4
   completed_phases: 1
-  total_plans: 41
-  completed_plans: 41
+  total_plans: 42
+  completed_plans: 42
   percent: 75
 ---
 
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-12-30)
 
 Phase: 02.1 (Sync tags to Tricount) — EXECUTING
 Plan: 17 of 17 (next open in wave order; 02.1-16 and 02.1-17 already done)
-Status: In progress
+Status: Phase complete — ready for verification
 Last activity: 2026-12-30 — Phase 02.1 execution started
 
 Progress: [████████░░] 75%
@@ -98,6 +98,7 @@ Also planned: Phase 02.1 (Sync tags to Tricount) — 17 plans
 | Phase 02.1 P13 | 15 min | 2 tasks | 5 files |
 | Phase 02.1 P14 | 12min | 2 tasks | 9 files |
 | Phase 02.1 P18 | 10min | 3 tasks | 6 files |
+| Phase 02.1 P19 | n/a | 4 tasks | 40 files |
 
 ## Accumulated Context
 
@@ -167,6 +168,7 @@ Recent decisions affecting current work:
 - [Phase 02.1]: 02.1-13: DeleteDialog counts the expenses Tricount stores as the category (stored), not usage, so the shown count equals the writes; a device-only copy with the same labelKey is renamed or deleted with the derived category
 - [Phase 02.1]: 02.1-14: the WR-03 load-back case drops the '__proto__' row because no writer is left to produce that key; backup keys use the shared fnv1a with the same value, pinned by a test
 - [Phase 02.1]: 02.1-18: confirmed writes are laid over every loaded snapshot for 30 s (WR-02); failed single writes roll back to the last Tricount-confirmed value (WR-05); an empty re-plan is a completed run (WR-06)
+- [Phase 02.1]: D-22: predefined categories are Tricount's ten built-in codes, 1-to-1, no mapping table; stored tags version 2; OTHER blocked over custom text Tricount keeps
 
 ### Pending Todos
 
@@ -205,6 +207,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-31T10:50:32.348Z
-Stopped at: Completed 02.1-18-PLAN.md
+Last session: 2026-12-31T12:01:12.805Z
+Stopped at: Completed 02.1-19-PLAN.md
 Resume file: None
