@@ -49,12 +49,11 @@ export function ExpenseRow({
               resolved={row}
               category={categoryById(row.categoryId, custom)}
               name={row.name}
-              onPress={onTag && row.source !== 'tricount' ? () => onTag(row) : undefined}
+              onPress={onTag ? () => onTag(row) : undefined}
             />
           </span>
         )}
       </div>
-      {row.source === 'tricount' && <p className="text-sm text-gray-600">{es.fromTricount}</p>}
     </li>
   );
 }

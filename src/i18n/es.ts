@@ -58,8 +58,6 @@ export const es = {
   badgeTransfer: 'Liquidación',
   badgeNotCounted: 'No cuenta',
   uncategorized: 'Sin categoría',
-  fromTricount: 'desde Tricount',
-  lockedSuffix: ', desde Tricount, no se puede cambiar aquí',
   close: 'Cerrar',
   sheetTitle: (name: string) => `Categoría de «${name}»`,
   scopeLegend: 'Aplicar a',
@@ -92,7 +90,7 @@ export const es = {
   pillState: {
     suggestion: 'sugerida sin confirmar',
     none: 'sin categoría',
-    tricount: 'desde Tricount',
+    tricount: 'confirmada',
   } satisfies Record<Source, string>,
   pillLabel: (category: string, state: string, name: string) =>
     `${category}, ${state}. Cambiar categoría de ${name}`,

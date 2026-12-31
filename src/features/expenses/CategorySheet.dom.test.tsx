@@ -245,13 +245,13 @@ describe('CategorySheet', () => {
     expect(rowNames()).toEqual(order);
   });
 
-  it('offers no tagging control on locked, income and settle-up rows, and one on SETTLED', () => {
+  it('offers a tagging control on every expense row, Tricount-categorized and SETTLED included, and none on income and settle-up rows (D-07)', () => {
     renderAll(<ExpenseList ledger={normalize(snapshot)} token={TOKEN} />);
-    const locked = rowNamed('Supermercado');
+    const stored = rowNamed('Supermercado');
     expect(
-      within(locked).queryByRole('button', { name: /Cambiar categoría de Supermercado/ }),
-    ).toBeNull();
-    expect(locked.querySelector('[data-cat] svg')).not.toBeNull();
+      within(stored).getByRole('button', { name: /Cambiar categoría de Supermercado/ }),
+    ).toBeInTheDocument();
+    expect(stored.querySelector('[data-cat] svg')).toBeNull();
     for (const name of ['Nómina compartida', 'Liquidación']) {
       expect(
         within(rowNamed(name)).queryByRole('button', { name: /Cambiar categoría/ }),
