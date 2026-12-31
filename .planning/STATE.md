@@ -4,10 +4,10 @@ current_phase: 3
 current_phase_name: Spending Insights
 status: planning
 stopped_at: Phase 3 context gathered
-last_updated: "2026-12-31T17:55:53.504Z"
+last_updated: "2026-12-31T18:26:15.826Z"
 last_activity: 2026-12-31
 last_activity_desc: Phase 02 complete, transitioned to Phase 3
-state_head: 1b63f2e7dd358deedd128335250d091fda14a915
+state_head: ea19d358525f8c5bf80ed1c3e60f56ef7de8f8d7
 progress:
   total_phases: 4
   completed_phases: 3
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-31)
 Phase: 3 — Spending Insights
 Plan: Not started
 Status: Ready to plan
-Last activity: 2026-12-31 — Phase 02 complete, transitioned to Phase 3
+Last activity: 2026-12-31 - Completed quick task 261231-qjx: Gastos UI cleanup (tag pills, date-only sort, search row, Desde/Hasta range, sheet transition, pill hover)
 
 Progress: [████████░░] 75%
 
@@ -196,6 +196,7 @@ None yet.
 | 261230-pqx | Header: Volver button on top, title row with update time left of Actualizar, total under title, no movimientos line | 2026-12-30 | 4f77782 | [261230-pqx-rearrange-the-tricount-page-header-volve](./quick/261230-pqx-rearrange-the-tricount-page-header-volve/) |
 | 7 | Icon-only Actualizar on phones; title row stays one line | 2026-12-30 | 07b0c40 | — |
 | 8 | Update time + Actualizar moved to the Volver row; title full width | 2026-12-30 | 0756c7a | — |
+| 261231-qjx | Gastos UI cleanup: tag pills, date-only sort, search row, Desde/Hasta range, sheet transition, pill hover | 2026-12-31 | ea19d35 | [261231-qjx-gastos-screen-ui-cleanup-tag-pills-date-](./quick/261231-qjx-gastos-screen-ui-cleanup-tag-pills-date-/) |
 
 ### Roadmap Evolution
 
