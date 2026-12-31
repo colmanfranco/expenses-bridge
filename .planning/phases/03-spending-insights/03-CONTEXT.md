@@ -22,7 +22,7 @@ Per-expense exclusion from charts (EXP-05, ROADMAP success criterion 4) is **rem
 ### Navigation & drill-down
 - **D-03:** Top tabs "Gastos | Resumen" under the shared header (title, refresh, Categorías stay shared). Tab state is plain component state, with no router (stack decision). The app opens on Gastos.
 - **D-04:** Tapping a category bar, a month (via its breakdown's "Ver gastos", D-10) or a top-list row switches to the Gastos tab with matching filters set (category, period/month, or name search). The existing Gastos filter UI shows what is applied and clears it; there is no separate back stack.
-- **D-05:** One shared period model for both tabs: the Gastos period filter gains the Insights presets (this month, last 3/6/12 months, this year, all, custom range), so a drill-down carries the exact period. Each tab keeps its own filter values; a drill-down overwrites the Gastos filters. — **Reversibility:** costly — `Period` in `src/domain/filter.ts` and the FilterBar UI both change shape, and tests pin the current union.
+- **D-05:** One shared period model for both tabs: a start date and an end date ("Desde" / "Hasta", native date inputs with the browser calendar; either may be empty, meaning no bound). Bounds are inclusive days compared with each row's 'YYYY-MM-DD' date as text, never through a time zone; a start after the end matches nothing. This replaces the period presets in both Gastos and Resumen (user decision 2026-12-31); the Gastos side shipped in quick 261231-qjx as `Period = { from, to }` in `src/domain/filter.ts`. A drill-down carries exact dates: a month drill-down sets the first and last day of that month. Each tab keeps its own filter values; a drill-down overwrites the Gastos filters. — **Reversibility:** reversible — the shape change already happened in quick 261231-qjx and Resumen reuses Period as it is; quick presets could come back later as shortcuts that fill the two dates, with no shape change.
 - **D-06:** Nothing new is persisted: the selected tab and the Insights filters reset on reload. No new localStorage keys and no tags schema change.
 
 ### Insights layout & figures
@@ -45,7 +45,7 @@ Per-expense exclusion from charts (EXP-05, ROADMAP success criterion 4) is **rem
 ### Claude's Discretion
 - Exact Spanish copy beyond the strings above, card styling, chart dimensions and tooltip content.
 - Where the "N ingresos excluidos" count and the suggestion note sit within Resumen.
-- How the custom-range picker looks (native month or date inputs are fine), and whether custom range bounds are months or days. Buckets are months either way.
+- Resumen's period picker is the same Desde/Hasta pair as Gastos (D-05). Bounds are days while chart buckets stay months: how a month only partly inside the range is labeled, and whether it counts toward the average and median (D-14), is open for Phase 3 planning.
 - Payer colors in Pagado por (must not clash with category colors).
 - How empty states read: no data for the filters, or a single month only (no MoM/average).
 
@@ -72,12 +72,12 @@ Per-expense exclusion from charts (EXP-05, ROADMAP success criterion 4) is **rem
 ## Existing Code Insights
 
 ### Reusable Assets
-- `src/domain/filter.ts`: `Period`, `Filters`, `filterRows`, `summarize` (integer cents). This is where the shared period model (D-05) goes: extend `Period`/`periodBounds` with last 6/12 months and a custom range.
+- `src/domain/filter.ts`: `Period`, `Filters`, `filterRows`, `summarize` (integer cents). The shared period model (D-05) is already here: `Period = { from, to }`, inclusive 'YYYY-MM-DD' days or null (quick 261231-qjx).
 - `src/domain/categorize.ts`: `CategorizedRow` (category id, suggestion state, `counts`, `month`, `amountMinor`, payer), `pendingSuggestions`. These are the inputs to every aggregation.
 - `src/domain/list.ts`: `groupByMonth`. `src/domain/format.ts`: `formatEur`, `monthName` (es-ES formatting, INS-10).
 - `src/domain/tricountCategory.ts`: `paletteFor` and `src/index.css` `[data-cat]` color variables, reused for chart series (D-17).
 - `src/features/expenses/ReviewSheet.tsx`: the review sheet opened by the suggestion note (D-09). `src/ui/Sheet.tsx`: bottom sheet for the month breakdown (D-10). `src/ui/SegmentedControl.tsx`: can serve as the tab control.
-- `src/features/expenses/FilterBar.tsx`: the Gastos filter UI that must accept the new presets and be set programmatically by drill-down.
+- `src/features/expenses/FilterBar.tsx`: the Gastos filter UI (Desde/Hasta date inputs since quick 261231-qjx) that drill-down must be able to set programmatically.
 
 ### Established Patterns
 - Pure domain modules take an injected `today` and never read the clock; dates are `Temporal`, months are `YYYY-MM` text. Aggregations should follow this and be unit-tested in `src/domain`.
@@ -106,6 +106,8 @@ Per-expense exclusion from charts (EXP-05, ROADMAP success criterion 4) is **rem
 - Outlier-hiding toggle (the user's idea: hide expenses above about 2–3× their category's average or median, computed from shared data so both phones agree). Conflicts with the current Out of Scope entry "Auto-detected outliers"; revisit with exclusions.
 - Category × month table/heatmap: not chosen; the month breakdown sheet covers it.
 - Per-year overlay line chart for YoY: not chosen; the YoY stat covers it.
+- A header menu that holds the Categorías button (user, 2026-12-31: keep the button for now).
+- Editing an expense's title, amount and date — its own Phase 4 with a spike (the proxy is category-only, D-15/SYNC-07).
 
 </deferred>
 

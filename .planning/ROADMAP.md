@@ -174,7 +174,7 @@ Plans:
 **Note:** after Phase 02.1 categories are shared through Tricount, but exclusions (EXP-05) stay on each device; confirm with the user before planning Phase 3 whether that is acceptable (02.1 RESEARCH Open Question 3).
 **Success Criteria** (what must be TRUE):
   1. User opens the Insights tab and sees monthly spending as stacked bars by category (empty months shown as zero, categories hideable from the legend), spending by category as ranked bars with totals and share, and spending by who paid ("Pagado por"), with all three adding up to the same total.
-  2. User can narrow every chart with a period preset (this month, last 3/6/12 months, this year, all, custom range) and a category filter, and sees the monthly average (full months only) next to the median, the month-over-month change for the latest full month, and a year-over-year comparison of the same months.
+  2. User can narrow every chart with a start and end date (calendar pickers; either may be left empty) and a category filter, and sees the monthly average (full months only) next to the median, the month-over-month change for the latest full month, and a year-over-year comparison of the same months.
   3. User sees the top expense names and the biggest single expenses for the current filters, and clicking a category or month opens the Expenses tab filtered to the matching expenses.
   4. User can mark a single expense "excluir de los gráficos"; it drops out of every chart and figure with a visible count of excluded expenses, and the flag survives a page reload.
   5. Every amount and date reads in es-ES format (for example "12.345,50 €"), the whole UI is in Spanish, and the charts are readable in both light and dark mode.

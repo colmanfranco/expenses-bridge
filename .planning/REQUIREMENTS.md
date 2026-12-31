@@ -22,7 +22,7 @@
 
 - [x] **EXP-01**: User sees the list of expenses with date, name, amount, who paid, category and a badge for income/transfer entries
 - [x] **EXP-02**: User can search by name and filter by category (including "Sin categoría"), payer and period
-- [x] **EXP-03**: User can sort by date or amount
+- [x] **EXP-03**: User can sort by date ~~or amount~~ — Sort by amount dropped 2026-12-31 by user decision (quick 261231-qjx); the list is always newest first
 - [x] **EXP-04**: ~~User can switch to a group-by-name view (sorted by total, untagged first) for fast tagging~~ — Dropped 2026-12-30 by user decision (quick 261230-olv)
 - [ ] **EXP-05**: User can mark a single expense "excluir de los gráficos"; excluded expenses are left out of insights with a visible count
 
@@ -57,7 +57,7 @@
 - [ ] **INS-01**: User sees monthly spending as stacked bars by category, with a legend toggle to hide categories; empty months show as zero
 - [ ] **INS-02**: User sees spending by category as ranked bars with totals and share
 - [ ] **INS-03**: User sees spending by who paid ("Pagado por")
-- [ ] **INS-04**: User can filter insights by period presets (this month, last 3/6/12 months, this year, all, custom) and by category
+- [ ] **INS-04**: User can filter insights by a start and end date (calendar pickers; either may be left empty) and by category — the date range replaced the presets 2026-12-31 by user decision (quick 261231-qjx, D-05)
 - [ ] **INS-05**: User sees the monthly average (full months only) and the median next to it
 - [ ] **INS-06**: User sees month-over-month change for the latest full month
 - [ ] **INS-07**: User sees a year-over-year comparison of the same months across years
