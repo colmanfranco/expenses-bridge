@@ -190,3 +190,39 @@ describe('Sheet open/close animation (quick 261231-qjx)', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('Sheet placement (quick 261231-rlg)', () => {
+  it('anchors the bottom variant to the bottom edge with rounded top corners and a scroll cap', () => {
+    const { dialog } = renderSheet();
+    expect(dialog).toHaveClass(
+      'fixed',
+      'top-auto',
+      'bottom-0',
+      'mx-auto',
+      'rounded-t-2xl',
+      'max-h-[85dvh]',
+      'overflow-y-auto',
+      'pb-[max(1rem,env(safe-area-inset-bottom))]',
+    );
+  });
+
+  it('keeps the title row and Cerrar sticky at the top', () => {
+    renderSheet();
+    expect(screen.getByRole('heading', { name: 'Hoja' }).parentElement).toHaveClass(
+      'sticky',
+      'top-0',
+      'bg-white',
+    );
+  });
+
+  it('keeps the dialog variant a centered modal', () => {
+    render(
+      <Sheet title="Hoja" onClose={vi.fn()} variant="dialog">
+        <p>contenido</p>
+      </Sheet>,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Hoja' });
+    expect(dialog).toHaveClass('m-auto');
+    expect(dialog).not.toHaveClass('top-auto');
+  });
+});

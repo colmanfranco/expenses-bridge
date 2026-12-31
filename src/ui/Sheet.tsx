@@ -14,11 +14,15 @@ type Variant = 'bottom' | 'full' | 'dialog';
 
 const VARIANT: Record<Variant, string> = {
   bottom:
-    'fixed inset-x-0 bottom-0 m-0 mx-auto w-full max-w-2xl max-h-[85dvh] overflow-y-auto rounded-t-2xl bg-white p-4 motion-safe:animate-[sheet-up_200ms_ease-out] motion-safe:data-closing:animate-[sheet-down_200ms_ease-in_forwards]',
-  full: 'fixed inset-x-0 bottom-0 m-0 mx-auto w-full max-w-2xl h-dvh max-h-none overflow-y-auto rounded-none bg-white p-4 motion-safe:animate-[sheet-up_200ms_ease-out] motion-safe:data-closing:animate-[sheet-down_200ms_ease-in_forwards]',
+    'fixed inset-x-0 top-auto bottom-0 m-0 mx-auto w-full max-w-2xl max-h-[85dvh] overflow-y-auto rounded-t-2xl bg-white px-4 pt-0 pb-[max(1rem,env(safe-area-inset-bottom))] motion-safe:animate-[sheet-up_200ms_ease-out] motion-safe:data-closing:animate-[sheet-down_200ms_ease-in_forwards]',
+  full: 'fixed inset-x-0 bottom-0 m-0 mx-auto w-full max-w-2xl h-dvh max-h-none overflow-y-auto rounded-none bg-white px-4 pt-0 pb-[max(1rem,env(safe-area-inset-bottom))] motion-safe:animate-[sheet-up_200ms_ease-out] motion-safe:data-closing:animate-[sheet-down_200ms_ease-in_forwards]',
   dialog:
-    'm-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-white p-4 motion-safe:animate-[sheet-fade-in_200ms_ease-out] motion-safe:data-closing:animate-[sheet-fade-out_200ms_ease-in_forwards]',
+    'm-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-white px-4 pt-0 pb-4 motion-safe:animate-[sheet-fade-in_200ms_ease-out] motion-safe:data-closing:animate-[sheet-fade-out_200ms_ease-in_forwards]',
 };
+
+// The bottom variant sets top-auto: the browser's modal-dialog style pins both top and bottom to 0,
+// which would otherwise leave a short sheet stuck to the top of the screen. The header row is
+// sticky and the dialog has no top padding, so Cerrar stays visible while a long sheet scrolls.
 
 // The exit keyframes: only their animationend closes the dialog.
 const EXIT_ANIMATIONS = new Set(['sheet-down', 'sheet-fade-out']);
@@ -127,7 +131,7 @@ export function Sheet({
       data-closing={closing ? '' : undefined}
       className={`${VARIANT[variant]} backdrop:bg-black/40 motion-safe:backdrop:animate-[sheet-fade-in_200ms_ease-out] motion-safe:data-closing:backdrop:animate-[sheet-fade-out_200ms_ease-in_forwards]`}
     >
-      <div className="flex items-start justify-between gap-3">
+      <div className="sticky top-0 z-10 flex items-start justify-between gap-3 bg-white pt-4">
         <h2 id={titleId} className="line-clamp-2 text-lg font-semibold leading-tight">
           {title}
         </h2>
