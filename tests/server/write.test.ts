@@ -349,12 +349,37 @@ describe('category write hardening', () => {
       expect(s.counts).toEqual({ login: 2, registry: 1, put: 2 });
     });
 
-    it('answers 502 UPSTREAM_AUTH after exactly two PUTs when both are refused', async () => {
+    // WR-07: a refused write is not a credentials problem the operator fixes by registering anew.
+    it('answers 502 WRITE_REFUSED after exactly two PUTs when both are refused', async () => {
       const s = setup({ put: status(403) });
       const response = await s.post(write('e-12', 'GROCERIES'));
       expect(response.status).toBe(502);
-      expect(await code(response)).toBe('UPSTREAM_AUTH');
+      expect(await code(response)).toBe('WRITE_REFUSED');
       expect(s.counts.put).toBe(2);
+    });
+
+    it('answers 502 WRITE_REFUSED for a PUT 404 without retrying it', async () => {
+      const s = setup({ put: status(404) });
+      const response = await s.post(write('e-12', 'GROCERIES'));
+      expect(response.status).toBe(502);
+      expect(await code(response)).toBe('WRITE_REFUSED');
+      expect(s.counts.put).toBe(1);
+    });
+
+    it('keeps 502 UPSTREAM_AUTH when the login itself is refused', async () => {
+      const s = setup({ login: status(401) });
+      const response = await s.post(write('e-12', 'GROCERIES'));
+      expect(response.status).toBe(502);
+      expect(await code(response)).toBe('UPSTREAM_AUTH');
+      expect(s.counts.put).toBe(0);
+    });
+
+    it('keeps 502 UPSTREAM_AUTH when the re-login after a refused PUT is refused', async () => {
+      const s = setup({ put: status(403), login: sequence(loginOk, status(401)) });
+      const response = await s.post(write('e-12', 'GROCERIES'));
+      expect(response.status).toBe(502);
+      expect(await code(response)).toBe('UPSTREAM_AUTH');
+      expect(s.counts.put).toBe(1);
     });
   });
 
