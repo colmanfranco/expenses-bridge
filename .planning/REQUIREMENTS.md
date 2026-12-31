@@ -54,7 +54,7 @@
 
 ### Insights tab
 
-- [ ] **INS-01**: User sees monthly spending as stacked bars by category, with a legend toggle to hide categories; empty months show as zero
+- [x] **INS-01**: User sees monthly spending as stacked bars by category, with a legend toggle to hide categories; empty months show as zero
 - [x] **INS-02**: User sees spending by category as ranked bars with totals and share
 - [x] **INS-03**: User sees spending by who paid ("Pagado por")
 - [x] **INS-04**: User can filter insights by a start and end date (calendar pickers; either may be left empty) and by category — the date range replaced the presets 2026-12-31 by user decision (quick 261231-qjx, D-05)
@@ -62,7 +62,7 @@
 - [x] **INS-06**: User sees month-over-month change for the latest full month
 - [x] **INS-07**: User sees a year-over-year comparison of the same months across years
 - [x] **INS-08**: User sees top expense names and the biggest single expenses for the selected filters
-- [ ] **INS-09**: User can click a category or month to jump to the matching expenses in the Expenses tab
+- [x] **INS-09**: User can click a category or month to jump to the matching expenses in the Expenses tab
 - [x] **INS-10**: All amounts and dates are formatted es-ES (e.g. "12.345,50 €"), the whole UI is in Spanish, and charts read well in light and dark mode
 
 ## v2 Requirements
@@ -126,7 +126,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | SYNC-05 | Phase 02.1 | Complete |
 | SYNC-06 | Phase 02.1 | Complete |
 | SYNC-07 | Phase 02.1 | Complete |
-| INS-01 | Phase 3 | Pending |
+| INS-01 | Phase 3 | Complete |
 | INS-02 | Phase 3 | Complete |
 | INS-03 | Phase 3 | Complete |
 | INS-04 | Phase 3 | Complete |
@@ -134,7 +134,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | INS-06 | Phase 3 | Complete |
 | INS-07 | Phase 3 | Complete |
 | INS-08 | Phase 3 | Complete |
-| INS-09 | Phase 3 | Pending |
+| INS-09 | Phase 3 | Complete |
 | INS-10 | Phase 3 | Complete |
 
 **Coverage:**
