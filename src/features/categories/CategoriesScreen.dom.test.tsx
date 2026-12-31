@@ -156,8 +156,7 @@ describe('CategoriesScreen', () => {
       const user = userEvent.setup();
       useTagsStore.getState().createCategory(TOKEN, PLANTAS, null);
       renderScreen(plainLedger);
-      // A category only this device knows has no expense: a category an expense uses is derived from
-      // Tricount's text, and gets Editar and Eliminar in 02.1-13.
+      // A category only this device knows has no expense, so deleting it sends no write.
       expect(
         within(section('Personalizadas')).getByText('Plantas').closest('li'),
       ).toHaveTextContent('Sin movimientos');
@@ -176,7 +175,6 @@ describe('CategoriesScreen', () => {
         }),
       );
 
-      // The confirm still deletes the local category only; 02.1-13 turns it into a Tricount rewrite.
       const stored = useTagsStore.getState().byToken[TOKEN];
       expect(stored?.customCategories.some((c) => c.id === PLANTAS.id)).toBe(false);
       expect(screen.queryByRole('dialog', { name: 'Eliminar «Plantas»' })).not.toBeInTheDocument();
@@ -272,18 +270,17 @@ describe('CategoriesScreen', () => {
     });
   });
 
-  // The dialog is rendered directly: until 02.1-13 gives derived categories Editar and Eliminar, no
-  // category an expense uses can be deleted from the screen.
+  // The dialog is rendered directly, with the number of expenses Tricount stores as the category.
   describe('Mover a in the delete dialog (CAT-08)', () => {
     const MASCOTAS = { id: 'cus:mascotas', label: 'Mascotas', color: 'teal' } as const;
     const LONG = { id: 'cus:long', label: 'L'.padEnd(41, 'x'), color: 'pink' } as const;
 
-    function renderDialog(count: number, onConfirm: (id: string) => void = () => {}) {
+    function renderDialog(stored: number, onConfirm: (id: string) => void = () => {}) {
       return render(
         <DeleteDialog
           category={MASCOTAS}
           custom={[MASCOTAS, LONG]}
-          count={count}
+          stored={stored}
           onConfirm={onConfirm}
           onClose={() => {}}
         />,
@@ -314,13 +311,25 @@ describe('CategoriesScreen', () => {
       expect(within(select).getByRole('option', { name: 'Hogar' })).toBeEnabled();
     });
 
-    it('uses the singular copy for one expense', () => {
+    it('uses the singular copy for one expense, and says how many Tricount rewrites', () => {
       renderDialog(1);
+      const dialog = screen.getByRole('dialog');
       expect(
-        within(screen.getByRole('dialog')).getByText(
-          '1 movimiento usa esta categoría. Se moverá a:',
-        ),
+        within(dialog).getByText('1 movimiento usa esta categoría. Se moverá a:'),
       ).toBeVisible();
+      expect(within(dialog).getByText('Se actualizará 1 gasto en Tricount.')).toBeVisible();
+    });
+
+    it('shows the plural count of Tricount updates', () => {
+      renderDialog(3);
+      expect(
+        within(screen.getByRole('dialog')).getByText('Se actualizarán 3 gastos en Tricount.'),
+      ).toBeVisible();
+    });
+
+    it('shows no Tricount update line when no expense uses the category', () => {
+      renderDialog(0);
+      expect(screen.queryByText(/en Tricount\./)).not.toBeInTheDocument();
     });
   });
 });
@@ -393,5 +402,186 @@ describe('renaming a category Tricount holds (tracer, D-13, D-17, SYNC-05)', () 
     );
     expect(within(section('Personalizadas')).queryByText('Mascotas 🐶')).not.toBeInTheDocument();
     expect(useTagsStore.getState().byToken[TOKEN]?.customCategories ?? []).toEqual([]);
+  });
+});
+
+// Delete moves the expenses that carry the category to the target, and the device-only paths never
+// reach Tricount (D-13, D-11, CAT-08).
+describe('deleting and renaming around Tricount rewrites (D-13, D-17, CAT-08)', () => {
+  beforeEach(() => {
+    vi.spyOn(bulkTiming, 'sleep').mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  async function openCategories(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole('button', { name: 'Categorías' }));
+  }
+
+  const customRow = (label: string) => within(section('Personalizadas')).queryByText(label);
+
+  it('shows the count and Sin categoría, writes nothing on Mantener categoría, then moves the expense to Sin categoría', async () => {
+    const user = userEvent.setup();
+    const api = installTricountApi({ snapshot });
+    renderApp(snapshot);
+    await openCategories(user);
+
+    await user.click(screen.getByRole('button', { name: 'Eliminar categoría «Mascotas 🐶»' }));
+    const dialog = screen.getByRole('dialog', { name: 'Eliminar «Mascotas 🐶»' });
+    expect(within(dialog).getByText('1 movimiento usa esta categoría. Se moverá a:')).toBeVisible();
+    expect(within(dialog).getByLabelText('Mover a')).toHaveValue('none');
+    expect(within(dialog).getByText('Se actualizará 1 gasto en Tricount.')).toBeVisible();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Mantener categoría' }));
+    expect(api.puts).toEqual([]);
+
+    await user.click(screen.getByRole('button', { name: 'Eliminar categoría «Mascotas 🐶»' }));
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Eliminar «Mascotas 🐶»' })).getByRole('button', {
+        name: 'Eliminar categoría',
+      }),
+    );
+    await waitFor(() =>
+      expect(api.puts).toEqual([
+        { entryId: 'e-11', category: 'UNCATEGORIZED', categoryCustom: '' },
+      ]),
+    );
+    await waitFor(() => expect(customRow('Mascotas 🐶')).not.toBeInTheDocument());
+  });
+
+  it('moves the expense to the chosen category, as its Tricount type', async () => {
+    const user = userEvent.setup();
+    const api = installTricountApi({ snapshot });
+    renderApp(snapshot);
+    await openCategories(user);
+
+    await user.click(screen.getByRole('button', { name: 'Eliminar categoría «Mascotas 🐶»' }));
+    const dialog = screen.getByRole('dialog', { name: 'Eliminar «Mascotas 🐶»' });
+    await user.selectOptions(within(dialog).getByLabelText('Mover a'), 'Supermercado');
+    await user.click(within(dialog).getByRole('button', { name: 'Eliminar categoría' }));
+    await waitFor(() =>
+      expect(api.puts).toEqual([{ entryId: 'e-11', category: 'GROCERIES', categoryCustom: '' }]),
+    );
+  });
+
+  it('writes only the expenses stored as the category, never a suggestion', async () => {
+    const user = userEvent.setup();
+    // 'Con adjunto' has two expenses: one stored as 'Mascotas 🐶', one with no category that only
+    // gets the suggestion from the name's history.
+    const withSuggestion: Snapshot = {
+      ...snapshot,
+      entries: [
+        ...snapshot.entries,
+        {
+          id: 'e-90',
+          date: '2026-12-12 09:00:00.000000',
+          description: 'Con adjunto',
+          typeTransaction: 'NORMAL',
+          status: 'ACTIVE',
+          amount: { value: '-5.00', currency: 'EUR' },
+          payerUuid: 'mem-a',
+          category: 'UNCATEGORIZED',
+          categoryCustom: '',
+        },
+      ],
+    };
+    const api = installTricountApi({ snapshot: withSuggestion });
+    renderApp(withSuggestion);
+    await openCategories(user);
+    // The suggestion counts as a use on the screen, but only the stored row is rewritten.
+    expect(customRow('Mascotas 🐶')?.closest('li')).toHaveTextContent('2 movimientos');
+
+    await user.click(screen.getByRole('button', { name: 'Eliminar categoría «Mascotas 🐶»' }));
+    const dialog = screen.getByRole('dialog', { name: 'Eliminar «Mascotas 🐶»' });
+    expect(within(dialog).getByText('Se actualizará 1 gasto en Tricount.')).toBeVisible();
+    await user.click(within(dialog).getByRole('button', { name: 'Eliminar categoría' }));
+    await waitFor(() => expect(api.puts).toHaveLength(1));
+    expect(api.puts[0]?.entryId).toBe('e-11');
+  });
+
+  it('keeps the edit form with the typed name and writes nothing on Mantener nombre', async () => {
+    const user = userEvent.setup();
+    const api = installTricountApi({ snapshot });
+    renderApp(snapshot);
+    await openCategories(user);
+
+    await user.click(screen.getByRole('button', { name: 'Editar categoría «Mascotas 🐶»' }));
+    await user.clear(screen.getByLabelText('Nombre de la categoría'));
+    await user.type(screen.getByLabelText('Nombre de la categoría'), 'Animales');
+    await user.click(screen.getByRole('button', { name: 'Guardar nombre' }));
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Cambiar el nombre a «Animales»' })).getByRole(
+        'button',
+        { name: 'Mantener nombre' },
+      ),
+    );
+
+    expect(screen.queryByRole('dialog', { name: /Cambiar el nombre/ })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Nombre de la categoría')).toHaveValue('Animales');
+    expect(api.puts).toEqual([]);
+    expect(customRow('Mascotas 🐶')).toBeNull();
+  });
+
+  it('renames a device-only copy with the Tricount category, so it does not come back', async () => {
+    const user = userEvent.setup();
+    const api = installTricountApi({ snapshot });
+    useTagsStore
+      .getState()
+      .createCategory(
+        TOKEN,
+        { id: 'cus:00000000-0000-0000-0000-0000000000bb', label: 'mascotas', color: 'teal' },
+        null,
+      );
+    renderApp(snapshot);
+    await openCategories(user);
+    // One row: the device-only copy is hidden behind the derived category.
+    expect(within(section('Personalizadas')).getAllByRole('listitem')).toHaveLength(1);
+
+    await user.click(screen.getByRole('button', { name: 'Editar categoría «Mascotas 🐶»' }));
+    await user.clear(screen.getByLabelText('Nombre de la categoría'));
+    await user.type(screen.getByLabelText('Nombre de la categoría'), 'Animales');
+    await user.click(screen.getByRole('button', { name: 'Guardar nombre' }));
+    await user.click(screen.getByRole('button', { name: 'Cambiar nombre' }));
+    await waitFor(() => expect(api.puts).toHaveLength(1));
+
+    expect(useTagsStore.getState().byToken[TOKEN]?.customCategories.map((c) => c.label)).toEqual([
+      'Animales',
+    ]);
+    await waitFor(() =>
+      expect(within(section('Personalizadas')).getAllByRole('listitem')).toHaveLength(1),
+    );
+    expect(customRow('Animales')).toBeInTheDocument();
+  });
+
+  it('removes a device-only copy with the Tricount category, so it does not come back', async () => {
+    const user = userEvent.setup();
+    const api = installTricountApi({ snapshot });
+    useTagsStore
+      .getState()
+      .createCategory(
+        TOKEN,
+        { id: 'cus:00000000-0000-0000-0000-0000000000bb', label: 'mascotas', color: 'teal' },
+        null,
+      );
+    renderApp(snapshot);
+    await openCategories(user);
+
+    await user.click(screen.getByRole('button', { name: 'Eliminar categoría «Mascotas 🐶»' }));
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Eliminar «Mascotas 🐶»' })).getByRole('button', {
+        name: 'Eliminar categoría',
+      }),
+    );
+    await waitFor(() => expect(api.puts).toHaveLength(1));
+
+    expect(useTagsStore.getState().byToken[TOKEN]?.customCategories).toEqual([]);
+    await waitFor(() =>
+      expect(within(section('Personalizadas')).queryByText(/Mascotas|mascotas/)).toBeNull(),
+    );
+    expect(
+      within(section('Personalizadas')).getByText(/Aún no tienes categorías personalizadas/),
+    ).toBeVisible();
   });
 });

@@ -11,10 +11,12 @@ import { resolveContext, TRICOUNT_MAP, tricountCategoryId } from '../../src/doma
 import { fnv1a } from '../../src/domain/hash.ts';
 import { normalize } from '../../src/domain/normalize.ts';
 import {
+  categorizeWithDerived,
   deriveCustomCategories,
   isAssignable,
   mergeCustomCategories,
   paletteFor,
+  rewriteForCategory,
   toTricount,
 } from '../../src/domain/tricountCategory.ts';
 import syntheticSnapshot from '../fixtures/synthetic-snapshot.json';
@@ -336,5 +338,79 @@ describe('isAssignable matches the write schema', () => {
     expect(isAssignable({ id: 'cus:a', label: text40 })).toBe(true);
     expect(isAssignable({ id: 'cus:b', label: `${text40}x` })).toBe(false);
     expect(isAssignable({ id: 'cus:c', label: 'Pla\u0007ntas' })).toBe(false);
+  });
+});
+
+// D-13, D-03, D-17: the write set of renaming or deleting a category is exactly the expense rows
+// Tricount stores as it, minus the rows that already carry the target.
+describe('rewriteForCategory', () => {
+  const rewrite = (entries: Entry[], toId: string, toLabel: string) =>
+    rewriteForCategory(categorizeWithDerived(rowsOf(entries), []), 'cus:mascotas', toId, toLabel);
+
+  it('skips a row that already carries the exact target pair', () => {
+    const items = rewrite(
+      [typed('a', 'Mascotas'), typed('b', 'mascotas ')],
+      'cus:mascotas',
+      'Mascotas',
+    );
+    expect(items).toEqual([{ entryId: 'b', category: 'OTHER', categoryCustom: 'Mascotas' }]);
+  });
+
+  it('never returns a suggestion, another category, income or a settle-up, but returns a SETTLED expense, in input order', () => {
+    const entries = [
+      entry({ id: 'a', description: 'Lorem', categoryCustom: 'Mascotas' }),
+      // No category of its own: the history of 'Lorem' only suggests 'Mascotas' for it.
+      entry({ id: 'b', description: 'Lorem', category: 'UNCATEGORIZED' }),
+      entry({
+        id: 'c',
+        description: 'Otro',
+        typeTransaction: 'INCOME',
+        categoryCustom: 'Mascotas',
+      }),
+      entry({
+        id: 'd',
+        description: 'Otro',
+        typeTransaction: 'BALANCE',
+        categoryCustom: 'Mascotas',
+      }),
+      entry({ id: 'e', description: 'Otro', status: 'SETTLED', categoryCustom: 'Mascotas' }),
+      entry({ id: 'f', description: 'Otro', category: 'GROCERIES' }),
+    ];
+    const rows = categorizeWithDerived(rowsOf(entries), []);
+    expect(rows.find((row) => row.id === 'b')).toMatchObject({
+      categoryId: 'cus:mascotas',
+      source: 'suggestion',
+    });
+    expect(
+      rewriteForCategory(rows, 'cus:mascotas', 'cus:mascotas', 'Animales').map((i) => i.entryId),
+    ).toEqual(['a', 'e']);
+    expect(
+      rewriteForCategory([...rows].reverse(), 'cus:mascotas', 'cus:mascotas', 'Animales').map(
+        (i) => i.entryId,
+      ),
+    ).toEqual(['e', 'a']);
+  });
+
+  it('writes the target of a delete as the read mapping expects', () => {
+    const entries = [typed('a', 'Mascotas')];
+    const only = (toId: string, toLabel: string) => rewrite(entries, toId, toLabel);
+    expect(only(UNCATEGORIZED_ID, '')).toEqual([
+      { entryId: 'a', category: 'UNCATEGORIZED', categoryCustom: '' },
+    ]);
+    expect(only('std:supermercado', 'Supermercado')).toEqual([
+      { entryId: 'a', category: 'GROCERIES', categoryCustom: '' },
+    ]);
+    expect(only('std:regalos', 'Regalos')).toEqual([
+      { entryId: 'a', category: 'OTHER', categoryCustom: 'Regalos' },
+    ]);
+    expect(only('cus:plantas', 'Plantas')).toEqual([
+      { entryId: 'a', category: 'OTHER', categoryCustom: 'Plantas' },
+    ]);
+  });
+
+  it('returns nothing when no row is stored as the category', () => {
+    expect(
+      rewrite([entry({ id: 'a', category: 'GROCERIES' })], 'cus:mascotas', 'Mascotas'),
+    ).toEqual([]);
   });
 });
