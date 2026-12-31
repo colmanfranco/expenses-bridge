@@ -72,6 +72,22 @@ describe('Header', () => {
     return { ...view, setFetching: (value: boolean) => view.rerender(element(value)) };
   }
 
+  it('gives Volver and an enabled Actualizar a clickable look that a disabled Actualizar never gets (quick 261231-rlg)', () => {
+    renderHeader();
+    expect(screen.getByRole('button', { name: 'Actualizar' })).toHaveClass(
+      'enabled:cursor-pointer',
+      'enabled:hover:bg-gray-100',
+      'enabled:active:bg-gray-200',
+      'focus-visible:outline-2',
+    );
+    expect(screen.getByRole('button', { name: 'Actualizar' })).not.toHaveClass('hover:bg-gray-100');
+    expect(screen.getByRole('button', { name: 'Volver' })).toHaveClass(
+      'cursor-pointer',
+      'hover:bg-gray-100',
+      'active:bg-gray-200',
+    );
+  });
+
   it('shows the title without the member names', () => {
     renderHeader();
     expect(screen.getByRole('heading', { name: 'Casa (sintético)' })).toBeInTheDocument();

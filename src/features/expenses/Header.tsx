@@ -69,7 +69,7 @@ export function Header({
         <button
           type="button"
           onClick={onChange}
-          className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded px-2 text-sm text-gray-600 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+          className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded px-2 text-sm text-gray-600 cursor-pointer motion-safe:transition-colors hover:bg-gray-100 hover:text-gray-900 active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
         >
           <ArrowLeftIcon />
           {es.back}
@@ -84,7 +84,7 @@ export function Header({
             type="button"
             onClick={refresh}
             disabled={isFetching}
-            className="whitespace-nowrap rounded border border-gray-300 px-2 py-1 text-sm disabled:opacity-50"
+            className="whitespace-nowrap rounded border border-gray-300 px-2 py-1 text-sm enabled:cursor-pointer motion-safe:transition-colors enabled:hover:bg-gray-100 enabled:active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black disabled:opacity-50"
           >
             <span aria-hidden="true">{es.refreshGlyph}</span>{' '}
             {/* Icon only on phones so Volver, the update time and the button fit on one row; the label stays the accessible name. */}

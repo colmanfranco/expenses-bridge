@@ -267,6 +267,28 @@ describe('period range and search row (quick 261231-qjx)', () => {
   });
 });
 
+describe('clickable looks (quick 261231-rlg)', () => {
+  it('gives the Filtros button pointer, hover, pressed and focus states', () => {
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
+    expect(screen.getByRole('button', { name: 'Filtros' })).toHaveClass(
+      'cursor-pointer',
+      'hover:bg-gray-100',
+      'active:bg-gray-200',
+      'focus-visible:outline-2',
+    );
+  });
+
+  it('darkens only the unselected segmented option on hover', () => {
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
+    const unselected = screen.getByRole('radio', { name: 'Por mes' }).closest('label');
+    expect(unselected).toHaveClass('cursor-pointer', 'hover:bg-gray-200');
+    const selected = screen.getByRole('radio', { name: 'Todos' }).closest('label');
+    expect(selected).toHaveClass('bg-black');
+    expect(selected).not.toHaveClass('cursor-pointer');
+    expect(selected).not.toHaveClass('hover:bg-gray-200');
+  });
+});
+
 describe('showPeriod={false}', () => {
   it('leaves the period filter out and lays out in two columns', async () => {
     const user = userEvent.setup();

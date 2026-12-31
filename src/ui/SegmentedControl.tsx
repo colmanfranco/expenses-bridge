@@ -28,7 +28,9 @@ export function SegmentedControl<T extends string>({
           <label
             key={option.value}
             className={`flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-md px-3 text-sm font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-black ${
-              selected ? 'bg-black text-white' : 'text-gray-900'
+              selected
+                ? 'bg-black text-white'
+                : 'cursor-pointer text-gray-900 motion-safe:transition-colors hover:bg-gray-200 active:bg-gray-300'
             }`}
           >
             <input

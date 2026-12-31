@@ -81,7 +81,7 @@ export function FilterBar({
           aria-expanded={open}
           aria-controls={panelId}
           onClick={() => setOpen(!open)}
-          className="min-h-11 shrink-0 rounded border border-gray-300 px-3 text-sm font-semibold"
+          className="min-h-11 shrink-0 cursor-pointer rounded border border-gray-300 px-3 text-sm font-semibold motion-safe:transition-colors hover:bg-gray-100 active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
         >
           {es.filtersButton(activeFilterCount(filters))}
         </button>
