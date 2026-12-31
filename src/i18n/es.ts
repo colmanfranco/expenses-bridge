@@ -66,6 +66,7 @@ export const es = {
   scopeAll: (name: string, n: number) => `Todos "${name}" (${n})`,
   saveScope: 'Guardar',
   bulkTitle: (name: string) => `Categoría de «${name}» en Tricount`,
+  bulkProgressLabel: 'Progreso',
   bulkProgress: (n: number, total: number) => `Guardando ${n} de ${total}…`,
   bulkResult: (done: number, failed: number) => {
     const saved = savedCount(done);

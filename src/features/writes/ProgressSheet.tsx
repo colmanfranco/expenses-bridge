@@ -11,6 +11,8 @@ export type BulkState = {
   result: BulkResult | null;
 };
 
+const percentFormat = new Intl.NumberFormat('es-ES', { style: 'percent' });
+
 // Progress and result of a bulk write (D-17). The title carries an untrusted expense name and the
 // rest is fixed Spanish copy: React text nodes only.
 export function ProgressSheet({
@@ -25,6 +27,7 @@ export function ProgressSheet({
   onClose(): void;
 }) {
   const { result } = state;
+  const percent = state.total > 0 ? Math.round((state.processed / state.total) * 100) : 0;
   // A stopped or paused run leaves writes unsent: those are not in `failed`, so count them too.
   const canRetry =
     result !== null &&
@@ -34,9 +37,26 @@ export function ProgressSheet({
     <Sheet title={state.title} variant="dialog" onClose={onClose} dismissible={result !== null}>
       {result === null ? (
         <div className="space-y-3">
-          <p role="status">
-            {es.bulkProgress(Math.min(state.processed + 1, state.total), state.total)}
-          </p>
+          <div className="flex items-center gap-3">
+            <div
+              role="progressbar"
+              aria-label={es.bulkProgressLabel}
+              aria-valuemin={0}
+              aria-valuemax={state.total}
+              aria-valuenow={state.processed}
+              aria-valuetext={es.bulkProgress(
+                Math.min(state.processed + 1, state.total),
+                state.total,
+              )}
+              className="h-3 flex-1 overflow-hidden rounded bg-gray-200"
+            >
+              {/* The width is a number computed from the counts, never text from the user. */}
+              <div className="h-full bg-black" style={{ width: `${percent}%` }} />
+            </div>
+            <span className="w-12 text-right text-sm tabular-nums text-gray-900">
+              {percentFormat.format(percent / 100)}
+            </span>
+          </div>
           <div className="flex justify-end">
             <button
               type="button"
