@@ -22,3 +22,15 @@ counts: { critical: 0, warning: 6, info: 5 }
 | IN-05 | info | deferred | jsdom close() shim differs from browsers (fires on a closed dialog) |
 
 Related note from the fixer (not a separate finding): `payerName` filter has the same stale-value shape as WR-02 if the member list changes after a refresh; deferred.
+
+## Pass 2 (02-REVIEW.md, 4ae828e; fixed 2026-12-31 after Phase 02.1)
+
+| ID | Severity | Disposition | Evidence |
+|----|----------|-------------|----------|
+| WR-07 | warning | fixed | 189b559: refused press sets one timeout that hides the cooldown hint at window end; no new effect |
+| WR-08 | warning | skipped (stale) | Phase 02.1 removed per-expense exceptions; scopeCount counts every row of the name by design (D-02) |
+| WR-09 | warning | fixed | 4996211: createCategory/updateCategory persist label.trim(); rehydrate tests |
+| WR-10 | warning | fixed | 56b4c33: derived filters reset a payer no longer a member and a month with no expenses |
+| IN-06 | info | deferred | formatAge hard-codes Spanish; updatedAt throws where formatAge degrades |
+| IN-07 | info | deferred | FilteredExpenses builds a full label map to read one set |
+| IN-08 | info | deferred | a repeated tag announcement is silent |
