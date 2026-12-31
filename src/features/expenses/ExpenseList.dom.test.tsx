@@ -439,6 +439,39 @@ describe('a category filter whose category was deleted (WR-02)', () => {
 
 // D-22 answer 1: OTHER with empty text is never written over an expense whose Tricount entry keeps
 // custom text, because the API cannot clear that text and Tricount would keep showing it.
+describe('the tag announcement (IN-08)', () => {
+  it('changes the live region text when the same category is picked twice, so it is announced again', async () => {
+    const user = userEvent.setup();
+    const entries = [entry('x-1', 'Mercadona', '2026-12-01 10:00:00.000000')];
+    const seed: Snapshot = {
+      ...snapshot,
+      entries,
+      diagnostics: { dropped: 0, totalUpstreamEntries: entries.length },
+    };
+    installTricountApi({ snapshot: seed });
+    renderApp(seed);
+    await user.click(await screen.findByRole('radio', { name: 'Todos' }));
+
+    async function tagCompras(): Promise<string> {
+      await user.click(
+        within(rowNamed('Mercadona')).getByRole('button', { name: /Cambiar categoría/ }),
+      );
+      const dialog = screen.getByRole('dialog');
+      await user.click(within(dialog).getByRole('radio', { name: 'Solo este' }));
+      await user.click(within(dialog).getByRole('button', { name: 'Compras' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      return (screen.getAllByRole('status').find((el) => el.textContent?.includes('Compras'))
+        ?.textContent ?? '') as string;
+    }
+
+    const first = await tagCompras();
+    const second = await tagCompras();
+    expect(first).toContain(es.tagAnnouncement('Mercadona', 'Compras'));
+    expect(second).toContain(es.tagAnnouncement('Mercadona', 'Compras'));
+    expect(second).not.toBe(first);
+  });
+});
+
 describe('OTHER over custom text (D-22 answer 1)', () => {
   beforeEach(() => {
     vi.spyOn(bulkTiming, 'sleep').mockResolvedValue(undefined);

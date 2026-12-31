@@ -61,6 +61,10 @@ export function ExpenseList({
   const { writeOne, startBulk } = useCategoryWrites();
   const [reviewOpen, setReviewOpen] = useState(false);
   const [announcement, setAnnouncement] = useState('');
+  // A live region announces only when its text changes. A repeat of the same text gets an invisible
+  // zero-width space that alternates, so the DOM changes and screen readers announce it again.
+  const announce = (text: string) =>
+    setAnnouncement((previous) => (previous === text ? `${text}\u200b` : text));
   const [target, setTarget] = useState<CategorizedRow | null>(null);
   // Tricount's own custom text first, then the categories only this device knows (D-11): derived on
   // every render, never stored. Every picker, label lookup and resolver below reads this one list.
@@ -237,7 +241,7 @@ export function ExpenseList({
                 writeOne(target.id, id, label);
               }
             } else writeName(target, id, label);
-            setAnnouncement(es.tagAnnouncement(target.name, label));
+            announce(es.tagAnnouncement(target.name, label));
             setTarget(null);
           }}
           onCreate={(label, scope) => {
@@ -246,7 +250,7 @@ export function ExpenseList({
             createCategory(token, created);
             if (scope === 'one') writeOne(target.id, created.id, label);
             else writeName(target, created.id, label);
-            setAnnouncement(es.tagAnnouncement(target.name, label));
+            announce(es.tagAnnouncement(target.name, label));
             setTarget(null);
           }}
           onClose={() => setTarget(null)}
