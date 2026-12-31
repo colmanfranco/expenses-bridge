@@ -75,7 +75,7 @@
 }
 
 /* Surface tokens read by utilities and by SVG/JS var() references that Tailwind's scanner cannot
-   see, so they are declared static. Light values only; the dark values come with the dark theme. */
+   see, so they are declared static. Light values; the dark values are set in the dark media block below. */
 @theme static {
   --color-surface: #ffffff;
   --color-accent: #000000;
@@ -115,5 +115,105 @@
   }
   to {
     opacity: 0;
+  }
+}
+
+/* The whole app follows the system color scheme (D-16): no toggle, nothing stored (D-06). color-scheme
+   makes native controls, scrollbars and the dialog match; the body rule paints the page canvas in the
+   surface color so the area behind the cards is not the browser's own dark grey. */
+:root {
+  color-scheme: light dark;
+}
+
+body {
+  background-color: var(--color-surface);
+  color: var(--color-gray-900);
+}
+
+/* Dark values of the theme variables. Unlayered, so it overrides the @layer theme values Tailwind
+   emits; every gray, red, amber and blue class re-themes without a dark: prefix. The dark chart
+   shades come after the light [data-cat] rule and win by source order (each reaches 3.2:1 on
+   #1f2937, UI-SPEC "Chart colors"). */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-surface: #111827;
+    --color-accent: #f3f4f6;
+    --color-on-accent: #111827;
+    --color-danger: #dc2626;
+    --color-gray-50: #1f2937;
+    --color-gray-100: #1f2937;
+    --color-gray-200: #374151;
+    --color-gray-300: #4b5563;
+    --color-gray-400: #6b7280;
+    --color-gray-500: #9ca3af;
+    --color-gray-600: #9ca3af;
+    --color-gray-700: #d1d5db;
+    --color-gray-900: #f3f4f6;
+    --color-red-50: #450a0a;
+    --color-red-300: #991b1b;
+    --color-red-700: #fca5a5;
+    --color-red-800: #fecaca;
+    --color-amber-800: #fcd34d;
+    --color-blue-700: #60a5fa;
+  }
+  [data-cat="red"] {
+    --cat-chart: #c84e4e;
+  }
+  [data-cat="orange"] {
+    --cat-chart: #c7501f;
+  }
+  [data-cat="amber"] {
+    --cat-chart: #b95d18;
+  }
+  [data-cat="lime"] {
+    --cat-chart: #58841d;
+  }
+  [data-cat="green"] {
+    --cat-chart: #238849;
+  }
+  [data-cat="teal"] {
+    --cat-chart: #27847d;
+  }
+  [data-cat="cyan"] {
+    --cat-chart: #26829b;
+  }
+  [data-cat="blue"] {
+    --cat-chart: #4a71e0;
+  }
+  [data-cat="indigo"] {
+    --cat-chart: #7068d7;
+  }
+  [data-cat="purple"] {
+    --cat-chart: #9a53d9;
+  }
+  [data-cat="pink"] {
+    --cat-chart: #cb467d;
+  }
+  [data-cat="stone"] {
+    --cat-chart: #797571;
+  }
+  [data-cat="navy"] {
+    --cat-chart: #6275ad;
+  }
+  [data-cat="fuchsia"] {
+    --cat-chart: #a859ae;
+  }
+  [data-cat="brown"] {
+    --cat-chart: #a16854;
+  }
+  [data-cat="olive"] {
+    --cat-chart: #6a8051;
+  }
+  [data-cat="maroon"] {
+    --cat-chart: #ab627f;
+  }
+  [data-cat="charcoal"] {
+    --cat-chart: #b4b4bb;
+  }
+  [data-cat="ocean"] {
+    --cat-chart: #507d97;
+  }
+  [data-cat="violet"] {
+    --cat-chart: #896ab9;
   }
 }

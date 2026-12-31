@@ -293,7 +293,7 @@ describe('clickable looks (quick 261231-rlg)', () => {
     const unselected = screen.getByRole('radio', { name: 'Por mes' }).closest('label');
     expect(unselected).toHaveClass('cursor-pointer', 'hover:bg-gray-200');
     const selected = screen.getByRole('radio', { name: 'Todos' }).closest('label');
-    expect(selected).toHaveClass('bg-black');
+    expect(selected).toHaveClass('bg-accent');
     expect(selected).not.toHaveClass('cursor-pointer');
     expect(selected).not.toHaveClass('hover:bg-gray-200');
   });
