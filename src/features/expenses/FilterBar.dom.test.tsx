@@ -464,3 +464,30 @@ describe('draft filters and Aplicar (quick 261231-scp)', () => {
     );
   });
 });
+
+describe('filter icon button (quick 261231-scp)', () => {
+  it('is an icon-only 44px button named Filtros, with no badge at zero', () => {
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
+    const button = screen.getByRole('button', { name: 'Filtros' });
+    expect(button.textContent).toBe('');
+    expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    expect(button).toHaveClass('min-h-11', 'min-w-11');
+  });
+
+  it('shows the count in a decorative badge and drops it on Limpiar filtros', async () => {
+    const user = userEvent.setup();
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
+    await user.click(screen.getByRole('button', { name: 'Filtros' }));
+    await user.selectOptions(screen.getByLabelText('Categoría'), 'GROCERIES');
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-11-01' } });
+    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
+    const button = screen.getByRole('button', { name: 'Filtros (2)' });
+    const badge = within(button).getByText('2');
+    expect(badge).toHaveAttribute('aria-hidden', 'true');
+    expect(badge).toHaveClass('rounded-full');
+
+    await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
+    const cleared = screen.getByRole('button', { name: 'Filtros' });
+    expect(cleared.textContent).toBe('');
+  });
+});

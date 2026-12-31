@@ -2,7 +2,7 @@ import { type ReactNode, useId, useRef, useState } from 'react';
 import { allCategories, type Category, UNCATEGORIZED_ID } from '../../domain/categories.ts';
 import { activeFilterCount, EMPTY_FILTERS, type Filters } from '../../domain/filter.ts';
 import { es } from '../../i18n/es.ts';
-import { CloseIcon, SearchIcon } from '../../ui/icons.tsx';
+import { CloseIcon, FilterIcon, SearchIcon } from '../../ui/icons.tsx';
 
 const SELECT_CLASS = 'min-h-11 w-full rounded border border-gray-500 bg-white px-3 text-base';
 // Each date is one bordered box: a small caption on top, the native value below. The focus ring
@@ -32,7 +32,7 @@ function Field({ id, label, children }: { id: string; label: string; children: R
   );
 }
 
-// Search row (icon, box, Filtros button), filters panel and summary of the movements list (EXP-02,
+// Search row (icon, box, filter icon button with a count badge), filters panel and summary of the movements list (EXP-02,
 // UI-SPEC toolbar). There is no sort control: the list is always newest first (quick 261231-qjx).
 // Filters are plain state of the list, owned by the parent and never persisted (D-07). The search is
 // live; the panel fields are a local draft, seeded when the panel opens, applied by Aplicar and
@@ -55,6 +55,7 @@ export function FilterBar({
   const [draft, setDraft] = useState<{ base: PanelValues; value: PanelValues } | null>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const open = draft !== null;
+  const count = activeFilterCount(filters);
   const applied: PanelValues = { categoryId: filters.categoryId, period: filters.period };
   // When the applied panel filters change while the panel is open (Limpiar filtros, or a deleted
   // category that now reads as null), the draft restarts from them, so Aplicar cannot bring cleared
@@ -103,10 +104,19 @@ export function FilterBar({
           aria-expanded={open}
           aria-controls={panelId}
           ref={toggleRef}
+          aria-label={es.filtersButton(count)}
           onClick={() => setDraft(open ? null : { base: applied, value: applied })}
-          className="min-h-11 shrink-0 cursor-pointer rounded border border-gray-300 px-3 text-sm font-semibold motion-safe:transition-colors hover:bg-gray-100 active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+          className="relative flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded border border-gray-300 motion-safe:transition-colors hover:bg-gray-100 active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
         >
-          {es.filtersButton(activeFilterCount(filters))}
+          <FilterIcon />
+          {count > 0 && (
+            <span
+              aria-hidden="true"
+              className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-black px-1 text-xs leading-none font-semibold text-white"
+            >
+              {count}
+            </span>
+          )}
         </button>
       </div>
       {open && (
