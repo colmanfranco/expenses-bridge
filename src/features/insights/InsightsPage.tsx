@@ -3,6 +3,7 @@ import { categoryById, knownCategoryIds, UNCATEGORIZED_ID } from '../../domain/c
 import { type Filters, summarize } from '../../domain/filter.ts';
 import { numericDay } from '../../domain/format.ts';
 import {
+  biggestExpenses,
   buildMonths,
   categoryDrill,
   categoryTotals,
@@ -11,6 +12,7 @@ import {
   type InsightFilters,
   monthOverMonth,
   monthStats,
+  nameDrill,
   payerTotals,
   yearOverYear,
 } from '../../domain/insights.ts';
@@ -22,6 +24,7 @@ import { FilterBlock } from './FilterBlock.tsx';
 import { MonthlyCard } from './MonthlyCard.tsx';
 import { PayerCard } from './PayerCard.tsx';
 import { StatsRow } from './StatsRow.tsx';
+import { BiggestCard } from './TopLists.tsx';
 
 // A category that disappeared (deleted elsewhere) reads as no category filter. Derived at render,
 // never written back into the Shell's state.
@@ -74,6 +77,7 @@ export function InsightsPage({
   const shown = useMemo(() => summarize(counted), [counted]);
   const order = useMemo(() => categoryTotals(counted), [counted]);
   const payers = useMemo(() => payerTotals(counted), [counted]);
+  const biggest = useMemo(() => biggestExpenses(counted), [counted]);
   // No counted spending in the whole tricount: there is nothing to chart (the months over the empty
   // filters would be []).
   const hasSpending = useMemo(() => countedRows(rows, EMPTY_INSIGHT_FILTERS).length > 0, [rows]);
@@ -140,6 +144,11 @@ export function InsightsPage({
             onPick={(id) => onDrill(categoryDrill(filters, id))}
           />
           <PayerCard payers={payers} months={months} />
+          <BiggestCard
+            rows={biggest}
+            custom={custom}
+            onPick={(name) => onDrill(nameDrill(filters, name))}
+          />
         </>
       )}
     </div>

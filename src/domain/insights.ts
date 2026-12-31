@@ -179,6 +179,26 @@ export function categoryDrill(applied: InsightFilters, categoryId: string): Filt
   return { query: '', categoryId, period: applied.period };
 }
 
+// The biggest expenses of a counted row set (INS-08, D-11): by amount, ties newest first, then by id,
+// so two phones show the same order. Sorts a copy.
+export function biggestExpenses(counted: readonly CategorizedRow[], limit = 10): CategorizedRow[] {
+  return [...counted]
+    .sort(
+      (a, b) =>
+        b.amountMinor - a.amountMinor ||
+        (a.sortKey < b.sortKey ? 1 : a.sortKey > b.sortKey ? -1 : 0) ||
+        (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+    )
+    .slice(0, limit);
+}
+
+// The Gastos filters a top-name or biggest-expense row opens (INS-09, D-04): the name as a plain
+// search plus the applied category and dates. The query is matched as a substring of the normalized
+// name, never as a RegExp, so Gastos may list more rows than the row's own count.
+export function nameDrill(applied: InsightFilters, label: string): Filters {
+  return { query: label, categoryId: applied.categoryId, period: applied.period };
+}
+
 // Why a stat cannot be computed; the UI turns each reason into its own sentence.
 export type Unavailable = {
   kind: 'na';

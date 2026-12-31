@@ -213,6 +213,9 @@ export const es = {
   monthlyTitle: 'Gasto por mes',
   categoryTitle: 'Gasto por categoría',
   payerTitle: 'Pagado por',
+  biggestTitle: 'Gastos más grandes',
+  showMore: 'Ver más',
+  showLess: 'Ver menos',
   payerShare: (share: string, amount: string) => `${share} · ${amount}`,
   byMonth: 'Por mes',
   payerChartLabel: (names: readonly string[], first: string, last: string) =>
