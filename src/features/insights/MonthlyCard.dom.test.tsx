@@ -157,3 +157,36 @@ describe('bar width and the empty state', () => {
     expect(screen.queryByRole('heading', { name: 'Gasto por mes' })).toBeNull();
   });
 });
+
+describe('es-ES axis ticks (INS-10)', () => {
+  // Recharts draws the tick labels in a layer of their own, apart from the axis group, so the axes
+  // are told apart by the label: the Y ticks are amounts, the X ticks are months.
+  const ticks = (container: HTMLElement) => {
+    const all = [...container.querySelectorAll('.recharts-cartesian-axis-tick-value')].map((tick) =>
+      (tick.textContent ?? '').replace(/\u00a0/g, ' '),
+    );
+    return {
+      x: all.filter((text) => !text.endsWith('€')),
+      y: all.filter((text) => text.endsWith('€')),
+    };
+  };
+
+  it('prints short month names, with the year on the first tick and on January', () => {
+    const across = inline([
+      entry('a', '2025-11-05', '-40.00', 'GROCERIES'),
+      entry('b', '2026-01-05', '-30.00', 'GROCERIES'),
+      entry('c', '2026-02-05', '-30.00', 'GROCERIES'),
+    ]);
+    const { container } = render(page(across));
+    expect(ticks(container).x).toEqual(['nov 25', 'dic', 'ene 26', 'feb']);
+  });
+
+  it('prints the Y ticks as whole euros', () => {
+    const big = inline([entry('a', '2026-10-05', '-1500.00', 'GROCERIES')]);
+    const { container } = render(page(big));
+    const { y } = ticks(container);
+    expect(y.length).toBeGreaterThan(1);
+    expect(y).toContain('1.200 €');
+    for (const label of y) expect(label).toMatch(/^[\d.]+ €$/);
+  });
+});

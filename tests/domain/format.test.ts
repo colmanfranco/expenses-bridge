@@ -3,9 +3,12 @@ import { isoToMs, toIsoInstant } from '../../shared/clock.ts';
 import {
   dayLabel,
   formatAge,
+  formatAxisEur,
+  formatDelta,
   formatEur,
   monthLabel,
   monthName,
+  shortMonth,
   updatedAt,
 } from '../../src/domain/format.ts';
 
@@ -133,5 +136,34 @@ describe('monthLabel and dayLabel', () => {
       if (original === undefined) delete process.env.TZ;
       else process.env.TZ = original;
     }
+  });
+});
+
+describe('formatDelta', () => {
+  it.each([
+    [0.25, '+25 %'],
+    [-0.034, '-3,4 %'],
+    [0, '0 %'],
+    [0.1, '+10 %'],
+    [0.0999, '+10 %'],
+    [0.034, '+3,4 %'],
+    [-0.5, '-50 %'],
+  ])('prints %s as %s', (ratio, text) => {
+    // Intl puts a non-breaking space before the percent sign and a real minus sign.
+    expect(formatDelta(ratio).replace(/\u00a0/g, ' ')).toBe(text);
+  });
+});
+
+describe('chart axis formats', () => {
+  it('prints whole euros with a thousands separator', () => {
+    expect(formatAxisEur(150000)).toBe('1.500\u00a0€');
+    expect(formatAxisEur(1000000)).toBe('10.000\u00a0€');
+    expect(formatAxisEur(0)).toBe('0\u00a0€');
+  });
+
+  it('prints a short month, with a two-digit year when asked', () => {
+    expect(shortMonth('2026-01', true)).toBe('ene 26');
+    expect(shortMonth('2026-02', false)).toBe('feb');
+    expect(shortMonth('2025-09', true)).toBe('sept 25');
   });
 });

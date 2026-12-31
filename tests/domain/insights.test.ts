@@ -7,6 +7,9 @@ import {
   EMPTY_INSIGHT_FILTERS,
   type InsightFilters,
   MAX_AXIS_MONTHS,
+  monthOverMonth,
+  monthStats,
+  yearOverYear,
 } from '../../src/domain/insights.ts';
 import { nameKey } from '../../src/domain/names.ts';
 
@@ -194,5 +197,230 @@ describe('reconcile (D-08)', () => {
       { categoryId: 'b', totalMinor: 150 },
       { categoryId: 'a', totalMinor: 100 },
     ]);
+  });
+});
+
+// One expense per month on the 10th, so each month total is the given amount.
+const monthly = (entries: [string, number][], overrides: Partial<CategorizedRow> = {}) =>
+  entries.map(([month, amountMinor]) => row(`m-${month}`, `${month}-10`, amountMinor, overrides));
+
+describe('monthStats', () => {
+  const totals = (list: number[], first = '2025-01') =>
+    buildMonths(
+      list.map((amount, index) =>
+        row(
+          `t${index}`,
+          `${Temporal.PlainYearMonth.from(first).add({ months: index }).toString()}-10`,
+          amount,
+        ),
+      ),
+      EMPTY_INSIGHT_FILTERS,
+      '2030-01-01',
+    );
+
+  it('averages with one rounding and takes the middle total as the median', () => {
+    expect(monthStats(totals([100, 200, 400]))).toEqual({
+      fullCount: 3,
+      averageMinor: 233,
+      medianMinor: 200,
+    });
+  });
+
+  it('takes the mean of the middle two for an even count', () => {
+    expect(monthStats(totals([100, 200, 300, 401]))).toEqual({
+      fullCount: 4,
+      averageMinor: 250,
+      medianMinor: 250,
+    });
+  });
+
+  it('is null when no month is full, and the running and cut months never enter', () => {
+    expect(monthStats([])).toEqual({ fullCount: 0, averageMinor: null, medianMinor: null });
+    const months = buildMonths(
+      monthly([
+        ['2025-01', 1000],
+        ['2025-02', 9000],
+      ]),
+      filters('2025-01-15', null),
+      '2025-02-20',
+    );
+    expect(months.map((m) => m.status)).toEqual(['cut', 'running']);
+    expect(monthStats(months).averageMinor).toBeNull();
+  });
+
+  it('counts a full month with no spending as a real month', () => {
+    const months = buildMonths(
+      monthly([
+        ['2025-01', 300],
+        ['2025-03', 300],
+      ]),
+      EMPTY_INSIGHT_FILTERS,
+      '2030-01-01',
+    );
+    expect(monthStats(months)).toEqual({ fullCount: 3, averageMinor: 200, medianMinor: 300 });
+  });
+});
+
+describe('monthOverMonth', () => {
+  const mom = (
+    entries: [string, number][],
+    f: InsightFilters = EMPTY_INSIGHT_FILTERS,
+    today = '2025-12-20',
+  ) => monthOverMonth(buildMonths(monthly(entries), f, today));
+
+  it('compares the latest full month with the month just before it', () => {
+    expect(
+      mom([
+        ['2025-04', 400],
+        ['2025-05', 500],
+      ]),
+    ).toEqual({ kind: 'value', latest: '2025-05', previous: '2025-04', ratio: 0.25 });
+  });
+
+  it('needs two full months', () => {
+    expect(mom([['2025-04', 400]])).toEqual({ kind: 'na', reason: 'needTwoMonths' });
+    expect(mom([])).toEqual({ kind: 'na', reason: 'needTwoMonths' });
+  });
+
+  it('is unavailable when the month before is running, cut or off the axis', () => {
+    const two: [string, number][] = [
+      ['2025-04', 400],
+      ['2025-05', 500],
+    ];
+    // Latest full month is April itself: May is running.
+    expect(mom(two, EMPTY_INSIGHT_FILTERS, '2025-05-20')).toEqual({
+      kind: 'na',
+      reason: 'needTwoMonths',
+    });
+    // April cut by Desde.
+    expect(mom(two, filters('2025-04-10', null))).toEqual({
+      kind: 'na',
+      reason: 'needTwoMonths',
+    });
+    // Desde after April: April is off the axis.
+    expect(mom(two, filters('2025-05-01', null))).toEqual({
+      kind: 'na',
+      reason: 'needTwoMonths',
+    });
+  });
+
+  it('reports a zero previous month instead of dividing by it', () => {
+    // 2025-04 is a zero-filled full month between the two months with spending.
+    expect(
+      mom([
+        ['2025-03', 400],
+        ['2025-05', 500],
+      ]),
+    ).toEqual({ kind: 'na', reason: 'previousZero' });
+  });
+});
+
+describe('yearOverYear', () => {
+  const all = [
+    ...monthly([
+      ['2024-09', 1000],
+      ['2024-10', 1000],
+      ['2024-11', 1000],
+      ['2024-12', 1000],
+      ['2025-06', 500],
+      ['2025-09', 1500],
+      ['2025-10', 1500],
+      ['2025-11', 1500],
+      ['2025-12', 1500],
+    ]),
+  ];
+  const yoy = (rows: CategorizedRow[], f: InsightFilters) =>
+    yearOverYear(rows, f, buildMonths(rows, f, '2026-03-01'));
+
+  it('compares every full period month with the same month a year before', () => {
+    expect(yoy(all, filters('2025-09-01', null))).toEqual({
+      kind: 'value',
+      ratio: 0.5,
+      comparable: 4,
+      periodMonths: 4,
+      from: '2024-09',
+      to: '2024-12',
+      sameYear: true,
+    });
+  });
+
+  it('compares only the months whose counterpart is on or after the first spending month', () => {
+    const result = yoy(all, filters('2025-06-01', null));
+    expect(result).toMatchObject({
+      kind: 'value',
+      comparable: 4,
+      periodMonths: 7,
+      from: '2024-09',
+      to: '2024-12',
+    });
+  });
+
+  it('is unavailable when no counterpart is on the ledger or the earlier total is 0', () => {
+    expect(
+      yoy(
+        monthly([
+          ['2025-09', 1500],
+          ['2025-10', 1500],
+        ]),
+        EMPTY_INSIGHT_FILTERS,
+      ),
+    ).toEqual({
+      kind: 'na',
+      reason: 'noPriorYear',
+    });
+    // Counterparts exist but a different category: the earlier total with the filter is 0.
+    const mixed = [
+      ...monthly([['2024-09', 1000]], { categoryId: 'TRANSPORT' }),
+      ...monthly(
+        [
+          ['2025-09', 1500],
+          ['2025-10', 900],
+        ],
+        { categoryId: 'GROCERIES' },
+      ),
+    ];
+    expect(yoy(mixed, filters('2025-09-01', '2025-09-30', 'GROCERIES'))).toEqual({
+      kind: 'na',
+      reason: 'noPriorYear',
+    });
+  });
+
+  it('keeps the category filter but ignores Desde and Hasta on the earlier side', () => {
+    const rows = [
+      ...monthly(
+        [
+          ['2024-09', 1000],
+          ['2024-10', 400],
+        ],
+        { categoryId: 'GROCERIES' },
+      ),
+      ...monthly([['2024-09', 7000]], { categoryId: 'TRANSPORT' }),
+      ...monthly([['2025-09', 1500]], { categoryId: 'GROCERIES' }),
+      ...monthly([['2025-10', 800]], { categoryId: 'GROCERIES' }),
+    ];
+    // Hasta 2025-09-30 excludes October of the period; 2024-09 is before Desde but still read.
+    expect(yoy(rows, filters('2025-09-01', '2025-09-30', 'GROCERIES'))).toMatchObject({
+      kind: 'value',
+      ratio: 0.5,
+      comparable: 1,
+      periodMonths: 1,
+    });
+  });
+
+  it('is not sameYear when the period spans two calendar years', () => {
+    const rows = monthly([
+      ['2024-11', 1000],
+      ['2024-12', 1000],
+      ['2025-01', 1000],
+      ['2025-11', 1200],
+      ['2025-12', 1200],
+      ['2026-01', 1200],
+    ]);
+    expect(yoy(rows, filters('2025-11-01', '2026-01-31'))).toMatchObject({
+      kind: 'value',
+      sameYear: false,
+      from: '2024-11',
+      to: '2025-01',
+    });
   });
 });
