@@ -3,10 +3,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
 import { formatEur } from '../../domain/format.ts';
+import type { MonthBucket } from '../../domain/insights.ts';
 import { type Ledger, normalize } from '../../domain/normalize.ts';
 import { es } from '../../i18n/es.ts';
 import { useTagsStore } from '../../state/tagsStore.ts';
 import { Shell } from '../shell/Shell.tsx';
+import { MonthTooltip } from './MonthlyCard.tsx';
 
 const TOKEN = 'tSYNTH12345';
 const TODAY = '2026-12-15';
@@ -94,12 +96,8 @@ describe('month sheet (tracer: D-10, INS-01, INS-09)', () => {
       ws(`Compras50 %${formatEur(10000)}`),
       ws(`Transporte50 %${formatEur(10000)}`),
     ]);
-    // The rows only inform.
-    expect(
-      within(dialog)
-        .queryAllByRole('button')
-        .map((b) => b.getAttribute('aria-label')),
-    ).toEqual([es.close, es.seeExpensesOf('noviembre 2026')]);
+    // The rows only inform: no button lives inside one.
+    for (const row of rows) expect(within(row).queryByRole('button')).toBeNull();
   });
 
   it('opens the chosen month from the select', () => {
@@ -141,5 +139,103 @@ describe('month sheet (tracer: D-10, INS-01, INS-09)', () => {
     expect(
       screen.queryAllByText(/^(Alfa|Beta|Pan|Gamma|Bus|Delta)$/).map((node) => node.textContent),
     ).toEqual(['Gamma']);
+  });
+});
+
+const prev = () => screen.getByRole('button', { name: es.prevMonth });
+const next = () => screen.getByRole('button', { name: es.nextMonth });
+
+describe('month sheet stepper and notes (D-10, D-14)', () => {
+  it('steps through the months without closing and disables the ends', () => {
+    openResumen();
+    fireEvent.change(screen.getByLabelText(es.monthPick), { target: { value: '2026-11' } });
+
+    fireEvent.click(prev());
+    const october = screen.getByRole('dialog', { name: 'octubre 2026' });
+    expect(sheetTotal(october)).toBe(ws(formatEur(30000)));
+
+    fireEvent.click(prev());
+    expect(screen.getByRole('dialog', { name: 'septiembre 2026' })).toBeInTheDocument();
+    expect(prev()).toBeDisabled();
+    expect(next()).toBeEnabled();
+    // A full month carries no incomplete-month sentence.
+    expect(within(screen.getByRole('dialog')).queryByText(/está en curso|recortado/)).toBeNull();
+
+    fireEvent.click(next());
+    fireEvent.click(next());
+    fireEvent.click(next());
+    expect(screen.getByRole('dialog', { name: 'diciembre 2026 (en curso)' })).toBeInTheDocument();
+    expect(next()).toBeDisabled();
+    expect(prev()).toBeEnabled();
+  });
+
+  it('names a running month and a month the Desde bound cuts', () => {
+    openResumen();
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-11-15' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
+
+    fireEvent.change(screen.getByLabelText(es.monthPick), { target: { value: '2026-12' } });
+    expect(
+      within(screen.getByRole('dialog')).getByText(`${'Diciembre'} está en curso.`),
+    ).toBeInTheDocument();
+    fireEvent.click(prev());
+    expect(
+      within(screen.getByRole('dialog')).getByText(
+        'Noviembre queda recortado por las fechas elegidas.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('says there is no spending in an empty month and disables Ver gastos', () => {
+    render(
+      <Shell
+        ledger={inline([
+          entry('a', '2026-09-10', 'Alfa', '-100.00'),
+          entry('b', '2026-11-10', 'Gamma', '-50.00'),
+        ])}
+        token={TOKEN}
+        today={TODAY}
+      />,
+    );
+    fireEvent.click(screen.getByRole('radio', { name: 'Resumen' }));
+    fireEvent.change(screen.getByLabelText(es.monthPick), { target: { value: '2026-10' } });
+
+    const dialog = screen.getByRole('dialog', { name: 'octubre 2026' });
+    expect(within(dialog).getByText(es.monthEmpty)).toBeInTheDocument();
+    expect(within(dialog).queryAllByRole('listitem')).toHaveLength(0);
+    expect(
+      within(dialog).getByRole('button', { name: es.seeExpensesOf('octubre 2026') }),
+    ).toBeDisabled();
+  });
+});
+
+const bucket = (month: string, totalMinor: number, status: MonthBucket['status']): MonthBucket => ({
+  month,
+  status,
+  totalMinor,
+  count: 1,
+  byCategory: new Map(),
+  byPayer: new Map(),
+});
+
+describe('month tooltip content', () => {
+  const months = [bucket('2026-11', 20000, 'full'), bucket('2026-12', 90000, 'running')];
+
+  it('reads «mes · importe» and adds en curso for the running month', () => {
+    const { rerender, container } = render(<MonthTooltip active label="2026-11" months={months} />);
+    expect(ws(container.textContent ?? '')).toBe(ws(`noviembre 2026 · ${formatEur(20000)}`));
+    rerender(<MonthTooltip active label="2026-12" months={months} />);
+    expect(ws(container.textContent ?? '')).toBe(
+      ws(`diciembre 2026 · ${formatEur(90000)} · en curso`),
+    );
+  });
+
+  it('renders nothing when inactive or for an unknown month', () => {
+    const { container, rerender } = render(
+      <MonthTooltip active={false} label="2026-11" months={months} />,
+    );
+    expect(container).toBeEmptyDOMElement();
+    rerender(<MonthTooltip active label="2020-01" months={months} />);
+    expect(container).toBeEmptyDOMElement();
   });
 });
