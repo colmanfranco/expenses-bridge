@@ -8,7 +8,7 @@
 ### Data access (proxy + fetch)
 
 - [x] **DATA-01**: User can paste a Tricount sharing link (`https://tricount.com/t…`) or bare token; the app extracts and validates the token and remembers it
-- [x] **DATA-02**: App loads the tricount's expenses live through a read-only Vercel proxy (`GET /api/tricount?token=`) — no manual export
+- [x] **DATA-02**: App loads the tricount's expenses live through a Vercel proxy (`GET /api/tricount?token=`) — no manual export. The proxy's only write is the category change of SYNC-07
 - [x] **DATA-03**: Proxy only serves tokens listed in a server-side allowlist env var; any other token is rejected
 - [x] **DATA-04**: Proxy authenticates to Tricount with server-side credentials (app UUID + device token from a one-time local registration script), reuses the session and re-logs in once on expiry; no credentials reach the browser
 - [x] **DATA-05**: Proxy returns a slim, validated projection (date, description, amount, type, status, payer, members) rather than the raw upstream payload
@@ -29,17 +29,27 @@
 ### Categorization
 
 - [x] **CAT-01**: App ships 10 predefined categories with stable IDs (transporte, viajes y alojamiento, ocio, regalos, supermercado, restaurantes, hogar, deporte, salud, otros)
-- [x] **CAT-02**: User can assign a category to an expense name; it applies to every expense with that (normalized) name, including future ones
+- [x] **CAT-02**: "Todos con este nombre" writes the chosen category to every expense with that normalized name in Tricount now, overwriting existing categories; future expenses with that name get it as a suggestion (SYNC-03), never through a stored rule
 - [x] **CAT-03**: User can override the category of a single expense; when changing a category the app asks "solo este / todos con este nombre"
-- [x] **CAT-04**: Precedence is always: Tricount category (locked) > per-expense exception > confirmed name rule > keyword suggestion > Sin categoría
+- [x] **CAT-04**: Precedence is the category stored in Tricount (editable in the app) > the most used Tricount category among expenses with the same name > keyword suggestion > Sin categoría
 - [x] **CAT-05**: App suggests a category for untagged names via keyword rules; suggestions are visibly marked as unconfirmed and used by insights until confirmed
 - [x] **CAT-06**: User can confirm suggestions in bulk
-- [x] **CAT-07**: User can create and rename custom categories (with a color)
-- [x] **CAT-08**: User can delete a custom category; the app shows how many expenses use it and moves them to a chosen category (default Sin categoría). Predefined categories cannot be deleted
+- [x] **CAT-07**: User can create and rename custom categories; the color comes from the fixed palette, chosen from the label; recolor is removed
+- [x] **CAT-08**: User can delete a custom category; the app shows how many expenses use it and rewrites them in Tricount to a chosen category (default Sin categoría). Predefined categories cannot be deleted
+
+### Sync (Phase 02.1)
+
+- [ ] **SYNC-01**: A confirmed category choice for an expense is written to Tricount (`category` / `category_custom`) and read back from Tricount; Tricount is the only record of an expense's category, so both partners see the same categories on every device and in the Tricount app
+- [ ] **SYNC-02**: "Solo este" writes one expense; "Todos con este nombre" writes every expense with that normalized name now (overwriting existing categories); there are no stored name rules or exceptions
+- [ ] **SYNC-03**: An expense with no category is suggested the most used Tricount category among expenses with the same normalized name, then the keyword suggestion, then Sin categoría; suggestions are never written without confirmation
+- [ ] **SYNC-04**: The user can push their existing local tags (confirmed name rules and exceptions) to Tricount once, after a preview and confirmation; after success the local rules and exceptions are removed
+- [ ] **SYNC-05**: Custom categories are derived from `category_custom` text on Tricount expenses; their color is chosen from the palette by label; renaming or deleting one rewrites every expense that uses it after showing the count
+- [ ] **SYNC-06**: A single write is optimistic with rollback and a Spanish error; bulk writes run in a progress sheet paced under Tricount's rate limit with a final result and retry; there is no offline queue
+- [ ] **SYNC-07**: The proxy write path accepts only category changes on existing expenses of an allowlisted tricount and forwards no arbitrary path, method or field
 
 ### Persistence
 
-- [x] **STOR-01**: Categories, name rules, exceptions and exclusions persist in localStorage, keyed by tricount token, with a schema version and migrations
+- [x] **STOR-01**: Expense categories live in Tricount; localStorage, keyed by tricount token with a schema version and migrations, keeps only device data (a custom category not yet used on an expense, exclusions, and the legacy rules and exceptions until the one-time push)
 - [x] **STOR-02**: ~~User can export their tags (categories + assignments) to a JSON file and import one — for backup and to copy tagging to the partner's device~~ — Dropped 2026-12-30 by user decision (quick 261230-olv)
 
 ### Insights tab
@@ -68,11 +78,11 @@
 
 | Feature | Reason |
 |---------|--------|
-| Synced tags between devices | User chose browser-only storage; export/import file covers backup and copying |
-| Writing to Tricount (add/edit expenses) | Read-only app; keeps the proxy safe and avoids joining the tricount |
+| Writing anything to Tricount except expense categories (adding, editing or deleting expenses, amounts, members) | The proxy writes only `category`/`category_custom` of existing expenses (D-15) |
+| Shared custom-category colors (recolor) | Tricount stores no color; the color derives from the label (D-12) |
 | Budgets / goals | Not the problem being solved |
 | AI categorization | Keyword suggestions + name rules are enough at this size |
-| User-editable rule engine | Name rules + exceptions cover it; complexity not justified |
+| User-editable rule engine | Name rules were removed in Phase 02.1; "Todos" writes now and suggestions cover future expenses |
 | Recurring-expense detection, split transactions, multi-currency UI | Not needed for a two-person EUR tricount |
 | Auto-detected outliers | Explicit per-expense exclusion instead; auto-detection hides data silently |
 | Mortgage / down-payment tracking | Lives in the "Pagos y gastos" artifact, not here |
@@ -85,7 +95,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | DATA-01 | Phase 1 | Complete |
-| DATA-02 | Phase 1 | Complete |
+| DATA-02 | Phase 1, revised in 02.1 | Pending (02.1) |
 | DATA-03 | Phase 1 | Complete |
 | DATA-04 | Phase 1 | Complete |
 | DATA-05 | Phase 1 | Complete |
@@ -100,15 +110,22 @@ Which phases cover which requirements. Updated during roadmap creation.
 | EXP-04 | Phase 2 | Dropped (quick 261230-olv) |
 | EXP-05 | Phase 3 | Pending |
 | CAT-01 | Phase 2 | Complete |
-| CAT-02 | Phase 2 | Complete |
+| CAT-02 | Phase 2, revised in 02.1 | Pending (02.1) |
 | CAT-03 | Phase 2 | Complete |
-| CAT-04 | Phase 2 | Complete |
+| CAT-04 | Phase 2, revised in 02.1 | Pending (02.1) |
 | CAT-05 | Phase 2 | Complete |
 | CAT-06 | Phase 2 | Complete |
-| CAT-07 | Phase 2 | Complete |
-| CAT-08 | Phase 2 | Complete |
-| STOR-01 | Phase 2 | Complete |
+| CAT-07 | Phase 2, revised in 02.1 | Pending (02.1) |
+| CAT-08 | Phase 2, revised in 02.1 | Pending (02.1) |
+| STOR-01 | Phase 2, revised in 02.1 | Pending (02.1) |
 | STOR-02 | Phase 2 | Dropped (quick 261230-olv) |
+| SYNC-01 | Phase 02.1 | Pending |
+| SYNC-02 | Phase 02.1 | Pending |
+| SYNC-03 | Phase 02.1 | Pending |
+| SYNC-04 | Phase 02.1 | Pending |
+| SYNC-05 | Phase 02.1 | Pending |
+| SYNC-06 | Phase 02.1 | Pending |
+| SYNC-07 | Phase 02.1 | Pending |
 | INS-01 | Phase 3 | Pending |
 | INS-02 | Phase 3 | Pending |
 | INS-03 | Phase 3 | Pending |
@@ -121,10 +138,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | INS-10 | Phase 3 | Pending |
 
 **Coverage:**
-- v1 requirements: 35 total
-- Mapped to phases: 35
+- v1 requirements: 42 total
+- Mapped to phases: 42
 - Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-12-29*
-*Last updated: 2026-12-29 after initial definition*
+*Last updated: 2026-12-30 after Phase 02.1 planning*

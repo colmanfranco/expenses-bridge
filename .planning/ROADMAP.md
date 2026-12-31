@@ -115,7 +115,7 @@ Plans:
 ### Phase 02.1: Sync tags to Tricount (INSERTED)
 
 **Goal:** Write each expense's category back to Tricount (category / category_custom) so tags are identical on every device and in the Tricount app. Custom categories go to Tricount as each tagged expense's custom category text (Tricount has no separate category list). Reverses the read-only proxy decision; starts with a spike against a throwaway tricount.
-**Requirements**: TBD
+**Requirements**: SYNC-01, SYNC-02, SYNC-03, SYNC-04, SYNC-05, SYNC-06, SYNC-07, CAT-02, CAT-04, CAT-07, CAT-08, STOR-01, DATA-02
 **Depends on:** Phase 2
 **Plans:** 3/17 plans executed
 
@@ -168,6 +168,7 @@ Plans:
 **Mode:** mvp
 **Depends on**: Phase 2
 **Requirements**: INS-01, INS-02, INS-03, INS-04, INS-05, INS-06, INS-07, INS-08, INS-09, INS-10, EXP-05
+**Note:** after Phase 02.1 categories are shared through Tricount, but exclusions (EXP-05) stay on each device; confirm with the user before planning Phase 3 whether that is acceptable (02.1 RESEARCH Open Question 3).
 **Success Criteria** (what must be TRUE):
   1. User opens the Insights tab and sees monthly spending as stacked bars by category (empty months shown as zero, categories hideable from the legend), spending by category as ranked bars with totals and share, and spending by who paid ("Pagado por"), with all three adding up to the same total.
   2. User can narrow every chart with a period preset (this month, last 3/6/12 months, this year, all, custom range) and a category filter, and sees the monthly average (full months only) next to the median, the month-over-month change for the latest full month, and a year-over-year comparison of the same months.

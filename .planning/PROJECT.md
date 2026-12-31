@@ -25,13 +25,13 @@ Paste the Tricount link and immediately see up-to-date, categorized spending —
 - [ ] User can create, rename and delete custom categories and assign them like predefined ones
 - [ ] App suggests a category for untagged names via keyword rules; user can confirm suggestions in bulk; insights use suggestions until confirmed
 - [ ] Insights tab: spending by category, spending over time (monthly), spending by who paid, with filters (period, category)
-- [ ] Categories and assignments persist in the browser (localStorage), keyed by tricount token
+- [ ] Categories live in Tricount (written back through the proxy, shared by both partners); device-only data (exclusions, a custom category not yet used) persists in the browser (localStorage), keyed by tricount token
 
 ### Out of Scope
 
-- Shared/synced tags between devices — user chose browser-only storage; each person tags on their own device
 - Multiple tricounts / switching between them — only one tricount for now (storage keyed by token keeps the door open)
-- Writing to Tricount (adding/editing expenses) — read-only app; also keeps the proxy safe
+- Writing anything to Tricount except expense categories (adding, editing or deleting expenses, amounts, members) — the proxy writes only `category`/`category_custom` of existing expenses (D-15)
+- Shared custom-category colors (recolor) — Tricount stores no color; the color derives from the label (D-12)
 - Mortgage / down-payment tracking from "Pagos y gastos" — not part of this app
 - User accounts / login — two known users, no auth needed beyond the link
 - Python backend or the `tricount-api` Python package at runtime — it can't run in the browser; we reimplement the few HTTP calls it documents
@@ -46,9 +46,9 @@ Paste the Tricount link and immediately see up-to-date, categorized spending —
 ## Constraints
 
 - **Architecture**: Frontend app + one thin serverless proxy function, no database — user wants frontend-only; the proxy exists only because of CORS/User-Agent
-- **Proxy scope**: read-only, forwards only the calls needed to read one tricount; Tricount credentials (installation UUID, keys, device token) live in server env vars, never in the browser
+- **Proxy scope**: reads one tricount and writes only expense categories (`category`/`category_custom`) of existing expenses of an allowlisted tricount; Tricount credentials (installation UUID, keys, device token) live in server env vars, never in the browser
 - **Hosting**: Vercel (frontend + function in one project)
-- **Persistence**: browser localStorage only
+- **Persistence**: Tricount stores each expense's category; browser localStorage keeps device-only data
 - **Language**: UI in Spanish; code in English
 - **Upstream fragility**: unofficial API — the User-Agent version must be configurable (env var) so a 422 can be fixed without a code change
 
@@ -58,13 +58,14 @@ Paste the Tricount link and immediately see up-to-date, categorized spending —
 |----------|-----------|---------|
 | Thin serverless proxy instead of pure frontend | Tricount API sends no CORS headers and needs an Android User-Agent | ✓ Good — Phase 1 (read-only, token allowlist, credentials only in env) |
 | Reimplement the documented HTTP calls in TypeScript rather than use the Python lib | Python can't run in a browser/Vercel JS function; only ~3 calls needed | ✓ Good — Phase 1 (two calls: device-token login and registry read) |
-| localStorage, keyed by tricount token | User wants no extra service; per-device tagging accepted | — Pending |
+| localStorage, keyed by tricount token | User wants no extra service; per-device tagging accepted | Superseded for categories by Phase 02.1 |
 | Tag by expense name with per-expense exceptions | Proven in the artifact; hundreds of repeated names (Merca, Ametller…) | — Pending |
 | Keyword auto-suggestions, bulk-confirmable | Saves tagging effort; insights useful before full tagging | — Pending |
 | "By person" = who paid | User's choice; shares/balance not needed in v1 | — Pending |
 | Deploy on Vercel | Frontend + function together, free, tooling already installed | ✓ Good — Phase 1 (deploys from main) |
 | Node 26 and native Temporal for all dates; no browser polyfill (D-23) | Wall-clock dates must not shift buckets; polyfill download was a failure path | ✓ Good — Phase 1; older browsers see an update-your-browser screen |
 | Crash recovery resets the crashed tricount's snapshot and the query cache (D-24) | A cached snapshot that crashes rendering must not trap the user | ✓ Good — Phase 1 |
+| Write categories back to Tricount (Phase 02.1) | Both partners need the same tags on every device; Tricount is the only shared store (D-01, D-15) | Pending |
 
 ## Evolution
 
