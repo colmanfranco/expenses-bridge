@@ -2,13 +2,11 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { isValidToken } from '../../shared/token.ts';
 import { type Category, type PaletteId, validateCategoryLabel } from '../domain/categories.ts';
+import { fnv1a } from '../domain/hash.ts';
 import {
-  assignName,
-  confirmSuggestions,
   createCategory,
   deleteCategory,
   EMPTY_TAGS,
-  setException,
   type TagsData,
   tagsDataSchema,
   updateCategory,
@@ -20,21 +18,10 @@ import type { StoragePort } from '../storage/snapshotCache.ts';
 // with the blob so the next persist never replaces the only copy of a broken entry (STOR-01).
 type Quarantine = Record<string, { label: string; raw: unknown }>;
 
-// What a new category is first used for: every entry of a name (a rule, optionally clearing the
-// exception of the row it was chosen on) or one entry (an exception).
-export type Assignment =
-  { scope: 'all'; nameKey: string; fromRowId?: string } | { scope: 'one'; rowId: string };
-
 type TagsState = {
   byToken: Record<string, TagsData>;
   quarantine: Quarantine;
-  assignName: (token: string, nameKey: string, categoryId: string, fromRowId?: string) => void;
-  setException: (token: string, rowId: string, categoryId: string) => void;
-  confirmSuggestions: (
-    token: string,
-    choices: readonly { nameKey: string; categoryId: string }[],
-  ) => void;
-  createCategory: (token: string, category: Category, assignment: Assignment | null) => void;
+  createCategory: (token: string, category: Category) => void;
   deleteCategory: (token: string, id: string, targetId: string) => void;
   updateCategory: (token: string, id: string, patch: { label: string; color: PaletteId }) => void;
   clearLegacyTags: (token: string) => void;
@@ -48,14 +35,10 @@ export function tagsFor(byToken: Record<string, TagsData>, token: string): TagsD
 
 const BACKUP_PREFIX = 'eb:tags-backup:';
 
-// FNV-1a over the UTF-16 code units: a short key derived from the content, so the same broken value
-// is stored once however many loads see it. Not a security hash.
+// A short key derived from the content (FNV-1a), so the same broken value is stored once however
+// many loads see it. Not a security hash.
 function contentHash(text: string): string {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193) >>> 0;
-  }
-  return hash.toString(16).padStart(8, '0');
+  return fnv1a(text).toString(16).padStart(8, '0');
 }
 
 // True only when a read-back returns the text: a quota error, a blocked storage and a port that
@@ -130,42 +113,13 @@ export const useTagsStore = create<TagsState>()(
     (set) => ({
       byToken: {},
       quarantine: {},
-      assignName: (token, nameKey, categoryId, fromRowId) =>
-        set((s) => ({
-          byToken: {
-            ...s.byToken,
-            [token]: assignName(tagsFor(s.byToken, token), nameKey, categoryId, fromRowId),
-          },
-        })),
-      setException: (token, rowId, categoryId) =>
-        set((s) => ({
-          byToken: {
-            ...s.byToken,
-            [token]: setException(tagsFor(s.byToken, token), rowId, categoryId),
-          },
-        })),
-      confirmSuggestions: (token, choices) =>
-        set((s) => ({
-          byToken: {
-            ...s.byToken,
-            [token]: confirmSuggestions(tagsFor(s.byToken, token), choices),
-          },
-        })),
-      // One `set`, so the category and its first use are persisted together (CAT-07).
-      createCategory: (token, category, assignment) =>
+      // One `set`. The form already refuses a bad label; the store keeps the same bounds as the stored
+      // schema even for a caller that skips it, so what is written is always what loads back.
+      createCategory: (token, category) =>
         set((s) => {
           const current = tagsFor(s.byToken, token);
-          // The form already refuses these; the store keeps the same bounds as the stored schema
-          // even for a caller that skips it, so what is written is always what loads back.
           if (validateCategoryLabel(category.label, current.customCategories) !== null) return s;
-          const created = createCategory(current, category);
-          const next =
-            assignment === null
-              ? created
-              : assignment.scope === 'one'
-                ? setException(created, assignment.rowId, category.id)
-                : assignName(created, assignment.nameKey, category.id, assignment.fromRowId);
-          return { byToken: { ...s.byToken, [token]: next } };
+          return { byToken: { ...s.byToken, [token]: createCategory(current, category) } };
         }),
       // One `set`: the moved rules, the moved exceptions and the removed category are persisted
       // together, so a reload never sees a half-applied delete (CAT-08).

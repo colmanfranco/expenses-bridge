@@ -527,13 +527,11 @@ describe('deleting and renaming around Tricount rewrites (D-13, D-17, CAT-08)', 
   it('renames a device-only copy with the Tricount category, so it does not come back', async () => {
     const user = userEvent.setup();
     const api = installTricountApi({ snapshot });
-    useTagsStore
-      .getState()
-      .createCategory(TOKEN, {
-        id: 'cus:00000000-0000-0000-0000-0000000000bb',
-        label: 'mascotas',
-        color: 'teal',
-      });
+    useTagsStore.getState().createCategory(TOKEN, {
+      id: 'cus:00000000-0000-0000-0000-0000000000bb',
+      label: 'mascotas',
+      color: 'teal',
+    });
     renderApp(snapshot);
     await openCategories(user);
     // One row: the device-only copy is hidden behind the derived category.
@@ -558,13 +556,11 @@ describe('deleting and renaming around Tricount rewrites (D-13, D-17, CAT-08)', 
   it('removes a device-only copy with the Tricount category, so it does not come back', async () => {
     const user = userEvent.setup();
     const api = installTricountApi({ snapshot });
-    useTagsStore
-      .getState()
-      .createCategory(TOKEN, {
-        id: 'cus:00000000-0000-0000-0000-0000000000bb',
-        label: 'mascotas',
-        color: 'teal',
-      });
+    useTagsStore.getState().createCategory(TOKEN, {
+      id: 'cus:00000000-0000-0000-0000-0000000000bb',
+      label: 'mascotas',
+      color: 'teal',
+    });
     renderApp(snapshot);
     await openCategories(user);
 

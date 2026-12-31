@@ -228,7 +228,7 @@ export function ExpenseList({
           onCreate={(label, scope) => {
             const created = newCategory(label);
             // The category stays on this device; the expenses get it in Tricount as custom text.
-            createCategory(token, created, null);
+            createCategory(token, created);
             if (scope === 'one') writeOne(target.id, created.id, label);
             else writeName(target, created.id, label);
             setAnnouncement(es.tagAnnouncement(target.name, label));

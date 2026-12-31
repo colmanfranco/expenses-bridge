@@ -267,14 +267,14 @@ export function CategoriesScreen({
           submitLabel={es.createCategory}
           cancelLabel={es.dontCreate}
           onSubmit={(label) => {
-            // No assignment: the category only exists until the user tags something with it. The id
-            // is random so categories made at the same time on two devices never collide. The color
-            // is the label's (D-12).
-            createCategory(
-              token,
-              { id: `cus:${crypto.randomUUID()}`, label, color: paletteFor(labelKey(label)) },
-              null,
-            );
+            // The category only exists until the user tags something with it. The id is random so
+            // categories made at the same time on two devices never collide. The color is the
+            // label's (D-12).
+            createCategory(token, {
+              id: `cus:${crypto.randomUUID()}`,
+              label,
+              color: paletteFor(labelKey(label)),
+            });
             setCreating(false);
           }}
           onCancel={() => setCreating(false)}
