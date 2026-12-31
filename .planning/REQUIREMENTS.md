@@ -21,7 +21,7 @@
 ### Expenses tab
 
 - [x] **EXP-01**: User sees the list of expenses with date, name, amount, who paid, category and a badge for income/transfer entries
-- [x] **EXP-02**: User can search by name and filter by category (including "Sin categoría"), payer and period
+- [x] **EXP-02**: User can search by name and filter by category (including "Sin categoría")~~, payer~~ and period — Payer filter dropped 2026-12-31 by user decision (quick 261231-rlg); the payer still shows on every row
 - [x] **EXP-03**: User can sort by date ~~or amount~~ — Sort by amount dropped 2026-12-31 by user decision (quick 261231-qjx); the list is always newest first
 - [x] **EXP-04**: ~~User can switch to a group-by-name view (sorted by total, untagged first) for fast tagging~~ — Dropped 2026-12-30 by user decision (quick 261230-olv)
 - [ ] **EXP-05**: User can mark a single expense "excluir de los gráficos"; excluded expenses are left out of insights with a visible count

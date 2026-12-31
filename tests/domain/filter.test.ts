@@ -111,20 +111,6 @@ describe('filterRows: category (EXP-02, D-11)', () => {
   });
 });
 
-describe('filterRows: payer', () => {
-  it('keeps only the rows paid by that member', () => {
-    const rows = [
-      row('a', { payerName: 'Persona A' }),
-      row('b', { payerName: 'Persona B' }),
-      row('b2', { payerName: 'Persona B' }),
-    ];
-    expect(names(filterRows(rows, { ...EMPTY_FILTERS, payerName: 'Persona B' }))).toEqual([
-      'b',
-      'b2',
-    ]);
-  });
-});
-
 describe('filterRows: period (inclusive days, D-05)', () => {
   const dates = ['2026-12-15', '2026-12-01', '2026-11-30', '2026-11-01', '2025-12-31'];
   const rows = dates.map((date) => row(date, { date, month: date.slice(0, 7) }));
@@ -159,18 +145,16 @@ describe('filterRows: period (inclusive days, D-05)', () => {
 });
 
 describe('activeFilterCount', () => {
-  it('counts category, payer and period that differ from the defaults; the query is not counted', () => {
+  it('counts category and period that differ from the defaults; the query is not counted', () => {
     expect(activeFilterCount(EMPTY_FILTERS)).toBe(0);
     expect(activeFilterCount(withQuery('cafe'))).toBe(0);
     expect(
       activeFilterCount({
         query: 'x',
         categoryId: 'none',
-        payerName: 'Persona A',
         period: { from: '2026-01-01', to: '2026-12-31' },
       }),
-    ).toBe(3);
-    expect(activeFilterCount({ ...EMPTY_FILTERS, payerName: 'Persona A' })).toBe(1);
+    ).toBe(2);
   });
 
   it('counts the period once whether one or both bounds are set', () => {

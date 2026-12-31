@@ -171,12 +171,7 @@ export function ExpenseList({
         className="flex w-full"
       />
       {view === 'all' ? (
-        <FilteredExpenses
-          rows={rows}
-          memberNames={ledger.memberNames}
-          custom={custom}
-          onTag={setTarget}
-        />
+        <FilteredExpenses rows={rows} custom={custom} onTag={setTarget} />
       ) : (
         <MonthGrid
           year={year}
@@ -195,13 +190,7 @@ export function ExpenseList({
           variant="full"
           onClose={() => setOpenMonth(null)}
         >
-          <FilteredExpenses
-            rows={openGroup.rows}
-            memberNames={ledger.memberNames}
-            custom={custom}
-            singleMonth
-            onTag={setTarget}
-          />
+          <FilteredExpenses rows={openGroup.rows} custom={custom} singleMonth onTag={setTarget} />
         </Sheet>
       )}
       {reviewOpen && (

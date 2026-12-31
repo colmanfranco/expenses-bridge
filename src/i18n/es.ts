@@ -158,12 +158,10 @@ export const es = {
   clearFilters: 'Limpiar filtros',
   filtersButton: (n: number) => (n === 0 ? 'Filtros' : `Filtros (${n})`),
   filterCategory: 'Categoría',
-  filterPayer: 'Pagó',
   filterPeriod: 'Período',
   periodFrom: 'Desde',
   periodTo: 'Hasta',
   allCategories: 'Todas las categorías',
-  allPayers: 'Todos',
   noMatchTitle: 'Nada coincide con tu búsqueda',
   noMatchBody:
     'Ningún movimiento cumple la búsqueda y los filtros activos. Prueba con otra palabra o limpia los filtros.',

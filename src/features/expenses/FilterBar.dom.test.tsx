@@ -151,7 +151,7 @@ describe('search and summary (EXP-02)', () => {
 });
 
 describe('filter panel (EXP-02)', () => {
-  it('is collapsed by default, opens from the Filtros button and lays out in one column then three', async () => {
+  it('is collapsed by default, opens from the Filtros button and lays out in one column then two', async () => {
     const user = userEvent.setup();
     renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
     const button = screen.getByRole('button', { name: 'Filtros' });
@@ -161,18 +161,28 @@ describe('filter panel (EXP-02)', () => {
     await user.click(button);
     expect(button).toHaveAttribute('aria-expanded', 'true');
     const panel = document.getElementById(button.getAttribute('aria-controls') as string);
-    expect(panel).toHaveClass('grid', 'sm:grid-cols-3');
+    expect(panel).toHaveClass('grid', 'sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]');
     expect(button.parentElement).toContainElement(
       screen.getByRole('searchbox', { name: 'Buscar por nombre' }),
     );
     expect(within(panel as HTMLElement).getByLabelText('Categoría')).toBeInTheDocument();
-    expect(within(panel as HTMLElement).getByLabelText('Pagó')).toBeInTheDocument();
+    expect(within(panel as HTMLElement).queryByLabelText('Pagó')).toBeNull();
     const period = within(panel as HTMLElement).getByRole('group', { name: 'Período' });
     expect(within(period).getByLabelText('Desde')).toBeInTheDocument();
     expect(within(period).getByLabelText('Hasta')).toBeInTheDocument();
+    expect(period.querySelectorAll('label')).toHaveLength(2);
+    for (const name of ['Desde', 'Hasta']) {
+      const input = within(period).getByLabelText(name);
+      expect(input).toHaveAttribute('type', 'date');
+      const caption = within(period).getByText(name);
+      expect(caption).toHaveClass('text-xs');
+      const box = caption.closest('label');
+      expect(box).toContainElement(input);
+      expect(box).toHaveClass('border');
+    }
   });
 
-  it('lists the category and payer options in order, and the period as two empty date inputs', async () => {
+  it('lists the category options in order, and the period as two empty date inputs', async () => {
     const user = userEvent.setup();
     renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
     await user.click(screen.getByRole('button', { name: 'Filtros' }));
@@ -186,28 +196,25 @@ describe('filter panel (EXP-02)', () => {
       'Compras',
       'Comida y bebida',
     ]);
-    expect(labels('Pagó')).toEqual(['Todos', 'Persona A', 'Persona B']);
     for (const name of ['Desde', 'Hasta']) {
       expect(screen.getByLabelText(name)).toHaveAttribute('type', 'date');
       expect(screen.getByLabelText(name)).toHaveValue('');
     }
   });
 
-  it('filters by payer, counts it on the button, shows the summary and resets with Limpiar filtros', async () => {
+  it('filters by category, counts it on the button, shows the summary and resets with Limpiar filtros', async () => {
     const user = userEvent.setup();
     renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
     const all = screen.getAllByRole('listitem').length;
     await user.click(screen.getByRole('button', { name: 'Filtros' }));
-    await user.selectOptions(screen.getByLabelText('Pagó'), 'Persona B');
+    await user.selectOptions(screen.getByLabelText('Categoría'), 'GROCERIES');
 
     expect(screen.getByRole('button', { name: 'Filtros (1)' })).toBeInTheDocument();
-    expect(screen.getByText(/^\d+ movimientos · /)).toBeInTheDocument();
-    const items = screen.getAllByRole('listitem');
-    expect(items.length).toBeLessThan(all);
-    for (const item of items) expect(item.textContent).toContain('pagó Persona B');
+    expect(screen.getByText(/^\d+ movimientos? · /)).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem').length).toBeLessThan(all);
 
     await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
-    expect(screen.getByLabelText('Pagó')).toHaveValue('');
+    expect(screen.getByLabelText('Categoría')).toHaveValue('');
     expect(screen.getByRole('button', { name: 'Filtros' })).toBeInTheDocument();
     expect(screen.getAllByRole('listitem')).toHaveLength(all);
   });
@@ -260,27 +267,6 @@ describe('period range and search row (quick 261231-qjx)', () => {
   });
 });
 
-describe('a payer filter that lost its option (WR-10)', () => {
-  it('falls back to the default when the payer is no longer a member', async () => {
-    const user = userEvent.setup();
-    const { rerender } = renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
-    await user.click(screen.getByRole('button', { name: 'Filtros' }));
-    await user.selectOptions(screen.getByLabelText('Pagó'), 'Persona B');
-
-    rerender(
-      <ExpenseList
-        ledger={{ ...ledger, memberNames: ledger.memberNames.filter((n) => n !== 'Persona B') }}
-        token={TOKEN}
-        today={TODAY}
-      />,
-    );
-
-    expect(screen.getByLabelText('Pagó')).toHaveValue('');
-    expect(screen.getByRole('button', { name: 'Filtros' })).toBeInTheDocument();
-    expect(screen.queryByText('Nada coincide con tu búsqueda')).toBeNull();
-  });
-});
-
 describe('showPeriod={false}', () => {
   it('leaves the period filter out and lays out in two columns', async () => {
     const user = userEvent.setup();
@@ -288,7 +274,6 @@ describe('showPeriod={false}', () => {
       <FilterBar
         filters={EMPTY_FILTERS}
         onChange={() => {}}
-        memberNames={['Persona A', 'Persona B']}
         custom={[]}
         summary={null}
         showPeriod={false}
@@ -296,7 +281,7 @@ describe('showPeriod={false}', () => {
     );
     await user.click(screen.getByRole('button', { name: /^Filtros/ }));
     expect(screen.getByLabelText('Categoría')).toBeInTheDocument();
-    expect(screen.getByLabelText('Pagó')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Pagó')).toBeNull();
     expect(screen.queryByRole('group', { name: 'Período' })).toBeNull();
     expect(screen.queryByLabelText('Desde')).toBeNull();
     const panel = screen.getByLabelText('Categoría').closest('div.grid');

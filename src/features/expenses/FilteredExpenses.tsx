@@ -14,13 +14,11 @@ import { FilterBar } from './FilterBar.tsx';
 // the month.
 export function FilteredExpenses({
   rows,
-  memberNames,
   custom,
   singleMonth = false,
   onTag,
 }: {
   rows: readonly CategorizedRow[];
-  memberNames: readonly string[];
   custom: readonly Category[];
   singleMonth?: boolean;
   onTag(row: CategorizedRow): void;
@@ -28,17 +26,15 @@ export function FilteredExpenses({
   // Search and filters are plain state of the list: never persisted, reset on reload (D-07).
   const [chosenFilters, setFilters] = useState(EMPTY_FILTERS);
   const known = useMemo(() => knownCategoryIds(custom), [custom]);
-  // A chosen category or payer can disappear (a category deleted on the Categorías screen, a
-  // refresh that drops the last expense of a month or a payer). The select has no option for it and
-  // shows the default, so it counts as unset: derived here, never synced into state.
-  const filters = useMemo(() => {
-    let next = chosenFilters;
-    if (next.categoryId !== null && !known.has(next.categoryId))
-      next = { ...next, categoryId: null };
-    if (next.payerName !== null && !memberNames.includes(next.payerName))
-      next = { ...next, payerName: null };
-    return next;
-  }, [chosenFilters, known, memberNames]);
+  // A chosen category can disappear (deleted on the Categorías screen). The select has no option
+  // for it and shows the default, so it counts as unset: derived here, never synced into state.
+  const filters = useMemo(
+    () =>
+      chosenFilters.categoryId !== null && !known.has(chosenFilters.categoryId)
+        ? { ...chosenFilters, categoryId: null }
+        : chosenFilters,
+    [chosenFilters, known],
+  );
   const visible = useMemo(() => filterRows(rows, filters), [rows, filters]);
 
   const filtering = isFiltering(filters);
@@ -49,7 +45,6 @@ export function FilteredExpenses({
       <FilterBar
         filters={filters}
         onChange={setFilters}
-        memberNames={memberNames}
         custom={custom}
         summary={filtering ? es.rowsSummary(shown.count, formatEur(shown.totalMinor)) : null}
         showPeriod={!singleMonth}

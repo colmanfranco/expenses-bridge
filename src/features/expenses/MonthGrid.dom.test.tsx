@@ -167,7 +167,7 @@ describe('month sheet', () => {
 
     await user.click(within(dialog).getByRole('button', { name: /^Filtros/ }));
     expect(within(dialog).getByLabelText('Categoría')).toBeInTheDocument();
-    expect(within(dialog).getByLabelText('Pagó')).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText('Pagó')).toBeNull();
     expect(within(dialog).queryByLabelText('Desde')).toBeNull();
 
     await user.type(within(dialog).getByRole('searchbox'), 'ips');

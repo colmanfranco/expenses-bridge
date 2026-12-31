@@ -5,6 +5,12 @@ import { es } from '../../i18n/es.ts';
 import { CloseIcon, SearchIcon } from '../../ui/icons.tsx';
 
 const SELECT_CLASS = 'min-h-11 w-full rounded border border-gray-500 bg-white px-3 text-base';
+// Each date is one bordered box: a small caption on top, the native value below. The focus ring
+// sits on the box, so the input drops its own outline.
+const DATE_BOX_CLASS =
+  'flex min-h-11 min-w-0 flex-col justify-center rounded border border-gray-500 bg-white px-3 py-0.5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-black';
+const DATE_INPUT_CLASS =
+  'min-h-6 w-full min-w-0 border-0 bg-transparent p-0 text-base leading-6 outline-none [&::-webkit-date-and-time-value]:text-left';
 
 function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) {
   return (
@@ -24,14 +30,12 @@ function Field({ id, label, children }: { id: string; label: string; children: R
 export function FilterBar({
   filters,
   onChange,
-  memberNames,
   custom,
   summary,
   showPeriod = true,
 }: {
   filters: Filters;
   onChange(filters: Filters): void;
-  memberNames: readonly string[];
   custom: readonly Category[];
   summary: string | null;
   // False inside a single month, where a period filter has nothing to choose.
@@ -41,7 +45,6 @@ export function FilterBar({
   const searchId = useId();
   const panelId = useId();
   const categoryId = useId();
-  const payerId = useId();
   const fromId = useId();
   const toId = useId();
   return (
@@ -86,7 +89,7 @@ export function FilterBar({
       {open && (
         <div
           id={panelId}
-          className={`grid gap-4 rounded border border-gray-300 bg-gray-50 p-4 ${showPeriod ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}
+          className={`grid gap-4 rounded border border-gray-300 bg-gray-50 p-4 ${showPeriod ? 'sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : 'sm:grid-cols-2'}`}
         >
           <Field id={categoryId} label={es.filterCategory}>
             <select
@@ -104,26 +107,12 @@ export function FilterBar({
               ))}
             </select>
           </Field>
-          <Field id={payerId} label={es.filterPayer}>
-            <select
-              id={payerId}
-              value={filters.payerName ?? ''}
-              onChange={(event) => onChange({ ...filters, payerName: event.target.value || null })}
-              className={SELECT_CLASS}
-            >
-              <option value="">{es.allPayers}</option>
-              {memberNames.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </Field>
           {showPeriod && (
             <fieldset className="min-w-0 space-y-1 border-0 p-0">
               <legend className="block text-sm font-medium">{es.filterPeriod}</legend>
               <div className="grid grid-cols-2 gap-2">
-                <Field id={fromId} label={es.periodFrom}>
+                <label htmlFor={fromId} className={DATE_BOX_CLASS}>
+                  <span className="text-xs leading-4 text-gray-600">{es.periodFrom}</span>
                   <input
                     id={fromId}
                     type="date"
@@ -135,10 +124,11 @@ export function FilterBar({
                         period: { ...filters.period, from: event.target.value || null },
                       })
                     }
-                    className={SELECT_CLASS}
+                    className={DATE_INPUT_CLASS}
                   />
-                </Field>
-                <Field id={toId} label={es.periodTo}>
+                </label>
+                <label htmlFor={toId} className={DATE_BOX_CLASS}>
+                  <span className="text-xs leading-4 text-gray-600">{es.periodTo}</span>
                   <input
                     id={toId}
                     type="date"
@@ -150,9 +140,9 @@ export function FilterBar({
                         period: { ...filters.period, to: event.target.value || null },
                       })
                     }
-                    className={SELECT_CLASS}
+                    className={DATE_INPUT_CLASS}
                   />
-                </Field>
+                </label>
               </div>
             </fieldset>
           )}

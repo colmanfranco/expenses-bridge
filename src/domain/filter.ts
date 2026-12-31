@@ -8,14 +8,12 @@ export type Period = { from: string | null; to: string | null };
 export type Filters = {
   query: string;
   categoryId: string | null;
-  payerName: string | null;
   period: Period;
 };
 
 export const EMPTY_FILTERS: Filters = Object.freeze({
   query: '',
   categoryId: null,
-  payerName: null,
   period: Object.freeze({ from: null, to: null }),
 });
 
@@ -33,7 +31,6 @@ export function filterRows<T extends CategorizedRow>(rows: readonly T[], f: Filt
     (row) =>
       (q === '' || row.nameKey.includes(q)) &&
       (f.categoryId === null || (row.kind === 'expense' && row.categoryId === f.categoryId)) &&
-      (f.payerName === null || row.payerName === f.payerName) &&
       (from === null || row.date >= from) &&
       (to === null || row.date <= to),
   );
@@ -41,11 +38,7 @@ export function filterRows<T extends CategorizedRow>(rows: readonly T[], f: Filt
 
 // The panel filters that differ from their default; the search query is not counted.
 export function activeFilterCount(f: Filters): number {
-  return (
-    (f.categoryId !== null ? 1 : 0) +
-    (f.payerName !== null ? 1 : 0) +
-    (f.period.from !== null || f.period.to !== null ? 1 : 0)
-  );
+  return (f.categoryId !== null ? 1 : 0) + (f.period.from !== null || f.period.to !== null ? 1 : 0);
 }
 
 export function isFiltering(f: Filters): boolean {
