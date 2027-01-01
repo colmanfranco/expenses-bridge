@@ -2,7 +2,15 @@ import { type ReactNode, useRef, useState } from 'react';
 import { nowMs } from '../../../shared/clock.ts';
 import { formatEur, updatedAt } from '../../domain/format.ts';
 import { es } from '../../i18n/es.ts';
-import { ArrowLeftIcon } from '../../ui/icons.tsx';
+import { browserStorage } from '../../storage/browserStorage.ts';
+import {
+  applyTheme,
+  nextTheme,
+  readTheme,
+  saveTheme,
+  type ThemeMode,
+} from '../../storage/theme.ts';
+import { ArrowLeftIcon, MonitorIcon, MoonIcon, SunIcon } from '../../ui/icons.tsx';
 
 // D-21: the user chose to keep this 30 s button cooldown, together with the proxy's 30 s cache,
 // to avoid Tricount 429s.
@@ -23,6 +31,33 @@ type Props = {
   // move Temporal.
   clock?: () => number;
 };
+
+const THEME_ICONS = { system: MonitorIcon, light: SunIcon, dark: MoonIcon } as const;
+
+// D-22: cycles Sistema, Claro, Oscuro. The click handler writes the attribute and the device-only
+// key; the initial mode was already applied before first paint by the inline script in index.html.
+function ThemeButton() {
+  const [mode, setMode] = useState<ThemeMode>(() => readTheme(browserStorage));
+  const next = nextTheme(mode);
+  const ModeIcon = THEME_ICONS[mode];
+
+  function cycle() {
+    applyTheme(document.documentElement, next);
+    saveTheme(browserStorage, next);
+    setMode(next);
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={cycle}
+      aria-label={es.themeLabel(es.themeModes[mode], es.themeModes[next])}
+      className="inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded border border-gray-300 motion-safe:transition-colors hover:bg-gray-100 active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+    >
+      <ModeIcon />
+    </button>
+  );
+}
 
 // D-02 title, D-06 refresh and the time of the last update, D-09 phone-first.
 export function Header({
@@ -74,8 +109,8 @@ export function Header({
           <ArrowLeftIcon />
           {es.back}
         </button>
-        <div className="flex shrink-0 items-center gap-2">
-          <span className="whitespace-nowrap text-sm text-gray-600">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="min-w-0 truncate whitespace-nowrap text-sm text-gray-600">
             {updated.day === null
               ? es.updatedToday(updated.time)
               : es.updatedOn(updated.day, updated.time)}
@@ -84,12 +119,13 @@ export function Header({
             type="button"
             onClick={refresh}
             disabled={isFetching}
-            className="whitespace-nowrap rounded border border-gray-300 px-2 py-1 text-sm enabled:cursor-pointer motion-safe:transition-colors enabled:hover:bg-gray-100 enabled:active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50"
+            className="shrink-0 whitespace-nowrap rounded border border-gray-300 px-2 py-1 text-sm enabled:cursor-pointer motion-safe:transition-colors enabled:hover:bg-gray-100 enabled:active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50"
           >
             <span aria-hidden="true">{es.refreshGlyph}</span>{' '}
             {/* Icon only on phones so Volver, the update time and the button fit on one row; the label stays the accessible name. */}
             <span className="sr-only sm:not-sr-only">{es.refresh}</span>
           </button>
+          <ThemeButton />
         </div>
       </div>
       <div className="min-w-0">

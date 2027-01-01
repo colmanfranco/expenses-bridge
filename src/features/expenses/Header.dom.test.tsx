@@ -15,6 +15,8 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  delete document.documentElement.dataset.theme;
+  localStorage.removeItem('eb:theme');
 });
 
 // Fake timers move setTimeout and setInterval but not Temporal.Now, so Header gets this clock.
@@ -180,6 +182,61 @@ describe('Header', () => {
     expect(screen.getByRole('button', { name: 'Actualizar' })).toBeDisabled();
     setFetching(false);
     expect(screen.getByRole('button', { name: 'Actualizar' })).toBeEnabled();
+  });
+
+  it('puts the theme button right after Actualizar, named for the system mode, with no data-theme', () => {
+    renderHeader();
+    const refresh = screen.getByRole('button', { name: 'Actualizar' });
+    const theme = screen.getByRole('button', { name: 'Tema: sistema. Cambiar a claro' });
+    const time = screen.getByText(/^Actualizado a las \d{2}:\d{2}$/);
+    expect(refresh.nextElementSibling).toBe(theme);
+    expect(time.nextElementSibling).toBe(refresh);
+    expect(theme.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    expect(document.documentElement.dataset.theme).toBeUndefined();
+  });
+
+  it('walks claro, oscuro and back to sistema, saving each choice on the device', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderHeader();
+    const root = document.documentElement;
+
+    await user.click(screen.getByRole('button', { name: 'Tema: sistema. Cambiar a claro' }));
+    expect(root.dataset.theme).toBe('light');
+    expect(localStorage.getItem('eb:theme')).toBe('light');
+
+    await user.click(screen.getByRole('button', { name: 'Tema: claro. Cambiar a oscuro' }));
+    expect(root.dataset.theme).toBe('dark');
+    expect(localStorage.getItem('eb:theme')).toBe('dark');
+
+    await user.click(screen.getByRole('button', { name: 'Tema: oscuro. Cambiar a sistema' }));
+    expect(root.dataset.theme).toBeUndefined();
+    expect(localStorage.getItem('eb:theme')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Tema: sistema. Cambiar a claro' }),
+    ).toBeInTheDocument();
+  });
+
+  it('starts from a stored dark choice', () => {
+    localStorage.setItem('eb:theme', 'dark');
+    renderHeader();
+    expect(
+      screen.getByRole('button', { name: 'Tema: oscuro. Cambiar a sistema' }),
+    ).toBeInTheDocument();
+  });
+
+  it('reads an unknown stored value as sistema', () => {
+    localStorage.setItem('eb:theme', 'purple');
+    renderHeader();
+    expect(
+      screen.getByRole('button', { name: 'Tema: sistema. Cambiar a claro' }),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the update time shrinkable so the row fits with the theme button', () => {
+    renderHeader();
+    const time = screen.getByText(/^Actualizado a las \d{2}:\d{2}$/);
+    expect(time).toHaveClass('min-w-0', 'truncate');
+    expect(screen.getByRole('button', { name: 'Actualizar' })).toHaveClass('shrink-0');
   });
 
   it('shows the total spent directly under the title and no entry count', () => {

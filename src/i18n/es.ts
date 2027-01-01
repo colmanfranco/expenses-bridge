@@ -127,6 +127,8 @@ export const es = {
   updatedOn: (day: string, time: string) => `Actualizado el ${day}, ${time}`,
   change: 'Cambiar',
   back: 'Volver',
+  themeModes: { system: 'sistema', light: 'claro', dark: 'oscuro' },
+  themeLabel: (current: string, next: string) => `Tema: ${current}. Cambiar a ${next}`,
   unsupportedBrowser:
     'Tu navegador no es compatible. Actualízalo a la última versión para usar la app.',
   crashed:
