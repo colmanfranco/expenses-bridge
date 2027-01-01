@@ -16,6 +16,7 @@ export function FilterBar({
   custom,
   summary,
   showPeriod = true,
+  stops,
   focusSummary,
 }: {
   filters: Filters;
@@ -24,6 +25,7 @@ export function FilterBar({
   summary: string | null;
   // False inside a single month, where a period filter has nothing to choose.
   showPeriod?: boolean;
+  stops: readonly number[];
   // A one-shot request from the Shell after a drill-down: the summary takes keyboard focus once.
   focusSummary?: { current: boolean };
 }) {
@@ -84,6 +86,7 @@ export function FilterBar({
           }}
           custom={custom}
           showPeriod={showPeriod}
+          stops={stops}
           onApply={(values) => {
             onChange({ ...filters, ...values });
             setOpen(false);

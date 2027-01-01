@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { todayIso } from '../../../shared/clock.ts';
+import { expenseStops } from '../../domain/amount.ts';
 import { type Category, categoryById, UNCATEGORIZED_ID } from '../../domain/categories.ts';
 import {
   type CategorizedRow,
@@ -78,6 +79,8 @@ export function ExpenseList({
   // every render, never stored. Every picker, label lookup and resolver below reads this one list.
   // The strip's `pending` ignores any filter and nothing here is stored (D-12).
   const { custom, rows, pending } = useCategorized(ledger, token);
+  // The slider ends come from the whole loaded tricount, so the month sheet shares them (D-07).
+  const stops = useMemo(() => expenseStops(rows), [rows]);
   const years = useMemo(() => dataYears(ledger.rows), [ledger.rows]);
   // A refresh that drops the chosen year falls back to the default without syncing state.
   const year =
@@ -135,6 +138,7 @@ export function ExpenseList({
         <FilteredExpenses
           rows={rows}
           custom={custom}
+          stops={stops}
           filters={filters}
           onFiltersChange={onFiltersChange}
           focusSummary={focusSummary}
@@ -158,7 +162,13 @@ export function ExpenseList({
           variant="full"
           onClose={() => setOpenMonth(null)}
         >
-          <FilteredExpenses rows={openGroup.rows} custom={custom} singleMonth onTag={setTarget} />
+          <FilteredExpenses
+            rows={openGroup.rows}
+            custom={custom}
+            stops={stops}
+            singleMonth
+            onTag={setTarget}
+          />
         </Sheet>
       )}
       {reviewOpen && (

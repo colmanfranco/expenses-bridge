@@ -322,6 +322,7 @@ describe('showPeriod={false}', () => {
         onChange={() => {}}
         custom={[]}
         summary={null}
+        stops={[]}
         showPeriod={false}
       />,
     );
@@ -389,7 +390,7 @@ describe('draft filters and Aplicar (quick 261231-scp, D-03, D-04)', () => {
     const user = userEvent.setup();
     const spy = vi.fn();
     const { rerender } = render(
-      <FilterBar filters={EMPTY_FILTERS} onChange={spy} custom={[]} summary={null} />,
+      <FilterBar filters={EMPTY_FILTERS} onChange={spy} custom={[]} summary={null} stops={[]} />,
     );
     await openSheet(user, 'Filtros');
     await user.selectOptions(screen.getByLabelText('Categoría'), 'GROCERIES');
@@ -402,6 +403,7 @@ describe('draft filters and Aplicar (quick 261231-scp, D-03, D-04)', () => {
         onChange={spy}
         custom={[]}
         summary={null}
+        stops={[]}
       />,
     );
     expect(screen.getByLabelText('Categoría')).toHaveValue('GROCERIES');

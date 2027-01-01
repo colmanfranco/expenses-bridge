@@ -22,6 +22,7 @@ export function FilteredExpenses({
   rows,
   custom,
   singleMonth = false,
+  stops,
   filters: controlled,
   onFiltersChange,
   focusSummary,
@@ -30,6 +31,8 @@ export function FilteredExpenses({
   rows: readonly CategorizedRow[];
   custom: readonly Category[];
   singleMonth?: boolean;
+  // The amount ladder of the whole tricount, not of `rows` (D-07).
+  stops: readonly number[];
   // Optionally controlled (the Shell keeps the Todos filters across tabs, D-05); both absent: own state.
   filters?: Filters;
   onFiltersChange?(filters: Filters): void;
@@ -63,6 +66,7 @@ export function FilteredExpenses({
         custom={custom}
         summary={filtering ? es.rowsSummary(shown.count, formatEur(shown.totalMinor)) : null}
         showPeriod={!singleMonth}
+        stops={stops}
         focusSummary={focusSummary}
       />
       {visible.length === 0 ? (

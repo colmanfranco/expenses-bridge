@@ -8,6 +8,7 @@ import {
 import type { Filters } from '../../domain/filter.ts';
 import { numericDay } from '../../domain/format.ts';
 import { es } from '../../i18n/es.ts';
+import { AmountRangeField } from '../../ui/AmountRangeField.tsx';
 import { DateRangeFields } from '../../ui/DateRangeFields.tsx';
 import { FilterIcon } from '../../ui/icons.tsx';
 import { Sheet } from '../../ui/Sheet.tsx';
@@ -67,12 +68,15 @@ export function FilterSheet({
   values,
   custom,
   showPeriod,
+  stops,
   onApply,
   onClose,
 }: {
   values: SheetValues;
   custom: readonly Category[];
   showPeriod: boolean;
+  // The amount ladder of the whole loaded tricount (D-07), the same in every sheet.
+  stops: readonly number[];
   onApply(values: SheetValues): void;
   onClose(): void;
 }) {
@@ -130,6 +134,11 @@ export function FilterSheet({
             />
           </div>
         )}
+        <AmountRangeField
+          stops={stops}
+          value={draft.amount}
+          onChange={(amount) => setDraft((current) => ({ ...current, amount }))}
+        />
       </form>
     </Sheet>
   );
