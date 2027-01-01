@@ -4,6 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
+    <script>
+      // D-22, D-23: apply a stored Claro or Oscuro before first paint so a reload shows no flash of the
+      // other scheme. Only the exact strings below are accepted (T-03.1-12); a blocked storage throws
+      // and is ignored, which leaves the page on Sistema (T-03.1-13). The key is THEME_KEY in
+      // src/storage/theme.ts; tests/ui/theme.test.ts asserts they match.
+      try {
+        const mode = localStorage.getItem('eb:theme');
+        if (mode === 'light' || mode === 'dark') document.documentElement.dataset.theme = mode;
+      } catch {}
+    </script>
     <title>Expenses Bridge</title>
   </head>
   <body>

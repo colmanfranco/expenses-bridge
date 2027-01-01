@@ -339,3 +339,17 @@ body {
 :root[data-theme="dark"] [data-cat="violet"] {
   --cat-chart: #896ab9;
 }
+
+/* Tailwind's dark: utilities (sheet backdrop, stale banner) follow the forced mode: data-theme="dark"
+   always, and the system dark scheme unless data-theme="light" is forced (D-22). It sits after the token
+   blocks because tests/ui/theme.test.ts reads the first prefers-color-scheme block as the token block. */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
+}

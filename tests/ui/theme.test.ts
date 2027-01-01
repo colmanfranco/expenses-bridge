@@ -182,7 +182,7 @@ describe('forced theme (data-theme)', () => {
     const variant = css.indexOf('@custom-variant dark');
     expect(variant).toBeGreaterThan(css.lastIndexOf(`${FORCED_DARK} [data-cat=`));
     expect(variant).toBeGreaterThan(css.indexOf('@media (prefers-color-scheme: dark)'));
-    expect(css).toContain('[data-theme=dark]');
-    expect(css).toContain(':root:not([data-theme=light])');
+    expect(css).toContain('[data-theme="dark"] *');
+    expect(css).toContain(':root:not([data-theme="light"]) *');
   });
 });
