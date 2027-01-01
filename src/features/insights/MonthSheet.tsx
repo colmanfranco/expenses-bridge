@@ -1,10 +1,12 @@
+import { useId } from 'react';
+import { Pie, PieChart, Sector } from 'recharts';
 import { type Category, categoryById, UNCATEGORIZED_ID } from '../../domain/categories.ts';
 import { formatEur, formatShare, monthLabel, monthName } from '../../domain/format.ts';
 import { type MonthBucket, share } from '../../domain/insights.ts';
 import { es } from '../../i18n/es.ts';
 import { ChevronLeftIcon, ChevronRightIcon } from '../../ui/icons.tsx';
 import { Sheet } from '../../ui/Sheet.tsx';
-import { sentence } from './chartParts.tsx';
+import { HatchPattern, sentence } from './chartParts.tsx';
 
 const STEP_BUTTON =
   'inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded motion-safe:transition-colors enabled:hover:bg-gray-100 enabled:active:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
@@ -15,6 +17,61 @@ const HATCH_STYLE = {
   backgroundImage:
     'repeating-linear-gradient(45deg, var(--color-gray-500) 0 2px, transparent 2px 6px)',
 };
+
+// The pie of one month (D-17, D-24, D-26): a fixed 160 px square, one slice per list row in the same
+// order (largest first), in the category palette; Sin categoría and a category that no longer
+// resolves are hatched, never solid grey. Rows use index keys only, no id or label reaches a key or
+// a class. Fill and stroke classes are literals. The pie is decorative: the list below it is the
+// keyboard and screen-reader path.
+function MonthPie({
+  rows,
+  custom,
+}: {
+  rows: readonly (readonly [string, number])[];
+  custom: readonly Category[];
+}) {
+  const hatchId = useId();
+  return (
+    <div aria-hidden="true" className="mx-auto mt-3 size-40">
+      <PieChart width={160} height={160} accessibilityLayer={false}>
+        <HatchPattern id={hatchId} stripeClassName="stroke-gray-500" />
+        <Pie
+          data={rows.map(([, amount]) => ({ value: amount }))}
+          dataKey="value"
+          cx="50%"
+          cy="50%"
+          innerRadius={0}
+          outerRadius={76}
+          startAngle={90}
+          endAngle={-270}
+          isAnimationActive={false}
+          shape={(props) => {
+            const [categoryId] = rows[props.index] ?? [UNCATEGORIZED_ID];
+            const category =
+              categoryId === UNCATEGORIZED_ID ? null : categoryById(categoryId, custom);
+            return category === null ? (
+              <Sector
+                {...props}
+                data-slice={props.index}
+                fill={`url(#${hatchId})`}
+                className="stroke-surface"
+                strokeWidth={1}
+              />
+            ) : (
+              <Sector
+                {...props}
+                data-slice={props.index}
+                data-cat={category.color}
+                className="fill-(--cat-chart) stroke-surface"
+                strokeWidth={1}
+              />
+            );
+          }}
+        />
+      </PieChart>
+    </div>
+  );
+}
 
 // The breakdown of one month (D-10, INS-01): its total, its expense count and one row per category
 // with spending, largest first. The rows are read-only. 'Ver gastos' hands the month back to the
@@ -96,6 +153,7 @@ export function MonthSheet({
       </div>
       {note !== null && <p className="mt-2 text-sm text-gray-600">{note}</p>}
       {rows.length === 0 && <p className="mt-3 text-sm text-gray-600">{es.monthEmpty}</p>}
+      {rows.length > 0 && <MonthPie key={month} rows={rows} custom={custom} />}
       <ul className="mt-3 space-y-2">
         {rows.map(([categoryId, amount]) => {
           const category =

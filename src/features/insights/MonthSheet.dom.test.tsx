@@ -217,3 +217,52 @@ describe('month sheet stepper and notes (D-10, D-14)', () => {
     ).toBeDisabled();
   });
 });
+
+describe('month pie (D-17, D-24, D-26)', () => {
+  const slices = (dialog: HTMLElement) => [...dialog.querySelectorAll('path[data-slice]')];
+
+  it('draws one palette slice per category row, Sin categoría hatched, above the unchanged list', () => {
+    render(
+      <Shell
+        ledger={inline([
+          entry('a', '2026-11-05', 'Pan', '-60.00'),
+          entry('b', '2026-11-06', 'Bus', '-40.00', 'TRANSPORT'),
+          entry('c', '2026-11-07', 'Misc', '-25.00', 'UNCATEGORIZED'),
+        ])}
+        token={TOKEN}
+        today={TODAY}
+      />,
+    );
+    fireEvent.click(screen.getByRole('radio', { name: 'Resumen' }));
+    openMonth('noviembre 2026');
+
+    const dialog = screen.getByRole('dialog', { name: 'noviembre 2026' });
+    const found = slices(dialog);
+    expect(found).toHaveLength(3);
+    expect(found.map((slice) => slice.getAttribute('data-cat'))).toEqual(['green', 'blue', null]);
+    const hatch = found[2]?.getAttribute('fill') ?? '';
+    const id = /^url\(#(.+)\)$/.exec(hatch)?.[1] ?? '';
+    const svg = found[2]?.closest('svg');
+    expect(id).not.toBe('');
+    expect(svg?.querySelector('pattern')?.getAttribute('id')).toBe(id);
+    // The pie is decorative; the list stays the way in for a screen reader.
+    expect(svg?.closest('[aria-hidden="true"]')).not.toBeNull();
+    expect(within(dialog).getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  it('draws no pie in a month without spending', () => {
+    render(
+      <Shell
+        ledger={inline([
+          entry('a', '2026-09-10', 'Alfa', '-100.00'),
+          entry('b', '2026-11-10', 'Gamma', '-50.00'),
+        ])}
+        token={TOKEN}
+        today={TODAY}
+      />,
+    );
+    fireEvent.click(screen.getByRole('radio', { name: 'Resumen' }));
+    openMonth('octubre 2026');
+    expect(slices(screen.getByRole('dialog'))).toHaveLength(0);
+  });
+});
