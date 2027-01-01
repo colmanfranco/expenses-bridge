@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { CategorizedRow } from '../../src/domain/categorize.ts';
-import { summarize } from '../../src/domain/filter.ts';
+import { type AmountRange, EMPTY_AMOUNT, filterRows, summarize } from '../../src/domain/filter.ts';
 import {
   biggestExpenses,
   buildMonths,
+  categoryDrill,
   categoryTotals,
   countedRows,
   EMPTY_INSIGHT_FILTERS,
@@ -48,8 +49,12 @@ function row(
 }
 
 const TODAY = '2025-06-20';
-const filters = (from: string | null, to: string | null, categoryId: string | null = null) =>
-  ({ categoryId, period: { from, to } }) satisfies InsightFilters;
+const filters = (
+  from: string | null,
+  to: string | null,
+  categoryId: string | null = null,
+  amount: AmountRange = EMPTY_AMOUNT,
+) => ({ categoryId, period: { from, to }, amount }) satisfies InsightFilters;
 
 const ledger = [
   row('a', '2025-01-20', 1000, { categoryId: 'GROCERIES' }),
@@ -645,6 +650,7 @@ describe('monthDrill and nameDrill (INS-09, D-04, D-05)', () => {
       query: '',
       categoryId: 'GROCERIES',
       period: { from: '2025-10-01', to: '2025-10-31' },
+      amount: EMPTY_AMOUNT,
     });
   });
 
@@ -670,6 +676,50 @@ describe('monthDrill and nameDrill (INS-09, D-04, D-05)', () => {
       query: 'a.*(b',
       categoryId: 'TRANSPORT',
       period: applied.period,
+      amount: EMPTY_AMOUNT,
     });
+  });
+});
+
+describe('drills and year over year carry the amount range (D-10)', () => {
+  const range = { min: 2000, max: 15000 };
+  const applied = filters('2025-01-01', '2025-06-30', 'TRANSPORT', range);
+
+  it('categoryDrill, nameDrill and monthDrill copy the applied range', () => {
+    expect(categoryDrill(applied, 'GROCERIES').amount).toEqual(range);
+    expect(nameDrill(applied, 'Mercadona').amount).toEqual(range);
+    expect(monthDrill(applied, '2025-03').amount).toEqual(range);
+  });
+
+  it('yearOverYear reads the earlier months under the same range', () => {
+    const rows = [
+      row('p1', '2024-09-03', 1000),
+      row('p2', '2024-09-04', 4000),
+      row('q1', '2025-09-03', 1500),
+      row('q2', '2025-09-04', 8000),
+    ];
+    const run = (f: InsightFilters) => yearOverYear(rows, f, buildMonths(rows, f, '2026-03-01'));
+    const open = run(filters('2025-09-01', null));
+    expect(open).toMatchObject({ kind: 'value' });
+    if (open.kind === 'value') expect(open.ratio).toBeCloseTo(9500 / 5000 - 1);
+    const narrowed = run(filters('2025-09-01', null, null, { min: 3000, max: null }));
+    expect(narrowed).toMatchObject({ kind: 'value' });
+    if (narrowed.kind === 'value') expect(narrowed.ratio).toBeCloseTo(8000 / 4000 - 1);
+  });
+
+  it('countedRows under a range sums to filterRows plus the kind and counts checks', () => {
+    const rows = [
+      row('a', '2025-03-01', 1000),
+      row('b', '2025-03-02', 5000),
+      row('c', '2025-03-03', 9000, { kind: 'income' }),
+      row('d', '2025-03-04', 6000, { counts: false }),
+      row('e', '2025-03-05', 20000),
+    ];
+    const f = filters(null, null, null, { min: 2000, max: 15000 });
+    const expected = filterRows(rows, { query: '', ...f }).filter(
+      (r) => r.kind === 'expense' && r.counts,
+    );
+    expect(countedRows(rows, f)).toEqual(expected);
+    expect(summarize(countedRows(rows, f)).totalMinor).toBe(5000);
   });
 });

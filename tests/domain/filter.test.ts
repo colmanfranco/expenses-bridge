@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CategorizedRow } from '../../src/domain/categorize.ts';
 import {
   activeFilterCount,
+  EMPTY_AMOUNT,
   EMPTY_FILTERS,
   type Filters,
   filterRows,
@@ -144,6 +145,39 @@ describe('filterRows: period (inclusive days, D-05)', () => {
   });
 });
 
+describe('filterRows: amount (D-07, D-09, D-25)', () => {
+  const rows = [
+    row('under', { amountMinor: 1999 }),
+    row('low', { amountMinor: 2000 }),
+    row('mid', { amountMinor: 7550 }),
+    row('high', { amountMinor: 15000 }),
+    row('over', { amountMinor: 15001 }),
+    row('ingreso', { kind: 'income', amountMinor: 5000 }),
+    row('liquidacion', { kind: 'transfer', amountMinor: 5000 }),
+  ];
+  const by = (amount: { min: number | null; max: number | null }) =>
+    names(filterRows(rows, { ...EMPTY_FILTERS, amount }));
+
+  it('keeps expense rows inside the inclusive range and drops 19,99 and 150,01', () => {
+    expect(by({ min: 2000, max: 15000 })).toEqual(['low', 'mid', 'high']);
+  });
+
+  it('drops income and settle-up rows whatever their amount while a range is set', () => {
+    expect(by({ min: 0, max: null })).not.toContain('ingreso');
+    expect(by({ min: null, max: 1_000_000 })).not.toContain('liquidacion');
+  });
+
+  it('keeps every row, income and transfers included, for an empty range', () => {
+    expect(by(EMPTY_AMOUNT)).toHaveLength(rows.length);
+    expect(by({ min: null, max: null })).toEqual(names(rows));
+  });
+
+  it('treats a missing side as open', () => {
+    expect(by({ min: 15000, max: null })).toEqual(['high', 'over']);
+    expect(by({ min: null, max: 2000 })).toEqual(['under', 'low']);
+  });
+});
+
 describe('activeFilterCount', () => {
   it('counts category and period that differ from the defaults; the query is not counted', () => {
     expect(activeFilterCount(EMPTY_FILTERS)).toBe(0);
@@ -168,5 +202,13 @@ describe('activeFilterCount', () => {
       activeFilterCount({ ...EMPTY_FILTERS, period: { from: '2026-01-01', to: '2026-02-01' } }),
     ).toBe(1);
     expect(isFiltering({ ...EMPTY_FILTERS, period: { from: '2026-01-01', to: null } })).toBe(true);
+  });
+
+  it('counts a set amount range once and an empty one not at all (D-07)', () => {
+    expect(activeFilterCount({ ...EMPTY_FILTERS, amount: EMPTY_AMOUNT })).toBe(0);
+    expect(activeFilterCount({ ...EMPTY_FILTERS, amount: { min: 2000, max: null } })).toBe(1);
+    expect(activeFilterCount({ ...EMPTY_FILTERS, amount: { min: null, max: 9000 } })).toBe(1);
+    expect(activeFilterCount({ ...EMPTY_FILTERS, amount: { min: 2000, max: 9000 } })).toBe(1);
+    expect(isFiltering({ ...EMPTY_FILTERS, amount: { min: 2000, max: null } })).toBe(true);
   });
 });
