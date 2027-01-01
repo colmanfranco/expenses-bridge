@@ -188,6 +188,15 @@ describe('the applied-filters line (D-04, INS-04)', () => {
     expect(screen.queryByText('Cambios sin aplicar')).toBeNull();
   });
 
+  it('mounts the live region before any filter, so the first one is announced (IN-02)', () => {
+    const { container } = render(<Shell ledger={ledger} token={TOKEN} today={TODAY} />);
+    openSummary();
+    const before = [...container.querySelectorAll('[aria-live="polite"]')];
+    expect(before.some((region) => region.childNodes.length === 0)).toBe(true);
+    apply({ category: 'GROCERIES' });
+    expect(before).toContain(summaryBlock());
+  });
+
   it('reads category, period and amount joined by · and Limpiar filtros resets every figure', () => {
     render(<Shell ledger={ledger} token={TOKEN} today={TODAY} />);
     openSummary();

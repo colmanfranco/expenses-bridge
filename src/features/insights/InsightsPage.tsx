@@ -129,20 +129,24 @@ export function InsightsPage({
           onClose={() => setSheetOpen(false)}
         />
       )}
-      {filterCount > 0 && (
-        <div aria-live="polite" className="text-sm text-gray-600">
-          <p className="text-gray-900 wrap-break-word">
-            {filterParts(filters, custom).join(' · ')}
-          </p>
-          <button
-            type="button"
-            onClick={() => onFiltersChange(EMPTY_INSIGHT_FILTERS)}
-            className="min-h-11 -mx-2 cursor-pointer rounded px-2 font-semibold text-accent underline motion-safe:transition-colors hover:bg-gray-100 active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          >
-            {es.clearFilters}
-          </button>
-        </div>
-      )}
+      {/* The live region is always mounted and only its content comes and goes, so the first applied
+          filter is announced too. Empty, it adds no spacing. */}
+      <div aria-live="polite" className="text-sm text-gray-600 empty:mb-0">
+        {filterCount > 0 && (
+          <>
+            <p className="text-gray-900 wrap-break-word">
+              {filterParts(filters, custom).join(' · ')}
+            </p>
+            <button
+              type="button"
+              onClick={() => onFiltersChange(EMPTY_INSIGHT_FILTERS)}
+              className="min-h-11 -mx-2 cursor-pointer rounded px-2 font-semibold text-accent underline motion-safe:transition-colors hover:bg-gray-100 active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              {es.clearFilters}
+            </button>
+          </>
+        )}
+      </div>
       {counted.length === 0 ? (
         <div className="space-y-2 py-6">
           <h2 className="text-base font-semibold">{es.summaryEmptyTitle}</h2>
