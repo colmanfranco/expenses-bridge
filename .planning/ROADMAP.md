@@ -235,3 +235,13 @@ Phases execute in numeric order: 1 → 2 → 2.1 → 3 → 4
 
 Plans:
 - [ ] TBD (run /gsd-plan-phase 4 to break down)
+
+## Backlog
+
+### Phase 999.1: Follow-up — Phase 03 deferred UAT follow-up: Test 3 (BACKLOG)
+
+**Goal:** Resolve the UAT checkpoint deferred during Phase 03 verification
+**Source phase:** 03
+**Deferred at:** 2027-01-01 during /gsd-verify-work 03 session completion
+**Follow-ups:**
+- [ ] Test 3: pass, the only issue is that I would like a button to toggle to dark or light mode (button with an icon only) (deferred 2027-01-01)
