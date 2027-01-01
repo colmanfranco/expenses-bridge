@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 current_phase: "03.1"
 current_phase_name: Insights refinements
 status: executing
-stopped_at: Completed 03.1-04-PLAN.md
-last_updated: "2027-01-01T16:12:37.514Z"
+stopped_at: Completed 03.1-05-PLAN.md
+last_updated: "2027-01-01T16:15:08.586Z"
 last_activity: 2027-01-01
 last_activity_desc: Phase 03.1 execution started
-state_head: cfa572bc583a8d891d82a302ea69446854042df0
+state_head: 01bc4f47949857abcbf10bb8c064ea1802418e0c
 progress:
   total_phases: 6
   completed_phases: 4
   total_plans: 60
-  completed_plans: 57
-  percent: 76
+  completed_plans: 58
+  percent: 79
 ---
 
 # Project State
@@ -28,11 +28,11 @@ See: .planning/PROJECT.md (updated 2027-01-01)
 ## Current Position
 
 Phase: 03.1 (Insights refinements) — EXECUTING
-Plan: 5 of 7
+Plan: 6 of 7
 Status: In progress
 Last activity: 2027-01-01 — Phase 03.1 execution started
 
-Progress: [████████░░] 76%
+Progress: [████████░░] 79%
 
 ## Performance Metrics
 
@@ -116,6 +116,7 @@ Progress: [████████░░] 76%
 | Phase 03.1 P02 | 10 min | 2 tasks | 11 files |
 | Phase 03.1 P03 | 10 min | 2 tasks | 15 files |
 | Phase 03.1 P04 | 9 min | 2 tasks | 13 files |
+| Phase 03.1 P05 | 10 min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -208,6 +209,7 @@ Recent decisions affecting current work:
 - [Phase 03.1]: 03.1-03: the Resumen applied-filters line shows only while a filter is applied (the Mostrando line is gone); the toolbar stays on an empty result
 - [Phase 03.1]: Gasto por mes caption names only drawn months, so an axis-unreached current month is not announced
 - [Phase 03.1]: Bar end labels use a custom LabelList content returning null for zero months (a formatter returning empty string still renders an empty text)
+- [Phase 03.1]: 03.1-05: month pie wrapper div is aria-hidden; category list stays the screen-reader path, readout is a polite live region; pie keyed by month resets active slice with no effect
 
 ### Pending Todos
 
@@ -253,6 +255,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2027-01-01T16:12:37.263Z
-Stopped at: Completed 03.1-04-PLAN.md
+Last session: 2027-01-01T16:15:08.361Z
+Stopped at: Completed 03.1-05-PLAN.md
 Resume file: None

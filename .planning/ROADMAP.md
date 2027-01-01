@@ -224,7 +224,7 @@ Phases execute in numeric order: 1 → 2 → 2.1 → 3 → 3.1 → 4
 | 2. Categorize Expenses | 14/14 | Complete    | 2026-12-31 |
 | 2.1. Sync tags to Tricount | 19/19 | Complete    | 2026-12-31 |
 | 3. Spending Insights | 11/11 | Complete    | 2027-01-01 |
-| 3.1. Insights refinements | 4/7 | In Progress | - |
+| 3.1. Insights refinements | 5/7 | In Progress | - |
 | 4. Edit Expenses | 0/0 | Not started | - |
 
 ### Phase 03.1: Insights refinements (INSERTED)
@@ -241,7 +241,7 @@ Phases execute in numeric order: 1 → 2 → 2.1 → 3 → 3.1 → 4
   Candidate: the icon-only light/dark toggle from backlog 999.1.
 **Requirements**: EXP-02, INS-01, INS-03, INS-04, INS-10 (revised)
 **Depends on:** Phase 03
-**Plans:** 4/7 plans executed
+**Plans:** 5/7 plans executed
 
 Plans:
 **Wave 1**
@@ -257,7 +257,7 @@ Plans:
 - [x] 03.1-04-PLAN.md — Gasto por mes as a horizontal year chart with year stepper and compare year, INS-01 amended (wave 4)
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 03.1-05-PLAN.md — Category pie with tap readout in the month sheet (wave 5)
+- [x] 03.1-05-PLAN.md — Category pie with tap readout in the month sheet (wave 5)
 
 **Wave 6** *(blocked on Wave 5 completion)*
 - [ ] 03.1-06-PLAN.md — Pagado por in two payer colours: pie with legend and horizontal monthly chart, INS-03 amended (wave 6)
