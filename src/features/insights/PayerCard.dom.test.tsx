@@ -229,6 +229,22 @@ describe('Pagado por trend per month (D-12)', () => {
     expect(drawn.every((month) => month?.startsWith('2025'))).toBe(true);
   });
 
+  it('says so instead of drawing twelve empty rows when the chosen year has no spending (IN-04)', () => {
+    const { container } = render(
+      page(
+        inline([
+          entry('a', '-40.00', 'mem-a', 'GROCERIES', '2026-10-05'),
+          entry('b', '-30.00', 'mem-b', 'GROCERIES', '2025-03-05'),
+        ]),
+        { ...EMPTY_INSIGHT_FILTERS, period: { from: '2026-01-01', to: null } },
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: es.prevYear }));
+    expect(within(card()).getByText(es.yearEmpty(2025))).toBeInTheDocument();
+    expect(within(card()).queryByRole('img')).toBeNull();
+    expect(container.querySelectorAll('rect[data-payer]')).toHaveLength(0);
+  });
+
   it('draws one rect per payer per non-zero month, none for a zero month', () => {
     const { container } = render(page(ledger));
     const drawn = payerRects(container).map(

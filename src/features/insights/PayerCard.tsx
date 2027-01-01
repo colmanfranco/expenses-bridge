@@ -2,7 +2,7 @@ import { Bar, BarChart, CartesianGrid, Pie, PieChart, Sector, XAxis, YAxis } fro
 import { formatAxisEur, formatEur, formatShare, shortMonth } from '../../domain/format.ts';
 import { type MonthBucket, share, yearSlots } from '../../domain/insights.ts';
 import { es } from '../../i18n/es.ts';
-import { fadeOpacity, TICK } from './chartParts.tsx';
+import { fadeOpacity, slotStatus, TICK } from './chartParts.tsx';
 
 // The first two members of the tricount get two fixed app colours (D-19); any further member and the
 // unknown payer '—' are neutral gray. The class names are literals picked by member index, never
@@ -93,6 +93,8 @@ export function PayerCard({
     });
     return row;
   });
+  // Nothing paid in the chosen year under the filters: say so, as Gasto por mes does.
+  const yearIsEmpty = rows.every((row) => payers.every((_, index) => row[`p${index}`] === 0));
   return (
     <section className="rounded-lg border border-gray-300 bg-surface p-4">
       <h2 className="text-lg leading-tight font-semibold">{es.payerTitle}</h2>
@@ -139,71 +141,67 @@ export function PayerCard({
       {payers.length > 0 && (
         <>
           <h3 className="mt-4 font-semibold">{es.byMonth}</h3>
-          <div
-            role="img"
-            aria-label={es.payerChartLabel(
-              payers.map(({ payerName }) => payerName),
-              year,
-            )}
-            className="mt-2 h-84"
-          >
-            <BarChart
-              layout="vertical"
-              responsive
-              width="100%"
-              height={336}
-              data={rows}
-              accessibilityLayer={false}
-              barGap={BAR_GAP}
-              margin={{ top: 0, right: 16, bottom: 0, left: 0 }}
+          {yearIsEmpty ? (
+            <p className="mt-2 text-sm text-gray-600">{es.yearEmpty(year)}</p>
+          ) : (
+            <div
+              role="img"
+              aria-label={es.payerChartLabel(
+                payers.map(({ payerName }) => payerName),
+                year,
+              )}
+              className="mt-2 h-84"
             >
-              <CartesianGrid horizontal={false} stroke="var(--color-gray-200)" />
-              <XAxis
-                type="number"
-                domain={[0, 'auto']}
-                tickFormatter={(value: number) => formatAxisEur(value)}
-                tick={TICK}
-                tickCount={3}
-              />
-              <YAxis
-                type="category"
-                dataKey="label"
-                width={48}
-                interval={0}
-                tick={TICK}
-                tickLine={false}
-                axisLine={false}
-              />
-              {payers.map(({ payerName }, index) => (
-                <Bar
-                  key={payerName}
-                  dataKey={`p${index}`}
-                  barSize={payerBarSize(payers.length)}
-                  isAnimationActive={false}
-                  shape={(props) => {
-                    const slot = slots[props.index];
-                    return (
-                      <PayerRect
-                        {...props}
-                        fill={fillClass(colours[index] ?? null)}
-                        payer={index}
-                        month={slot?.month ?? ''}
-                        opacity={
-                          slot === undefined
-                            ? 1
-                            : fadeOpacity(
-                                slot.month === current
-                                  ? 'running'
-                                  : (slot.bucket?.status ?? 'full'),
-                              )
-                        }
-                      />
-                    );
-                  }}
+              <BarChart
+                layout="vertical"
+                responsive
+                width="100%"
+                height={336}
+                data={rows}
+                accessibilityLayer={false}
+                barGap={BAR_GAP}
+                margin={{ top: 0, right: 16, bottom: 0, left: 0 }}
+              >
+                <CartesianGrid horizontal={false} stroke="var(--color-gray-200)" />
+                <XAxis
+                  type="number"
+                  domain={[0, 'auto']}
+                  tickFormatter={(value: number) => formatAxisEur(value)}
+                  tick={TICK}
+                  tickCount={3}
                 />
-              ))}
-            </BarChart>
-          </div>
+                <YAxis
+                  type="category"
+                  dataKey="label"
+                  width={48}
+                  interval={0}
+                  tick={TICK}
+                  tickLine={false}
+                  axisLine={false}
+                />
+                {payers.map(({ payerName }, index) => (
+                  <Bar
+                    key={payerName}
+                    dataKey={`p${index}`}
+                    barSize={payerBarSize(payers.length)}
+                    isAnimationActive={false}
+                    shape={(props) => {
+                      const slot = slots[props.index];
+                      return (
+                        <PayerRect
+                          {...props}
+                          fill={fillClass(colours[index] ?? null)}
+                          payer={index}
+                          month={slot?.month ?? ''}
+                          opacity={slot === undefined ? 1 : fadeOpacity(slotStatus(slot, current))}
+                        />
+                      );
+                    }}
+                  />
+                ))}
+              </BarChart>
+            </div>
+          )}
         </>
       )}
     </section>

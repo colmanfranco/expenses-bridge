@@ -8,15 +8,10 @@ import {
   monthName,
   shortMonth,
 } from '../../domain/format.ts';
-import {
-  type MonthBucket,
-  type MonthStatus,
-  type YearSlot,
-  yearSlots,
-} from '../../domain/insights.ts';
+import { type MonthBucket, type YearSlot, yearSlots } from '../../domain/insights.ts';
 import { es } from '../../i18n/es.ts';
 import { ChevronLeftIcon, ChevronRightIcon } from '../../ui/icons.tsx';
-import { fadeOpacity, sentence, TICK } from './chartParts.tsx';
+import { fadeOpacity, sentence, slotStatus, TICK } from './chartParts.tsx';
 import { MonthSheet } from './MonthSheet.tsx';
 
 // Room to the right of the plot area for the amount label at the end of the longest bar.
@@ -27,12 +22,6 @@ const STEP_BUTTON =
   'inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded motion-safe:transition-colors enabled:hover:bg-gray-100 enabled:active:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 
 type BarBox = { x?: number; y?: number; width?: number; height?: number };
-
-// A slot is running from the current month on, whatever the axis says, so a month the axis does not
-// reach is still marked.
-function slotStatus(slot: YearSlot, current: string): MonthStatus {
-  return slot.month === current ? 'running' : (slot.bucket?.status ?? 'full');
-}
 
 // One <rect> per datum. Class names are literals, never assembled from data (T-03-02); `month` is a
 // 'YYYY-MM' key built by Temporal and `year` a number.

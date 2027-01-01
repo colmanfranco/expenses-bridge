@@ -1,4 +1,4 @@
-import type { MonthStatus } from '../../domain/insights.ts';
+import type { MonthStatus, YearSlot } from '../../domain/insights.ts';
 
 // Pieces the Resumen charts (monthly year bars, payer year bars, the pies) draw the same way.
 
@@ -10,6 +10,12 @@ export const TICK = { className: 'text-sm', fill: 'var(--color-gray-600)' };
 
 // A month that is running or cut by the Desde / Hasta bounds is drawn faded (D-14).
 const FADED_OPACITY = 0.45;
+
+// A slot is running from the current month on, whatever the axis says, so a month the axis does not
+// reach is still marked.
+export function slotStatus(slot: YearSlot, current: string): MonthStatus {
+  return slot.month === current ? 'running' : (slot.bucket?.status ?? 'full');
+}
 
 export function fadeOpacity(status: MonthStatus | undefined): number {
   return status === 'full' ? 1 : FADED_OPACITY;

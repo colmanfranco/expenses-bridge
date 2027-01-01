@@ -387,7 +387,7 @@ describe('compare year (D-13, D-14, D-15, D-18)', () => {
   it('says so when the chosen year has no spending under the filters', () => {
     render(page(bothYears, { ...EMPTY_INSIGHT_FILTERS, period: { from: '2026-01-01', to: null } }));
     fireEvent.click(within(card()).getByRole('button', { name: es.prevYear }));
-    expect(screen.getByText(es.yearEmpty(2025))).toBeInTheDocument();
+    expect(within(card()).getByText(es.yearEmpty(2025))).toBeInTheDocument();
     expect(card().querySelectorAll('rect[data-year]')).toHaveLength(0);
   });
 
