@@ -2,6 +2,8 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
+import { amountStops } from '../../domain/amount.ts';
+import { formatAxisEur, formatEur } from '../../domain/format.ts';
 import { type Ledger, normalize } from '../../domain/normalize.ts';
 import { useTagsStore } from '../../state/tagsStore.ts';
 import { installTricountApi, renderApp } from '../../test-utils/tricountApi.tsx';
@@ -179,6 +181,46 @@ describe('drill-down from Gasto por categoría (tracer: INS-09, D-04, D-05)', ()
 
     expect(api.upstreamCalls()).toHaveLength(calls);
     expect(api.puts).toHaveLength(0);
+  });
+});
+
+describe('drill-down carries the applied amount range (D-10)', () => {
+  it('opens Gastos with the same range and rows that add up to the tapped category figure', () => {
+    render(<Shell ledger={drillLedger} token={TOKEN} today={TODAY} />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Resumen' }));
+    const stops = amountStops(1000, 4000);
+    const dialog = openResumenSheet();
+    fireEvent.change(within(dialog).getByRole('slider', { name: 'Importe mínimo' }), {
+      target: { value: '1' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Aplicar' }));
+
+    const inRange = [4000, 2000, 1000].filter((cents) => cents >= (stops[1] as number));
+    const total = inRange.reduce((sum, cents) => sum + cents, 0);
+    expect(inRange.length).toBeGreaterThan(0);
+    expect(inRange.length).toBeLessThan(3);
+    expect(categoryRow('Comida y bebida')).toHaveTextContent(formatEur(total).replace(/\s/g, ' '));
+
+    fireEvent.click(categoryRow('Comida y bebida'));
+    expect(screen.getByRole('radio', { name: 'Gastos' })).toBeChecked();
+
+    const gastos = openResumenSheet();
+    expect(within(gastos).getByRole('slider', { name: 'Importe mínimo' })).toHaveAttribute(
+      'aria-valuetext',
+      formatAxisEur(stops[1] as number),
+    );
+    expect(within(gastos).getByRole('slider', { name: 'Importe máximo' })).toHaveAttribute(
+      'aria-valuetext',
+      formatAxisEur(stops[stops.length - 1] as number),
+    );
+    fireEvent.click(within(gastos).getByRole('button', { name: 'Cerrar' }));
+
+    const noun = inRange.length === 1 ? 'movimiento' : 'movimientos';
+    // es-ES amounts carry non-breaking spaces, so the text is compared with whitespace collapsed.
+    const expected = `${inRange.length} ${noun} · ${formatEur(total)}`.replace(/\s/g, ' ');
+    expect(
+      screen.getByText((content) => content.replace(/\s/g, ' ') === expected),
+    ).toBeInTheDocument();
   });
 });
 
