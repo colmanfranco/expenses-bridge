@@ -65,10 +65,11 @@ function PayerRect({
 
 // Pagado por (INS-03, D-12, D-19, D-20): a small pie with one legend row per payer (share and amount,
 // largest first), then a horizontal grouped chart of what each paid per month of the year chosen in
-// Gasto por mes (Ene at the top, zero months and fade as the monthly chart, D-21). Payer colours follow the member, not the amount order. Chart data keys
-// are indexes (p0, p1, ...) so a name never becomes a dataKey (T-03-12). The payer totals add up to
-// the filtered Total (D-08), so the share needs no extra prop. Names are untrusted text and only ever
-// render as React text nodes. Rows are not interactive.
+// Gasto por mes (Ene at the top, zero months and fade as the monthly chart, D-21). Payer colours
+// follow the member, not the amount order. Chart data keys are indexes (p0, p1, ...) so a name never
+// becomes a dataKey (T-03-12). The payer totals add up to the filtered Total (D-08), so the share
+// needs no extra prop. Names are untrusted text and only ever render as React text nodes. Rows are
+// not interactive.
 export function PayerCard({
   payers,
   months,
