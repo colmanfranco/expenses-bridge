@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 current_phase: "03.1"
 current_phase_name: Insights refinements
 status: executing
-stopped_at: Completed 03.1-03-PLAN.md
-last_updated: "2027-01-01T16:05:25.077Z"
+stopped_at: Completed 03.1-04-PLAN.md
+last_updated: "2027-01-01T16:12:37.514Z"
 last_activity: 2027-01-01
 last_activity_desc: Phase 03.1 execution started
-state_head: 4bf284446b295875bcc21fd5407e6fb19a24b240
+state_head: cfa572bc583a8d891d82a302ea69446854042df0
 progress:
   total_phases: 6
   completed_phases: 4
   total_plans: 60
-  completed_plans: 56
-  percent: 74
+  completed_plans: 57
+  percent: 76
 ---
 
 # Project State
@@ -28,11 +28,11 @@ See: .planning/PROJECT.md (updated 2027-01-01)
 ## Current Position
 
 Phase: 03.1 (Insights refinements) — EXECUTING
-Plan: 4 of 7
+Plan: 5 of 7
 Status: In progress
 Last activity: 2027-01-01 — Phase 03.1 execution started
 
-Progress: [███████░░░] 74%
+Progress: [████████░░] 76%
 
 ## Performance Metrics
 
@@ -115,6 +115,7 @@ Progress: [███████░░░] 74%
 | Phase 03.1 P01 | 12 min | 3 tasks | 13 files |
 | Phase 03.1 P02 | 10 min | 2 tasks | 11 files |
 | Phase 03.1 P03 | 10 min | 2 tasks | 15 files |
+| Phase 03.1 P04 | 9 min | 2 tasks | 13 files |
 
 ## Accumulated Context
 
@@ -205,6 +206,8 @@ Recent decisions affecting current work:
 - [Phase 03.1]: Amount slider thumb stacking flips at low > last/2 so handles parked at the top stay separable
 - [Phase 03.1]: 03.1-03: Resumen shares the Gastos filter button and sheet; applied filters live in Shell, the draft in the sheet and is discarded on close
 - [Phase 03.1]: 03.1-03: the Resumen applied-filters line shows only while a filter is applied (the Mostrando line is gone); the toolbar stays on an empty result
+- [Phase 03.1]: Gasto por mes caption names only drawn months, so an axis-unreached current month is not announced
+- [Phase 03.1]: Bar end labels use a custom LabelList content returning null for zero months (a formatter returning empty string still renders an empty text)
 
 ### Pending Todos
 
@@ -250,6 +253,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2027-01-01T16:05:24.848Z
-Stopped at: Completed 03.1-03-PLAN.md
+Last session: 2027-01-01T16:12:37.263Z
+Stopped at: Completed 03.1-04-PLAN.md
 Resume file: None
