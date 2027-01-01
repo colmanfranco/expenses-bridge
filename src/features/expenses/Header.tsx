@@ -98,6 +98,9 @@ export function Header({
     onRefresh();
   }
 
+  const updatedText =
+    updated.day === null ? es.updatedToday(updated.time) : es.updatedOn(updated.day, updated.time);
+
   return (
     <header className="space-y-1">
       <div className="flex items-center justify-between gap-2">
@@ -110,10 +113,11 @@ export function Header({
           {es.back}
         </button>
         <div className="flex min-w-0 items-center gap-2">
-          <span className="min-w-0 truncate whitespace-nowrap text-sm text-gray-600">
-            {updated.day === null
-              ? es.updatedToday(updated.time)
-              : es.updatedOn(updated.day, updated.time)}
+          <span
+            title={updatedText}
+            className="min-w-0 truncate whitespace-nowrap text-sm text-gray-600"
+          >
+            {updatedText}
           </span>
           <button
             type="button"

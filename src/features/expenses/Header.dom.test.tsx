@@ -236,6 +236,8 @@ describe('Header', () => {
     renderHeader();
     const time = screen.getByText(/^Actualizado a las \d{2}:\d{2}$/);
     expect(time).toHaveClass('min-w-0', 'truncate');
+    // A narrow screen can cut the visible text, so the full text is on the title (IN-03).
+    expect(time).toHaveAttribute('title', time.textContent ?? '');
     expect(screen.getByRole('button', { name: 'Actualizar' })).toHaveClass('shrink-0');
   });
 
