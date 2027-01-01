@@ -28,6 +28,16 @@ export function AmountRangeField({
         <legend className="text-sm leading-5 text-gray-600">{es.amountLegend}</legend>
         <p className="text-base tabular-nums">{formatAxisEur(first)}</p>
         <p className="text-sm text-gray-600">{es.amountAllSame}</p>
+        {/* One stop leaves nothing to drag, so a range stored earlier can only be dropped here. */}
+        {(value.min !== null || value.max !== null) && (
+          <button
+            type="button"
+            onClick={() => onChange({ min: null, max: null })}
+            className="min-h-11 -mx-2 cursor-pointer rounded px-2 text-sm font-semibold text-accent underline motion-safe:transition-colors hover:bg-gray-100 active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            {es.amountClear}
+          </button>
+        )}
       </fieldset>
     );
   }

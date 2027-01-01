@@ -79,3 +79,19 @@ describe('AmountRangeField only rewrites the handle that moved (WR-01)', () => {
     expect(onChange).toHaveBeenLastCalledWith({ min: 5000, max: 5000 });
   });
 });
+
+describe('AmountRangeField with a single stop (IN-05)', () => {
+  it('offers no clear control while no range is stored', () => {
+    render(<AmountRangeField stops={[1500]} value={{ min: null, max: null }} onChange={vi.fn()} />);
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('lets a stored range be cleared', () => {
+    const onChange = vi.fn();
+    render(
+      <AmountRangeField stops={[1500]} value={{ min: 1000, max: null }} onChange={onChange} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar filtro de importe' }));
+    expect(onChange).toHaveBeenCalledWith({ min: null, max: null });
+  });
+});

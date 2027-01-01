@@ -167,6 +167,7 @@ export const es = {
   amountMin: 'Importe mínimo',
   amountMax: 'Importe máximo',
   amountAllSame: 'Todos los gastos tienen el mismo importe.',
+  amountClear: 'Quitar filtro de importe',
   periodFrom: 'Desde',
   periodTo: 'Hasta',
   allCategories: 'Todas las categorías',
