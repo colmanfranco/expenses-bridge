@@ -1,4 +1,4 @@
-import { fromRange, toRange } from '../domain/amount.ts';
+import { fromRange } from '../domain/amount.ts';
 import type { AmountRange } from '../domain/filter.ts';
 import { formatAxisEur } from '../domain/format.ts';
 import { es } from '../i18n/es.ts';
@@ -57,9 +57,12 @@ export function AmountRangeField({
           value={low}
           aria-label={es.amountMin}
           aria-valuetext={formatAxisEur(stops[low] as number)}
-          onChange={(event) =>
-            onChange(toRange(stops, Math.min(Number(event.target.value), high), high))
-          }
+          onChange={(event) => {
+            // Only the moved side is rebuilt; the other bound stays exactly as stored, even when
+            // it is no longer a stop (fromRange snaps it for display only).
+            const index = Math.min(Number(event.target.value), high);
+            onChange({ min: index <= 0 ? null : (stops[index] as number), max: value.max });
+          }}
           className={`${THUMB_CLASS} ${minOnTop ? 'z-20' : 'z-10'}`}
         />
         <input
@@ -70,9 +73,10 @@ export function AmountRangeField({
           value={high}
           aria-label={es.amountMax}
           aria-valuetext={formatAxisEur(stops[high] as number)}
-          onChange={(event) =>
-            onChange(toRange(stops, low, Math.max(Number(event.target.value), low)))
-          }
+          onChange={(event) => {
+            const index = Math.max(Number(event.target.value), low);
+            onChange({ min: value.min, max: index >= last ? null : (stops[index] as number) });
+          }}
           className={`${THUMB_CLASS} ${minOnTop ? 'z-10' : 'z-20'}`}
         />
       </div>
