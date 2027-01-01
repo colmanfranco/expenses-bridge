@@ -15,7 +15,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 1: Live Tricount Expenses** - Paste the link on the deployed app and see live expenses, with totals matching Tricount, through a locked-down read-only proxy (completed 2026-12-30)
 - [x] **Phase 2: Categorize Expenses** - Tag expenses by name with exceptions, keyword suggestions, custom categories, persistent tags and a tags export/import file (completed 2026-12-31)
 - [x] **Phase 02.1: Sync tags to Tricount** (completed 2026-12-31)
-- [ ] **Phase 3: Spending Insights** - Charts by category, month and who paid, with filters, averages, trends and drill-down
+- [x] **Phase 3: Spending Insights** - Charts by category, month and who paid, with filters, averages, trends and drill-down (completed 2027-01-01)
 - [ ] **Phase 4: Edit Expenses**
 
 ## Phase Details
@@ -179,7 +179,7 @@ Plans:
   3. User sees the top expense names and the biggest single expenses for the current filters, and clicking a category or month opens the Expenses tab filtered to the matching expenses.
   4. Removed 2026-12-31 by user decision (D-01): nothing is hidden from a chart; outliers show in the Gastos más grandes and Meses con más gasto lists.
   5. Every amount and date reads in es-ES format (for example "12.345,50 €"), the whole UI is in Spanish, and the charts are readable in both light and dark mode.
-**Plans**: 11/11 plans executed
+**Plans**: 11/11 plans complete
 
 Plans:
 **Wave 1**
@@ -222,7 +222,7 @@ Phases execute in numeric order: 1 → 2 → 2.1 → 3 → 4
 | 1. Live Tricount Expenses | 9/9 | Complete    | 2026-12-30 |
 | 2. Categorize Expenses | 14/14 | Complete    | 2026-12-31 |
 | 2.1. Sync tags to Tricount | 19/19 | Complete    | 2026-12-31 |
-| 3. Spending Insights | 11/11 | In Progress | - |
+| 3. Spending Insights | 11/11 | Complete    | 2027-01-01 |
 | 4. Edit Expenses | 0/0 | Not started | - |
 
 ### Phase 4: Edit Expenses

@@ -22,10 +22,11 @@ Paste the Tricount link and immediately see up-to-date, categorized spending —
 - ✓ User tags an expense name once ("Todos" writes every expense of that name to Tricount); future same-name expenses get a history suggestion — Phase 2 (revised in 02.1)
 - ✓ User can set the category of a single expense ("Solo este") — Phase 2 (revised in 02.1: a plain per-expense write, no stored exception)
 - ✓ App suggests a category for untagged names (history, then keyword rules); user confirms suggestions in bulk — Phase 2
+- ✓ Resumen tab: spending by category, by month and by who paid, with period and category filters, average/median, month-over-month and year-over-year changes, top lists and drill-down into Gastos — Phase 3
 
 ### Active
 
-- [ ] Insights tab: spending by category, spending over time (monthly), spending by who paid, with filters (period, category)
+- [ ] Insights refinements from Phase 3 UAT (filter dialogs, amount range filter, per-year monthly chart with YoY compare and month pie, payer pie) — Phase 03.1
 
 ### Out of Scope
 
@@ -89,4 +90,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-31 after Phase 2*
+*Last updated: 2027-01-01 after Phase 3*
