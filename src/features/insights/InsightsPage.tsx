@@ -80,10 +80,10 @@ export function InsightsPage({
   );
   const nameItems = useMemo(() => topNames(counted), [counted]);
   const biggest = useMemo(() => biggestExpenses(counted), [counted]);
-  // No counted spending in the whole tricount: there is nothing to chart (the months over the empty
-  // filters would be []).
   // The amount ladder of the whole loaded tricount (D-07), not of the filtered rows.
   const stops = useMemo(() => expenseStops(rows), [rows]);
+  // No counted spending in the whole tricount: there is nothing to chart (the months over the empty
+  // filters would be []).
   const hasSpending = useMemo(() => countedRows(rows, EMPTY_INSIGHT_FILTERS).length > 0, [rows]);
   // The year view of Gasto por mes (D-05, D-13): plain view state next to the applied filters, never
   // persisted and never part of them. The years offered do not follow the filters, so the stepper
