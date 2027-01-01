@@ -282,3 +282,121 @@ describe('opening the month sheet from a row (D-24)', () => {
     expect(screen.getByRole('dialog', { name: 'marzo 2026' })).toBeInTheDocument();
   });
 });
+
+describe('compare year (D-13, D-14, D-15, D-18)', () => {
+  const bothYears = inline([
+    entry('a', '2025-10-05', '-20.00', 'GROCERIES'),
+    entry('b', '2026-10-05', '-40.00', 'GROCERIES'),
+    entry('c', '2026-11-05', '-30.00', 'TRANSPORT'),
+  ]);
+  const threeYears = inline([
+    entry('x', '2024-05-05', '-10.00', 'GROCERIES'),
+    entry('y', '2025-10-05', '-20.00', 'GROCERIES'),
+    entry('z', '2026-10-05', '-40.00', 'GROCERIES'),
+  ]);
+
+  const select = () => within(card()).getByLabelText(es.compareWith) as HTMLSelectElement;
+  const compareWith = (value: string) => fireEvent.change(select(), { target: { value } });
+  const yOf = (selector: string) => Number(card().querySelector(selector)?.getAttribute('y'));
+
+  it('offers — first, then the other data years newest first', () => {
+    render(page(threeYears));
+    expect(
+      within(select())
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual([es.compareNone, '2025', '2024']);
+    expect(select()).toHaveValue('');
+  });
+
+  it('is absent when the tricount has data in only one year', () => {
+    render(page(threeMonths));
+    expect(within(card()).queryByLabelText(es.compareWith)).toBeNull();
+  });
+
+  it('draws a second bar per month in the second colour below the main bar, with a key', () => {
+    render(page(bothYears));
+    compareWith('2025');
+
+    const compare = card().querySelectorAll('rect[data-year="2025"]');
+    expect(compare).toHaveLength(1);
+    expect(compare[0]).toHaveClass('fill-year-b');
+    expect(card().querySelectorAll('rect[data-year="2026"].fill-year-a')).toHaveLength(2);
+    // Same October row: the compare bar sits in the lower half.
+    expect(yOf('rect[data-month="2025-10"]')).toBeGreaterThan(yOf('rect[data-month="2026-10"]'));
+
+    const swatch = (tone: string) => card().querySelector(`.bg-year-${tone}`)?.parentElement;
+    expect(swatch('a')).toHaveTextContent('2026');
+    expect(swatch('b')).toHaveTextContent('2025');
+    expect(
+      screen.getByRole('group', { name: 'Gasto por mes de 2026 comparado con 2025' }),
+    ).toBeInTheDocument();
+  });
+
+  it('prints the labels in text-base for one year and in text-sm when comparing', () => {
+    render(page(bothYears));
+    expect(labels().length).toBe(2);
+    for (const label of labels()) expect(label).toHaveClass('text-base');
+
+    compareWith('2025');
+    expect(labels().length).toBe(3);
+    for (const label of labels()) {
+      expect(label).toHaveClass('text-sm');
+      expect(label).not.toHaveClass('text-base');
+    }
+  });
+
+  it('opens the compare month from the compare bar and the main month from the row', () => {
+    render(page(bothYears));
+    compareWith('2025');
+    expect(within(card()).getAllByRole('button', { name: /^octubre 202[56]: / })).toHaveLength(2);
+
+    fireEvent.click(within(card()).getByRole('button', { name: /^octubre 2025: / }));
+    expect(screen.getByRole('dialog', { name: 'octubre 2025' })).toBeInTheDocument();
+    cleanup();
+
+    render(page(bothYears));
+    compareWith('2025');
+    fireEvent.click(within(card()).getByRole('button', { name: /^octubre 2026: / }));
+    expect(screen.getByRole('dialog', { name: 'octubre 2026' })).toBeInTheDocument();
+  });
+
+  it('opens the compare month with the keyboard', () => {
+    render(page(bothYears));
+    compareWith('2025');
+    fireEvent.keyDown(within(card()).getByRole('button', { name: /^octubre 2025: / }), {
+      key: 'Enter',
+    });
+    expect(screen.getByRole('dialog', { name: 'octubre 2025' })).toBeInTheDocument();
+  });
+
+  it('drops the compare when the main year steps onto it', () => {
+    render(page(bothYears));
+    compareWith('2025');
+    fireEvent.click(within(card()).getByRole('button', { name: es.prevYear }));
+    expect(within(card()).getByText('2025')).toBeInTheDocument();
+    expect(select()).toHaveValue('');
+    expect(card().querySelectorAll('rect.fill-year-b')).toHaveLength(0);
+    expect(
+      within(select())
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual([es.compareNone, '2026']);
+  });
+
+  it('says so when the chosen year has no spending under the filters', () => {
+    render(page(bothYears, { ...EMPTY_INSIGHT_FILTERS, period: { from: '2026-01-01', to: null } }));
+    fireEvent.click(within(card()).getByRole('button', { name: es.prevYear }));
+    expect(screen.getByText(es.yearEmpty(2025))).toBeInTheDocument();
+    expect(card().querySelectorAll('rect[data-year]')).toHaveLength(0);
+  });
+
+  it('marks a compare year without spending next to its key swatch', () => {
+    render(page(bothYears, { ...EMPTY_INSIGHT_FILTERS, period: { from: '2026-01-01', to: null } }));
+    compareWith('2025');
+    expect(card().querySelector('.bg-year-b')?.parentElement).toHaveTextContent(
+      `2025 · ${es.compareEmpty}`,
+    );
+    expect(card().querySelectorAll('rect[data-year="2025"]')).toHaveLength(0);
+  });
+});

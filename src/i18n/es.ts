@@ -274,6 +274,10 @@ export const es = {
     compare === null
       ? `Gasto por mes de ${year}`
       : `Gasto por mes de ${year} comparado con ${compare}`,
+  compareWith: 'Comparar con',
+  compareNone: '—',
+  yearEmpty: (year: number) => `Sin gastos en ${year} con los filtros aplicados.`,
+  compareEmpty: 'sin gastos',
   runningSuffix: ' (en curso)',
   seeExpenses: 'Ver gastos',
   seeExpensesOf: (month: string) => `Ver gastos de ${month}`,

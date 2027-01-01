@@ -67,6 +67,8 @@ describe('theme tokens', () => {
       '--color-accent': '#000000',
       '--color-on-accent': '#ffffff',
       '--color-danger': '#b91c1c',
+      '--color-year-a': '#5b6b82',
+      '--color-year-b': '#9a6bd8',
     });
   });
 
@@ -76,6 +78,8 @@ describe('theme tokens', () => {
       '--color-accent': '#f3f4f6',
       '--color-on-accent': '#111827',
       '--color-danger': '#dc2626',
+      '--color-year-a': '#93a1b7',
+      '--color-year-b': '#b491e8',
     });
   });
 
