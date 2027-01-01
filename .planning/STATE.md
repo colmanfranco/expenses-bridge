@@ -2,18 +2,18 @@
 gsd_state_version: "1.0"
 current_phase: "03.1"
 current_phase_name: Insights refinements
-status: Ready to discuss
-stopped_at: Phase 03.1 context gathered
-last_updated: "2027-01-01T15:27:26.670Z"
+status: executing
+stopped_at: Completed 03.1-01-PLAN.md
+last_updated: "2027-01-01T15:41:11.983Z"
 last_activity: 2027-01-01
-last_activity_desc: Phase 03 complete, transitioned to Phase 04
-state_head: 5969902e05d9064f1ab6b64a6a35883f5b14b490
+last_activity_desc: Phase 03.1 execution started
+state_head: 4ea1bd71ee119dafd7191aa536924e3d701ad95f
 progress:
   total_phases: 6
   completed_phases: 4
   total_plans: 60
-  completed_plans: 53
-  percent: 67
+  completed_plans: 54
+  percent: 69
 ---
 
 # Project State
@@ -23,16 +23,16 @@ progress:
 See: .planning/PROJECT.md (updated 2027-01-01)
 
 **Core value:** Paste the Tricount link and immediately see up-to-date, categorized spending — no manual export.
-**Current focus:** Phase 03.1 — Insights refinements, then Phase 04 — Edit Expenses
+**Current focus:** Phase 03.1 — Insights refinements
 
 ## Current Position
 
-Phase: 03.1 (Insights refinements) — READY TO EXECUTE
-Plan: Not started
-Status: Ready to discuss
-Last activity: 2027-01-01 — Phase 03 complete, transitioned to Phase 04
+Phase: 03.1 (Insights refinements) — EXECUTING
+Plan: 2 of 7
+Status: In progress
+Last activity: 2027-01-01 — Phase 03.1 execution started
 
-Progress: [███████░░░] 67%
+Progress: [███████░░░] 69%
 
 ## Performance Metrics
 
@@ -112,6 +112,7 @@ Progress: [███████░░░] 67%
 | Phase 03 P09 | 4 min | 3 tasks | 6 files |
 | Phase 03 P10 | 20 min | 3 tasks | 8 files |
 | Phase 03 P11 | 2 min | 2 tasks | 8 files |
+| Phase 03.1 P01 | 12 min | 3 tasks | 13 files |
 
 ## Accumulated Context
 
@@ -196,6 +197,8 @@ Recent decisions affecting current work:
 - [Phase 03]: 03-09: top months tie newest first, top names by nameKey ascending; top-list drills use the applied filters, and a month a bound cuts never ranks so month-drill narrowing is domain-tested
 - [Phase 03]: 03-10: month sheet and tooltip show the full month total, so legend toggles never change a figure (D-08); legend is a fieldset with chips cut at 16 code points
 - [Phase 03]: 03-11: EXP-05 deferred (D-01), not marked complete; the review confirm flow lives once in ReviewHost shared by Gastos and Resumen
+- [Phase 03.1]: 03.1-01: amountStops keeps exact rounded-out ends (never widened to a ladder stop) and returns [] for non-finite input; slider positions are indexes into the stops array
+- [Phase 03.1]: 03.1-01: FilterSheet draft is useState seeded at mount (parent mounts the sheet only while open), so no effect hook and no re-base logic
 
 ### Pending Todos
 
@@ -241,6 +244,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2027-01-01T13:10:10.415Z
-Stopped at: Phase 03.1 context gathered
-Resume file: .planning/phases/03.1-insights-refinements/03.1-CONTEXT.md
+Last session: 2027-01-01T15:41:11.761Z
+Stopped at: Completed 03.1-01-PLAN.md
+Resume file: None

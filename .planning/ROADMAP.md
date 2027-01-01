@@ -224,7 +224,7 @@ Phases execute in numeric order: 1 → 2 → 2.1 → 3 → 3.1 → 4
 | 2. Categorize Expenses | 14/14 | Complete    | 2026-12-31 |
 | 2.1. Sync tags to Tricount | 19/19 | Complete    | 2026-12-31 |
 | 3. Spending Insights | 11/11 | Complete    | 2027-01-01 |
-| 3.1. Insights refinements | 0/7 | Not started | - |
+| 3.1. Insights refinements | 1/7 | In Progress | - |
 | 4. Edit Expenses | 0/0 | Not started | - |
 
 ### Phase 03.1: Insights refinements (INSERTED)
@@ -241,11 +241,11 @@ Phases execute in numeric order: 1 → 2 → 2.1 → 3 → 3.1 → 4
   Candidate: the icon-only light/dark toggle from backlog 999.1.
 **Requirements**: EXP-02, INS-01, INS-03, INS-04, INS-10 (revised)
 **Depends on:** Phase 03
-**Plans:** 7 plans
+**Plans:** 1/7 plans executed
 
 Plans:
 **Wave 1**
-- [ ] 03.1-01-PLAN.md — Gastos filters in the shared bottom sheet; amount-range ladder and model in the domain (wave 1)
+- [x] 03.1-01-PLAN.md — Gastos filters in the shared bottom sheet; amount-range ladder and model in the domain (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 03.1-02-PLAN.md — Two-handle amount slider in Gastos, amount in the summary, EXP-02 amended (wave 2)
