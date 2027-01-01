@@ -59,9 +59,12 @@ export function AmountRangeField({
           aria-valuetext={formatAxisEur(stops[low] as number)}
           onChange={(event) => {
             // Only the moved side is rebuilt; the other bound stays exactly as stored, even when
-            // it is no longer a stop (fromRange snaps it for display only).
+            // it is no longer a stop (fromRange snaps it for display only). When the snapped index
+            // and the raw bound disagree the handles could cross, so the other bound follows.
             const index = Math.min(Number(event.target.value), high);
-            onChange({ min: index <= 0 ? null : (stops[index] as number), max: value.max });
+            const min = index <= 0 ? null : (stops[index] as number);
+            const max = value.max !== null && min !== null && min > value.max ? min : value.max;
+            onChange({ min, max });
           }}
           className={`${THUMB_CLASS} ${minOnTop ? 'z-20' : 'z-10'}`}
         />
@@ -75,7 +78,9 @@ export function AmountRangeField({
           aria-valuetext={formatAxisEur(stops[high] as number)}
           onChange={(event) => {
             const index = Math.max(Number(event.target.value), low);
-            onChange({ min: value.min, max: index >= last ? null : (stops[index] as number) });
+            const max = index >= last ? null : (stops[index] as number);
+            const min = value.min !== null && max !== null && max < value.min ? max : value.min;
+            onChange({ min, max });
           }}
           className={`${THUMB_CLASS} ${minOnTop ? 'z-10' : 'z-20'}`}
         />

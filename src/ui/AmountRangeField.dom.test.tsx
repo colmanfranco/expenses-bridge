@@ -59,4 +59,23 @@ describe('AmountRangeField only rewrites the handle that moved (WR-01)', () => {
     });
     expect(onChange).toHaveBeenLastCalledWith({ min: 1200, max: 1200 });
   });
+
+  it('never stores min > max when the other bound is off-stop (WR-04)', () => {
+    const onChange = vi.fn();
+    // 1234 snaps to the 1200 stop, so dragging max to 0 lands on 1200, below the stored 1234.
+    const { unmount } = render(
+      <AmountRangeField stops={STOPS} value={{ min: 1234, max: null }} onChange={onChange} />,
+    );
+    fireEvent.change(screen.getByRole('slider', { name: 'Importe máximo' }), {
+      target: { value: '0' },
+    });
+    expect(onChange).toHaveBeenLastCalledWith({ min: 1200, max: 1200 });
+    unmount();
+    // 3600 snaps up to the 5000 stop, so dragging min to 4 lands on 5000, above the stored 3600.
+    render(<AmountRangeField stops={STOPS} value={{ min: null, max: 3600 }} onChange={onChange} />);
+    fireEvent.change(screen.getByRole('slider', { name: 'Importe mínimo' }), {
+      target: { value: '4' },
+    });
+    expect(onChange).toHaveBeenLastCalledWith({ min: 5000, max: 5000 });
+  });
 });
