@@ -84,6 +84,9 @@
   /* Year colours of Gasto por mes (D-26). year-a is a neutral slate: 5.43:1 on #ffffff, nearest
      category colour cyan at CIE76 dE 17.9, farther than the light palette's own closest pair (12.6). */
   --color-year-a: #5b6b82;
+  /* year-b (compare year): 3.84:1 on #ffffff, nearest category colour fuchsia at dE 28.7, farther than
+     the light palette's closest pair (12.6); dE 54.5 from year-a, 34.8 under deuteranopia simulation. */
+  --color-year-b: #9a6bd8;
 }
 
 /* Sheets slide up on open and down on close; centred dialogs and the backdrop fade. Used only under
@@ -146,6 +149,9 @@ body {
     /* 6.78:1 on #111827, 5.61:1 on #1f2937; nearest dark category shade charcoal at dE 12.3, above
        the dark palette's closest pair (9.95). */
     --color-year-a: #93a1b7;
+    /* 6.89:1 on #111827; nearest dark category shade violet at dE 15.7, above the dark palette's
+       closest pair (9.95). */
+    --color-year-b: #b491e8;
     --color-gray-50: #1f2937;
     --color-gray-100: #1f2937;
     --color-gray-200: #374151;
