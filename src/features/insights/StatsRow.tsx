@@ -9,21 +9,19 @@ import { es } from '../../i18n/es.ts';
 
 // One non-interactive tile: label, value, sub-line. `min-w-0` and `wrap-break-word` let a long
 // figure wrap inside the tile instead of overflowing it.
-function Tile({
+export function Tile({
   label,
   value,
   sub,
   large = false,
-  wide = false,
 }: {
   label: string;
   value: string;
   sub: string;
   large?: boolean;
-  wide?: boolean;
 }) {
   return (
-    <div className={`min-w-0 rounded-lg bg-gray-50 p-3${wide ? ' col-span-2 sm:col-span-4' : ''}`}>
+    <div className="min-w-0 rounded-lg bg-gray-50 p-3">
       <p className="text-sm text-gray-600">{label}</p>
       <p
         className={`tabular-nums font-semibold leading-tight wrap-break-word text-gray-900 ${large ? 'text-2xl' : 'text-lg'}`}
@@ -51,17 +49,13 @@ function yearOverYearSub(yoy: Extract<ReturnType<typeof yearOverYear>, { kind: '
   return yoy.comparable < yoy.periodMonths ? span + es.yoyPartial(yoy.comparable) : span;
 }
 
-// The stats row under the Resumen filters (D-07). Every figure arrives already derived from the one
+// The stats row under the Resumen toolbar (D-07). Every figure arrives already derived from the one
 // counted row set; amounts are formatted once, here.
 export function StatsRow({
-  totalMinor,
-  count,
   stats,
   mom,
   yoy,
 }: {
-  totalMinor: number;
-  count: number;
   stats: ReturnType<typeof monthStats>;
   mom: ReturnType<typeof monthOverMonth>;
   yoy: ReturnType<typeof yearOverYear>;
@@ -69,13 +63,6 @@ export function StatsRow({
   const { fullCount, averageMinor, medianMinor } = stats;
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-      <Tile
-        wide
-        large
-        label={es.statTotal}
-        value={formatEur(totalMinor)}
-        sub={es.statCount(count)}
-      />
       <Tile
         label={es.statAverage}
         value={averageMinor === null ? es.notAvailable : formatEur(averageMinor)}

@@ -45,11 +45,8 @@ function page(ledger: Ledger, filters: InsightFilters = EMPTY_INSIGHT_FILTERS) {
     <InsightsPage
       ledger={ledger}
       token={TOKEN}
-      draft={filters}
-      applied={filters}
-      onDraft={() => {}}
-      onApply={() => {}}
-      onClear={() => {}}
+      filters={filters}
+      onFiltersChange={() => {}}
       onDrill={() => {}}
       today={TODAY}
     />

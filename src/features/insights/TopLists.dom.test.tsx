@@ -54,12 +54,28 @@ const ledger = inline([
   entry('x2', '2026-10-01', 'Lorem', '-25.00'),
 ]);
 
+// The Resumen filters live in the shared bottom sheet: open it, fill the fields, press Aplicar.
+function applyResumenFilters(values: { category?: string; from?: string; to?: string }) {
+  fireEvent.click(screen.getByRole('button', { name: /^Filtros/ }));
+  const dialog = screen.getByRole('dialog', { name: 'Filtros' });
+  if (values.category !== undefined) {
+    fireEvent.change(within(dialog).getByLabelText('Categoría'), {
+      target: { value: values.category },
+    });
+  }
+  if (values.from !== undefined) {
+    fireEvent.change(within(dialog).getByLabelText('Desde'), { target: { value: values.from } });
+  }
+  if (values.to !== undefined) {
+    fireEvent.change(within(dialog).getByLabelText('Hasta'), { target: { value: values.to } });
+  }
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Aplicar' }));
+}
+
 function openResumenFiltered() {
   render(<Shell ledger={ledger} token={TOKEN} today={TODAY} />);
   fireEvent.click(screen.getByRole('radio', { name: 'Resumen' }));
-  fireEvent.change(screen.getByLabelText('Categoría'), { target: { value: 'GROCERIES' } });
-  fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-11-01' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
+  applyResumenFilters({ category: 'GROCERIES', from: '2026-11-01' });
 }
 
 function card(title: string) {
@@ -173,8 +189,7 @@ describe('Meses con más gasto (INS-08, D-13)', () => {
 
   it('opens Gastos for the month with the applied category', () => {
     openResumen(monthsLedger);
-    fireEvent.change(screen.getByLabelText('Categoría'), { target: { value: 'GROCERIES' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
+    applyResumenFilters({ category: 'GROCERIES' });
 
     const october = rowsOf(es.topMonthsTitle)[0];
     if (october === undefined) throw new Error('no row');
@@ -193,9 +208,7 @@ describe('Meses con más gasto (INS-08, D-13)', () => {
 
   it('opens exactly the month inside an applied range that covers it', () => {
     openResumen(monthsLedger);
-    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-09-01' } });
-    fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2026-10-31' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
+    applyResumenFilters({ from: '2026-09-01', to: '2026-10-31' });
 
     // September and October are full inside the range; November is off the axis. A month a bound
     // cuts is not full, so it never ranks (the narrowing itself is pinned in the domain tests).

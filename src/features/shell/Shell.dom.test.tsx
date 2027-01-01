@@ -109,10 +109,17 @@ function searchInGastos(text: string) {
   });
 }
 
+// The Resumen filter button opens the same bottom sheet as Gastos; the draft lives in it (D-03).
+function openResumenSheet() {
+  fireEvent.click(screen.getByRole('button', { name: /^Filtros/ }));
+  return screen.getByRole('dialog', { name: 'Filtros' });
+}
+
 function resumenWithAppliedDesde(from: string) {
   fireEvent.click(screen.getByRole('radio', { name: 'Resumen' }));
-  fireEvent.change(screen.getByLabelText('Desde'), { target: { value: from } });
-  fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
+  const dialog = openResumenSheet();
+  fireEvent.change(within(dialog).getByLabelText('Desde'), { target: { value: from } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Aplicar' }));
 }
 
 // Scoped to the category card: the monthly chart's legend has a chip with the same name.
@@ -122,14 +129,14 @@ const categoryRow = (label: string) =>
   ).getByRole('button', { name: new RegExp(`^${label}`) });
 
 describe('drill-down from Gasto por categoría (tracer: INS-09, D-04, D-05)', () => {
-  it('opens Gastos Todos filtered to the category and the applied dates, overwriting earlier filters and ignoring the draft', () => {
+  it('opens Gastos Todos filtered to the category and the applied dates, overwriting earlier filters and ignoring a discarded draft', () => {
     render(<Shell ledger={drillLedger} token={TOKEN} today={TODAY} />);
     searchInGastos('g1');
-    fireEvent.click(screen.getByRole('radio', { name: 'Resumen' }));
-    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-11-01' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
-    // An unapplied draft must not leak into the drill-down.
-    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-12-01' } });
+    resumenWithAppliedDesde('2026-11-01');
+    // A draft closed without Aplicar must not leak into the drill-down.
+    const dialog = openResumenSheet();
+    fireEvent.change(within(dialog).getByLabelText('Desde'), { target: { value: '2026-12-01' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cerrar' }));
 
     fireEvent.click(categoryRow('Comida y bebida'));
 
@@ -184,13 +191,14 @@ const summaryOf = (text: string) => {
 
 function drillFood(range: { from?: string; to?: string }) {
   fireEvent.click(screen.getByRole('radio', { name: 'Resumen' }));
+  const dialog = openResumenSheet();
   if (range.from !== undefined) {
-    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: range.from } });
+    fireEvent.change(within(dialog).getByLabelText('Desde'), { target: { value: range.from } });
   }
   if (range.to !== undefined) {
-    fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: range.to } });
+    fireEvent.change(within(dialog).getByLabelText('Hasta'), { target: { value: range.to } });
   }
-  fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Aplicar' }));
   fireEvent.click(categoryRow('Comida y bebida'));
 }
 

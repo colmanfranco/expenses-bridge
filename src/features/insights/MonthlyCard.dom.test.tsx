@@ -45,11 +45,8 @@ function page(ledger: Ledger, filters: InsightFilters = EMPTY_INSIGHT_FILTERS) {
     <InsightsPage
       ledger={ledger}
       token={TOKEN}
-      draft={filters}
-      applied={filters}
-      onDraft={() => {}}
-      onApply={() => {}}
-      onClear={() => {}}
+      filters={filters}
+      onFiltersChange={() => {}}
       onDrill={() => {}}
       today={TODAY}
     />
@@ -129,8 +126,11 @@ describe('Sin categoría hatch (D-17)', () => {
     for (const rect of hatched) {
       expect(rect).not.toHaveAttribute('data-cat');
       const id = (rect.getAttribute('fill') ?? '').slice(5, -1);
+      // The chart is the labelled image; the toolbar's filter icon is an svg too.
       expect(
-        container.querySelector('svg')?.querySelector(`pattern[id="${CSS.escape(id)}"]`),
+        screen
+          .getByRole('img', { name: /^Gasto por mes/ })
+          .querySelector(`pattern[id="${CSS.escape(id)}"]`),
       ).not.toBeNull();
     }
     expect(container.querySelectorAll('rect[data-cat="green"]').length).toBeGreaterThan(0);
@@ -242,7 +242,7 @@ describe('legend chips (INS-01, D-08)', () => {
     const totalBefore = section('Gasto por categoría').textContent;
     const stats = () => section('Gasto por mes').previousElementSibling?.textContent;
     const statsBefore = stats();
-    expect(statsBefore).toContain('Total');
+    expect(statsBefore).toContain('Promedio mensual');
     expect(container.querySelectorAll('rect[data-cat="green"]').length).toBeGreaterThan(0);
     expect(screen.queryByText(/Mostrar todas/)).toBeNull();
 

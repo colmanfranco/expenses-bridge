@@ -12,15 +12,12 @@ export type Tab = 'gastos' | 'resumen';
 
 // The Gastos | Resumen tab bar (D-03): plain state, never persisted (D-06), no router. Only the
 // active panel is mounted, since a hidden Recharts container measures 0px wide. `today` is injected
-// by tests; otherwise the clock is read once on mount. The Resumen filters live here so they survive
-// a tab switch: `draft` is what the form shows, `applied` is what the page reads (D-05, U1).
+// by tests; otherwise the clock is read once on mount. The applied Resumen filters live here so they
+// survive a tab switch; the draft lives in the filter sheet and is thrown away on close (D-03).
 export function Shell({ ledger, token, today }: { ledger: Ledger; token: string; today?: string }) {
   const [tab, setTab] = useState<Tab>('gastos');
   const [todayValue] = useState(() => today ?? todayIso());
-  const [summary, setSummary] = useState<{ draft: InsightFilters; applied: InsightFilters }>({
-    draft: EMPTY_INSIGHT_FILTERS,
-    applied: EMPTY_INSIGHT_FILTERS,
-  });
+  const [summaryFilters, setSummaryFilters] = useState<InsightFilters>(EMPTY_INSIGHT_FILTERS);
 
   // Gastos keeps its own view and 'Todos' filters for the session (D-05); a drill-down overwrites them.
   const [gastos, setGastos] = useState<{ view: View; filters: Filters }>({
@@ -73,13 +70,8 @@ export function Shell({ ledger, token, today }: { ledger: Ledger; token: string;
         <InsightsPage
           ledger={ledger}
           token={token}
-          draft={summary.draft}
-          applied={summary.applied}
-          onDraft={(draft) => setSummary((current) => ({ ...current, draft }))}
-          onApply={() => setSummary((current) => ({ ...current, applied: current.draft }))}
-          onClear={() =>
-            setSummary({ draft: EMPTY_INSIGHT_FILTERS, applied: EMPTY_INSIGHT_FILTERS })
-          }
+          filters={summaryFilters}
+          onFiltersChange={setSummaryFilters}
           onDrill={drill}
           today={todayValue}
         />

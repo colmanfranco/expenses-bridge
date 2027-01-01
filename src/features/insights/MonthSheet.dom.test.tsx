@@ -57,6 +57,24 @@ function openResumen() {
   fireEvent.click(screen.getByRole('radio', { name: 'Resumen' }));
 }
 
+// The Resumen filters live in the shared bottom sheet: open it, fill the fields, press Aplicar.
+function applyResumenFilters(values: { category?: string; from?: string; to?: string }) {
+  fireEvent.click(screen.getByRole('button', { name: /^Filtros/ }));
+  const dialog = screen.getByRole('dialog', { name: 'Filtros' });
+  if (values.category !== undefined) {
+    fireEvent.change(within(dialog).getByLabelText('Categoría'), {
+      target: { value: values.category },
+    });
+  }
+  if (values.from !== undefined) {
+    fireEvent.change(within(dialog).getByLabelText('Desde'), { target: { value: values.from } });
+  }
+  if (values.to !== undefined) {
+    fireEvent.change(within(dialog).getByLabelText('Hasta'), { target: { value: values.to } });
+  }
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Aplicar' }));
+}
+
 function monthlyCard() {
   const section = screen.getByRole('heading', { name: es.monthlyTitle }).closest('section');
   if (section === null) throw new Error('no monthly card');
@@ -121,9 +139,7 @@ describe('month sheet (tracer: D-10, INS-01, INS-09)', () => {
 
   it('closes the sheet and opens Gastos for the month inside the applied range and category', () => {
     openResumen();
-    fireEvent.change(screen.getByLabelText('Categoría'), { target: { value: 'GROCERIES' } });
-    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-11-15' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
+    applyResumenFilters({ category: 'GROCERIES', from: '2026-11-15' });
 
     fireEvent.change(screen.getByLabelText(es.monthPick), { target: { value: '2026-11' } });
     fireEvent.click(screen.getByRole('button', { name: es.seeExpensesOf('noviembre 2026') }));
@@ -171,8 +187,7 @@ describe('month sheet stepper and notes (D-10, D-14)', () => {
 
   it('names a running month and a month the Desde bound cuts', () => {
     openResumen();
-    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-11-15' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
+    applyResumenFilters({ from: '2026-11-15' });
 
     fireEvent.change(screen.getByLabelText(es.monthPick), { target: { value: '2026-12' } });
     expect(

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
+import { expenseStops } from '../../domain/amount.ts';
 import { categoryById, knownCategoryIds, UNCATEGORIZED_ID } from '../../domain/categories.ts';
-import { type Filters, summarize } from '../../domain/filter.ts';
+import { activeFilterCount, type Filters, summarize } from '../../domain/filter.ts';
 import { formatEur, numericDay } from '../../domain/format.ts';
 import {
   biggestExpenses,
@@ -24,12 +25,12 @@ import type { Ledger } from '../../domain/normalize.ts';
 import { es } from '../../i18n/es.ts';
 import { ChevronRightIcon } from '../../ui/icons.tsx';
 import { ReviewHost } from '../expenses/ReviewHost.tsx';
+import { FilterButton, FilterSheet } from '../filters/FilterSheet.tsx';
 import { useCategorized } from '../shell/useCategorized.ts';
 import { CategoryList } from './CategoryList.tsx';
-import { FilterBlock } from './FilterBlock.tsx';
 import { MonthlyCard } from './MonthlyCard.tsx';
 import { PayerCard } from './PayerCard.tsx';
-import { StatsRow } from './StatsRow.tsx';
+import { StatsRow, Tile } from './StatsRow.tsx';
 import { BiggestCard, TopMonthsCard, TopNamesCard } from './TopLists.tsx';
 
 // A category that disappeared (deleted elsewhere) reads as no category filter. Derived at render,
@@ -49,33 +50,27 @@ function periodText({ from, to }: InsightFilters['period']): string {
 
 // The Resumen page. It mounts only with a loaded ledger and makes no request of its own (it only
 // reads the rows); every figure is derived from the one counted row set under the applied filters
-// (D-08, D-05); the draft only feeds the filter block.
+// (D-08, D-05, D-06). The filter draft lives inside the filter sheet (D-03).
 export function InsightsPage({
   ledger,
   token,
-  draft: chosenDraft,
-  applied,
-  onDraft,
-  onApply,
-  onClear,
+  filters: chosen,
+  onFiltersChange,
   onDrill,
   today,
 }: {
   ledger: Ledger;
   token: string;
-  draft: InsightFilters;
-  applied: InsightFilters;
-  onDraft(draft: InsightFilters): void;
-  onApply(): void;
-  onClear(): void;
+  filters: InsightFilters;
+  onFiltersChange(filters: InsightFilters): void;
   onDrill(filters: Filters): void;
   today: string;
 }) {
   const { custom, rows, pending } = useCategorized(ledger, token);
   const [reviewOpen, setReviewOpen] = useState(false);
   const known = useMemo(() => knownCategoryIds(custom), [custom]);
-  const draft = useMemo(() => withKnownCategory(chosenDraft, known), [chosenDraft, known]);
-  const filters = useMemo(() => withKnownCategory(applied, known), [applied, known]);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const filters = useMemo(() => withKnownCategory(chosen, known), [chosen, known]);
   const months = useMemo(() => buildMonths(rows, filters, today), [rows, filters, today]);
   const counted = useMemo(() => countedRows(rows, filters), [rows, filters]);
   const stats = useMemo(() => monthStats(months), [months]);
@@ -93,6 +88,8 @@ export function InsightsPage({
   const biggest = useMemo(() => biggestExpenses(counted), [counted]);
   // No counted spending in the whole tricount: there is nothing to chart (the months over the empty
   // filters would be []).
+  // The amount ladder of the whole loaded tricount (D-07), not of the filtered rows.
+  const stops = useMemo(() => expenseStops(rows), [rows]);
   const hasSpending = useMemo(() => countedRows(rows, EMPTY_INSIGHT_FILTERS).length > 0, [rows]);
 
   if (!hasSpending) return <p className="text-gray-600">{es.nothingToSummarize}</p>;
@@ -109,14 +106,33 @@ export function InsightsPage({
 
   return (
     <div className="space-y-4">
-      <FilterBlock
-        draft={draft}
-        applied={filters}
-        custom={custom}
-        onDraft={onDraft}
-        onApply={onApply}
-        onClear={onClear}
-      />
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <Tile
+            large
+            label={es.statTotal}
+            value={formatEur(shown.totalMinor)}
+            sub={es.statCount(shown.count)}
+          />
+        </div>
+        <FilterButton
+          count={activeFilterCount({ query: '', ...filters })}
+          onClick={() => setSheetOpen(true)}
+        />
+      </div>
+      {sheetOpen && (
+        <FilterSheet
+          values={filters}
+          custom={custom}
+          showPeriod
+          stops={stops}
+          onApply={(values) => {
+            onFiltersChange({ ...filters, ...values });
+            setSheetOpen(false);
+          }}
+          onClose={() => setSheetOpen(false)}
+        />
+      )}
       <p
         aria-live="polite"
         className={`text-sm wrap-break-word ${filtering ? 'text-gray-900' : 'text-gray-600'}`}
@@ -135,7 +151,7 @@ export function InsightsPage({
           </p>
           <button
             type="button"
-            onClick={onClear}
+            onClick={() => onFiltersChange(EMPTY_INSIGHT_FILTERS)}
             className="min-h-11 cursor-pointer rounded border border-gray-300 px-3 text-sm font-semibold motion-safe:transition-colors hover:bg-gray-100 active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             {es.clearFilters}
@@ -143,13 +159,7 @@ export function InsightsPage({
         </div>
       ) : (
         <>
-          <StatsRow
-            totalMinor={shown.totalMinor}
-            count={shown.count}
-            stats={stats}
-            mom={mom}
-            yoy={yoy}
-          />
+          <StatsRow stats={stats} mom={mom} yoy={yoy} />
           {suggested > 0 && (
             <button
               type="button"
