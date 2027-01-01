@@ -2,7 +2,8 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
-import { formatEur } from '../../domain/format.ts';
+import { formatEur, formatShare } from '../../domain/format.ts';
+import { share } from '../../domain/insights.ts';
 import { type Ledger, normalize } from '../../domain/normalize.ts';
 import { es } from '../../i18n/es.ts';
 import { useTagsStore } from '../../state/tagsStore.ts';
@@ -264,5 +265,68 @@ describe('month pie (D-17, D-24, D-26)', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Resumen' }));
     openMonth('octubre 2026');
     expect(slices(screen.getByRole('dialog'))).toHaveLength(0);
+  });
+});
+
+describe('month pie readout (D-17, D-26)', () => {
+  const slice = (dialog: HTMLElement, index: number) => {
+    const found = dialog.querySelector(`path[data-slice="${index}"]`);
+    if (found === null) throw new Error(`no slice ${index}`);
+    return found;
+  };
+  const readout = (dialog: HTMLElement) => {
+    const line = dialog.querySelector('[aria-live="polite"]');
+    if (line === null) throw new Error('no readout');
+    return line;
+  };
+  const text = (label: string, amount: number, total: number) =>
+    ws(es.sliceReadout(label, formatEur(amount), formatShare(share(amount, total))));
+
+  function openNovember() {
+    render(
+      <Shell
+        ledger={inline([
+          entry('a', '2026-10-05', 'Alfa', '-50.00'),
+          entry('b', '2026-11-05', 'Pan', '-60.00'),
+          entry('c', '2026-11-06', 'Bus', '-40.00', 'TRANSPORT'),
+        ])}
+        token={TOKEN}
+        today={TODAY}
+      />,
+    );
+    fireEvent.click(screen.getByRole('radio', { name: 'Resumen' }));
+    openMonth('noviembre 2026');
+    return screen.getByRole('dialog', { name: 'noviembre 2026' });
+  }
+
+  it('shows the hint before any tap, in a polite live region', () => {
+    const dialog = openNovember();
+    expect(readout(dialog)).toHaveAttribute('aria-live', 'polite');
+    expect(readout(dialog)).toHaveTextContent(es.pieHint);
+  });
+
+  it('names the category, amount and share of a tapped slice and outlines it', () => {
+    const dialog = openNovember();
+    fireEvent.click(slice(dialog, 1));
+    expect(ws(readout(dialog).textContent ?? '')).toBe(text('Transporte', 4000, 10000));
+    expect(slice(dialog, 1)).toHaveClass('stroke-gray-900');
+    expect(slice(dialog, 1)).toHaveAttribute('stroke-width', '2');
+    expect(slice(dialog, 0)).toHaveClass('stroke-surface');
+    expect(slice(dialog, 0)).toHaveAttribute('stroke-width', '1');
+  });
+
+  it('shows the same readout when a slice is hovered', () => {
+    const dialog = openNovember();
+    fireEvent.mouseEnter(slice(dialog, 0));
+    expect(ws(readout(dialog).textContent ?? '')).toBe(text('Compras', 6000, 10000));
+  });
+
+  it('resets the readout when the sheet steps to another month', () => {
+    const dialog = openNovember();
+    fireEvent.click(slice(dialog, 0));
+    fireEvent.click(prev());
+    expect(readout(screen.getByRole('dialog', { name: 'octubre 2026' }))).toHaveTextContent(
+      es.pieHint,
+    );
   });
 });
