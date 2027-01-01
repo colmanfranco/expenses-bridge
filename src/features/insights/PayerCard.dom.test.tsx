@@ -258,3 +258,60 @@ describe('Pagado por trend per month (D-12)', () => {
     }
   });
 });
+
+describe('Pagado por trend with three payers (WR-02)', () => {
+  const rectBox = (rect: SVGRectElement) => {
+    const y = Number(rect.getAttribute('y'));
+    return { top: y, bottom: y + Number(rect.getAttribute('height')) };
+  };
+  const monthRects = (container: HTMLElement, month: string) => [
+    ...container.querySelectorAll<SVGRectElement>(`rect[data-payer-month="${month}"]`),
+  ];
+
+  it('keeps the two-payer bars at 10 px', () => {
+    const { container } = render(
+      page(
+        inline([
+          entry('a', '-10.00', 'mem-a', 'GROCERIES', '2026-11-02'),
+          entry('b', '-20.00', 'mem-b', 'GROCERIES', '2026-11-03'),
+        ]),
+      ),
+    );
+    const rects = monthRects(container, '2026-11');
+    expect(rects).toHaveLength(2);
+    for (const rect of rects) expect(rect.getAttribute('height')).toBe('10');
+  });
+
+  it('sizes the bars to fit the month band, keeping the gap and not overlapping the next month', () => {
+    const { container } = render(
+      page(
+        inline([
+          entry('a', '-10.00', 'mem-a', 'GROCERIES', '2026-11-02'),
+          entry('b', '-20.00', 'mem-b', 'GROCERIES', '2026-11-03'),
+          entry('c', '-30.00', 'ghost', 'GROCERIES', '2026-11-04'),
+          entry('d', '-10.00', 'mem-a', 'GROCERIES', '2026-12-02'),
+          entry('e', '-20.00', 'mem-b', 'GROCERIES', '2026-12-03'),
+          entry('f', '-30.00', 'ghost', 'GROCERIES', '2026-12-04'),
+        ]),
+      ),
+    );
+    const november = monthRects(container, '2026-11');
+    const december = monthRects(container, '2026-12');
+    expect(november).toHaveLength(3);
+    expect(december).toHaveLength(3);
+    for (const rect of [...november, ...december]) {
+      expect(Number(rect.getAttribute('height'))).toBeLessThan(10);
+    }
+    const nov = november.map(rectBox).sort((a, b) => a.top - b.top);
+    const dec = december.map(rectBox).sort((a, b) => a.top - b.top);
+    // Bars inside a cluster keep a visible gap instead of being squeezed against each other.
+    for (const cluster of [nov, dec]) {
+      for (let i = 1; i < cluster.length; i += 1) {
+        expect((cluster[i]?.top ?? 0) - (cluster[i - 1]?.bottom ?? 0)).toBeGreaterThanOrEqual(1);
+      }
+    }
+    const novBottom = Math.max(...nov.map((box) => box.bottom));
+    const decTop = Math.min(...dec.map((box) => box.top));
+    expect(novBottom).toBeLessThanOrEqual(decTop);
+  });
+});

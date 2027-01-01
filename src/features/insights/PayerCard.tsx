@@ -19,6 +19,14 @@ const swatchClass = (index: 0 | 1 | null) =>
   index === null ? 'bg-gray-500' : SWATCH_CLASSES[index];
 const fillClass = (index: 0 | 1 | null) => (index === null ? 'fill-gray-500' : FILL_CLASSES[index]);
 
+// A month band in the 336 px chart leaves about 22 px for its grouped bars. Two payers keep the
+// original 10 px bars (2 * 10 + 2 gap = 22); more payers shrink the bars so a cluster never spills
+// into the neighbouring month (WR-02).
+const BAR_GAP = 2;
+const CLUSTER_HEIGHT = 22;
+const payerBarSize = (count: number) =>
+  Math.max(2, Math.min(10, Math.floor((CLUSTER_HEIGHT - BAR_GAP * (count - 1)) / count)));
+
 type Segment = { x?: number; y?: number; width?: number; height?: number };
 
 // One <rect> per payer per month. A zero-width bar draws nothing. `payer` is the position of the
@@ -145,7 +153,7 @@ export function PayerCard({
               height={336}
               data={rows}
               accessibilityLayer={false}
-              barGap={2}
+              barGap={BAR_GAP}
               margin={{ top: 0, right: 16, bottom: 0, left: 0 }}
             >
               <CartesianGrid horizontal={false} stroke="var(--color-gray-200)" />
@@ -169,7 +177,7 @@ export function PayerCard({
                 <Bar
                   key={payerName}
                   dataKey={`p${index}`}
-                  barSize={10}
+                  barSize={payerBarSize(payers.length)}
                   isAnimationActive={false}
                   shape={(props) => {
                     const slot = slots[props.index];
