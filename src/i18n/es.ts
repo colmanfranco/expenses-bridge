@@ -233,8 +233,6 @@ export const es = {
     `Pagado por mes: ${names.join(' y ')}, de ${first} a ${last}`,
   categoryRowLabel: (label: string, amount: string, share: string) =>
     `${label}: ${amount}, ${share}. Ver gastos`,
-  monthlyChartLabel: (n: number, first: string, last: string, total: string) =>
-    `Gasto por mes: ${n === 1 ? '1 mes' : `${n} meses`}, de ${first} a ${last}, ${total}`,
   periodBetween: (a: string, b: string) => `del ${a} al ${b}`,
   periodSince: (a: string) => `desde ${a}`,
   periodUntil: (b: string) => `hasta ${b}`,
@@ -269,17 +267,17 @@ export const es = {
   naNeedTwoMonths: 'hacen falta 2 meses completos',
   naPreviousZero: 'sin gasto el mes anterior',
   naNoPriorYear: 'sin datos del año anterior',
-  // Month sheet and monthly chart (Phase 3, D-10)
-  monthPick: 'Desglose de un mes',
-  monthPickPrompt: 'Elegir mes',
+  // Month sheet and monthly chart (Phase 3, D-10; year chart in 03.1)
+  monthBarLabel: (month: string, amount: string, running: boolean) =>
+    `${month}: ${amount}${running ? ', en curso' : ''}`,
+  yearChartLabel: (year: number, compare: number | null) =>
+    compare === null
+      ? `Gasto por mes de ${year}`
+      : `Gasto por mes de ${year} comparado con ${compare}`,
   runningSuffix: ' (en curso)',
   seeExpenses: 'Ver gastos',
   seeExpensesOf: (month: string) => `Ver gastos de ${month}`,
   prevMonth: 'Mes anterior',
   nextMonth: 'Mes siguiente',
   monthEmpty: 'Sin gastos este mes.',
-  tooltipRunning: ' · en curso',
-  legendLabel: 'Categorías visibles',
-  hiddenCategories: (n: number) => (n === 1 ? '1 categoría oculta' : `${n} categorías ocultas`),
-  showAll: 'Mostrar todas',
 };

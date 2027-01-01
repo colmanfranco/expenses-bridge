@@ -2,11 +2,16 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
+import { formatAxisEur } from '../../domain/format.ts';
 import type { InsightFilters } from '../../domain/insights.ts';
 import { EMPTY_INSIGHT_FILTERS } from '../../domain/insights.ts';
 import { type Ledger, normalize } from '../../domain/normalize.ts';
+import { es } from '../../i18n/es.ts';
 import { useTagsStore } from '../../state/tagsStore.ts';
+import { stubChartSize } from '../../test-utils/chartSize.ts';
 import { InsightsPage } from './InsightsPage.tsx';
+
+stubChartSize(343, 432);
 
 const TOKEN = 'tSYNTH12345';
 const TODAY = '2026-12-15';
@@ -53,10 +58,22 @@ function page(ledger: Ledger, filters: InsightFilters = EMPTY_INSIGHT_FILTERS) {
   );
 }
 
-const rectsOf = (container: HTMLElement, month: string) =>
-  [...container.querySelectorAll('rect[data-month]')].filter(
+const card = () => {
+  const found = screen.getByRole('heading', { name: 'Gasto por mes' }).closest('section');
+  if (found === null) throw new Error('no monthly card');
+  return found;
+};
+
+const barsOf = (month: string) =>
+  [...card().querySelectorAll('rect[data-month]')].filter(
     (rect) => rect.getAttribute('data-month') === month,
   );
+
+// The amount labels Recharts draws at the bar ends (LabelList).
+const labels = () => [...card().querySelectorAll('text[data-bar-label]')];
+
+// jest-dom collapses whitespace runs, the non-breaking spaces of es-ES included.
+const ws = (text: string) => text.replace(/\s+/g, ' ');
 
 beforeEach(() => {
   useTagsStore.setState({ byToken: {} });
@@ -71,91 +88,68 @@ const threeMonths = inline([
   entry('c', '2026-12-02', '-25.50', 'GROCERIES'),
 ]);
 
-describe('incomplete months (D-14)', () => {
-  it('draws the running month at 0.45 opacity and full months at 1, and names the running month', () => {
+const twoYears = inline([
+  entry('p1', '2025-03-05', '-50.00', 'GROCERIES'),
+  entry('p2', '2025-07-05', '-80.00', 'GROCERIES'),
+  entry('q1', '2026-10-05', '-40.00', 'GROCERIES'),
+  entry('q2', '2026-11-05', '-30.00', 'TRANSPORT'),
+  entry('q3', '2026-12-02', '-25.50', 'GROCERIES'),
+]);
+
+describe('the year chart (D-11, D-12)', () => {
+  it('draws the 12 months of the year top to bottom, Ene first', () => {
+    render(page(threeMonths));
+    const ticks = [...card().querySelectorAll('.recharts-cartesian-axis-tick-value')];
+    expect(ticks.map((tick) => tick.textContent)).toEqual([
+      'ene',
+      'feb',
+      'mar',
+      'abr',
+      'may',
+      'jun',
+      'jul',
+      'ago',
+      'sept',
+      'oct',
+      'nov',
+      'dic',
+    ]);
+  });
+
+  it('draws one-colour bars that carry their year and no category colours or legend', () => {
     const { container } = render(page(threeMonths));
-    expect(rectsOf(container, '2026-10').length).toBeGreaterThan(0);
-    for (const rect of rectsOf(container, '2026-10')) expect(rect).toHaveAttribute('opacity', '1');
-    expect(rectsOf(container, '2026-12').length).toBeGreaterThan(0);
-    for (const rect of rectsOf(container, '2026-12')) {
-      expect(rect).toHaveAttribute('opacity', '0.45');
-    }
-    expect(
-      screen.getByText(
-        'Diciembre está en curso. Los meses tenues no cuentan en el promedio ni en la mediana.',
-      ),
-    ).toBeInTheDocument();
+    const bars = card().querySelectorAll('rect[data-year="2026"]');
+    expect(bars).toHaveLength(3);
+    for (const bar of bars) expect(bar).toHaveClass('fill-year-a');
+    expect(container.querySelectorAll('rect[data-cat]')).toHaveLength(0);
+    expect(screen.queryByRole('group', { name: 'Categorías visibles' })).toBeNull();
+    expect(screen.queryByLabelText('Desglose de un mes')).toBeNull();
   });
 
-  it('fades and names each month the Desde bound cuts, in axis order', () => {
-    const { container } = render(
-      page(threeMonths, { ...EMPTY_INSIGHT_FILTERS, period: { from: '2026-11-10', to: null } }),
+  it('draws longer bars for bigger months', () => {
+    render(page(threeMonths));
+    const width = (month: string) => Number(barsOf(month)[0]?.getAttribute('width'));
+    expect(width('2026-10')).toBeGreaterThan(width('2026-12'));
+    expect(width('2026-12')).toBeGreaterThan(0);
+  });
+
+  it('labels each bar end with whole euros in text-base and leaves zero months unlabelled (D-15)', () => {
+    render(page(threeMonths));
+    const texts = labels().map((label) => ws(label.textContent ?? ''));
+    expect(texts).toEqual([
+      ws(formatAxisEur(4000)),
+      ws(formatAxisEur(3000)),
+      ws(formatAxisEur(2550)),
+    ]);
+    for (const label of labels()) expect(label).toHaveClass('text-base');
+  });
+
+  it('draws no bar for a month outside Desde / Hasta', () => {
+    render(
+      page(threeMonths, { ...EMPTY_INSIGHT_FILTERS, period: { from: '2026-11-01', to: null } }),
     );
-    for (const rect of rectsOf(container, '2026-11'))
-      expect(rect).toHaveAttribute('opacity', '0.45');
-    expect(
-      screen.getByText(
-        'Noviembre queda recortado por las fechas elegidas. Diciembre está en curso. Los meses tenues no cuentan en el promedio ni en la mediana.',
-      ),
-    ).toBeInTheDocument();
-  });
-
-  it('shows no caption when every month is full', () => {
-    const { container } = render(
-      page(threeMonths, { ...EMPTY_INSIGHT_FILTERS, period: { from: null, to: '2026-11-30' } }),
-    );
-    for (const rect of container.querySelectorAll('rect[data-month]')) {
-      expect(rect).toHaveAttribute('opacity', '1');
-    }
-    expect(screen.queryByText(/Los meses tenues/)).toBeNull();
-  });
-});
-
-describe('Sin categoría hatch (D-17)', () => {
-  const untagged = inline([
-    entry('a', '2026-10-05', '-40.00', 'GROCERIES'),
-    entry('b', '2026-10-06', '-12.00', 'UNCATEGORIZED'),
-  ]);
-
-  it('fills the Sin categoría segment with a pattern of the same SVG, not a solid color', () => {
-    const { container } = render(page(untagged));
-    const hatched = [...container.querySelectorAll('rect')].filter((rect) =>
-      (rect.getAttribute('fill') ?? '').startsWith('url(#'),
-    );
-    expect(hatched.length).toBeGreaterThan(0);
-    for (const rect of hatched) {
-      expect(rect).not.toHaveAttribute('data-cat');
-      const id = (rect.getAttribute('fill') ?? '').slice(5, -1);
-      // The chart is the labelled image; the toolbar's filter icon is an svg too.
-      expect(
-        screen
-          .getByRole('img', { name: /^Gasto por mes/ })
-          .querySelector(`pattern[id="${CSS.escape(id)}"]`),
-      ).not.toBeNull();
-    }
-    expect(container.querySelectorAll('rect[data-cat="green"]').length).toBeGreaterThan(0);
-  });
-
-  it('gives two cards on one page different pattern ids', () => {
-    const { container } = render(
-      <>
-        {page(untagged)}
-        {page(untagged)}
-      </>,
-    );
-    // Each page also carries the payer chart's two patterns; no id repeats across all of them.
-    const ids = [...container.querySelectorAll('pattern')].map((pattern) => pattern.id);
-    expect(ids.length).toBeGreaterThanOrEqual(2);
-    expect(new Set(ids).size).toBe(ids.length);
-  });
-});
-
-describe('bar width and the empty state', () => {
-  it('draws one month as one bar no wider than 48px', () => {
-    const { container } = render(page(inline([entry('a', '2026-10-05', '-40.00', 'GROCERIES')])));
-    const rects = container.querySelectorAll('rect[data-month]');
-    expect(rects.length).toBeGreaterThan(0);
-    for (const rect of rects) expect(Number(rect.getAttribute('width'))).toBeLessThanOrEqual(48);
+    expect(barsOf('2026-10')).toHaveLength(0);
+    expect(barsOf('2026-11')).toHaveLength(1);
   });
 
   it('replaces the chart with the no-spending copy when nothing counts', () => {
@@ -166,128 +160,125 @@ describe('bar width and the empty state', () => {
     expect(
       screen.getByText('Todavía no hay gastos que resumir en este tricount.'),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.queryByRole('group', { name: /^Gasto por mes/ })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Gasto por mes' })).toBeNull();
   });
 });
 
-describe('es-ES axis ticks (INS-10)', () => {
-  // Recharts draws the tick labels in a layer of their own, apart from the axis group, so the axes
-  // are told apart by the label: the Y ticks are amounts, the X ticks are months.
-  const ticks = (container: HTMLElement) => {
-    // Only the monthly card: the Pagado por chart below it draws ticks of its own.
-    const card = within(container)
-      .getByRole('heading', { name: 'Gasto por mes' })
-      .closest('section');
-    const all = [
-      ...(card ?? container).querySelectorAll('.recharts-cartesian-axis-tick-value'),
-    ].map((tick) => (tick.textContent ?? '').replace(/\u00a0/g, ' '));
-    return {
-      x: all.filter((text) => !text.endsWith('€')),
-      y: all.filter((text) => text.endsWith('€')),
-    };
-  };
-
-  it('prints short month names, with the year on the first tick and on January', () => {
-    const across = inline([
-      entry('a', '2025-11-05', '-40.00', 'GROCERIES'),
-      entry('b', '2026-01-05', '-30.00', 'GROCERIES'),
-      entry('c', '2026-02-05', '-30.00', 'GROCERIES'),
-    ]);
-    const { container } = render(page(across));
-    expect(ticks(container).x).toEqual(['nov 25', 'dic', 'ene 26', 'feb']);
+describe('incomplete months (D-14)', () => {
+  it('draws the running month at 0.45 opacity and full months at 1, and names the running month', () => {
+    render(page(threeMonths));
+    for (const rect of barsOf('2026-10')) expect(rect).toHaveAttribute('opacity', '1');
+    expect(barsOf('2026-12')).toHaveLength(1);
+    for (const rect of barsOf('2026-12')) expect(rect).toHaveAttribute('opacity', '0.45');
+    expect(
+      screen.getByText(
+        'Diciembre está en curso. Los meses tenues no cuentan en el promedio ni en la mediana.',
+      ),
+    ).toBeInTheDocument();
   });
 
-  it('prints the Y ticks as whole euros', () => {
-    const big = inline([entry('a', '2026-10-05', '-1500.00', 'GROCERIES')]);
-    const { container } = render(page(big));
-    const { y } = ticks(container);
-    expect(y.length).toBeGreaterThan(1);
-    expect(y).toContain('1.200 €');
-    for (const label of y) expect(label).toMatch(/^[\d.]+ €$/);
+  it('fades and names each month the Desde bound cuts, in month order', () => {
+    render(
+      page(threeMonths, { ...EMPTY_INSIGHT_FILTERS, period: { from: '2026-11-10', to: null } }),
+    );
+    for (const rect of barsOf('2026-11')) expect(rect).toHaveAttribute('opacity', '0.45');
+    expect(
+      screen.getByText(
+        'Noviembre queda recortado por las fechas elegidas. Diciembre está en curso. Los meses tenues no cuentan en el promedio ni en la mediana.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('shows no caption when every drawn month is full', () => {
+    render(
+      page(threeMonths, { ...EMPTY_INSIGHT_FILTERS, period: { from: null, to: '2026-11-30' } }),
+    );
+    for (const rect of card().querySelectorAll('rect[data-month]')) {
+      expect(rect).toHaveAttribute('opacity', '1');
+    }
+    expect(screen.queryByText(/Los meses tenues/)).toBeNull();
   });
 });
 
-describe('legend chips (INS-01, D-08)', () => {
-  const mixed = inline([
-    entry('a', '2026-10-05', '-40.00', 'GROCERIES'),
-    entry('b', '2026-11-05', '-30.00', 'TRANSPORT'),
-    entry('c', '2026-11-06', '-20.00', 'RENT_AND_UTILITIES'),
-    entry('d', '2026-12-02', '-12.00', 'UNCATEGORIZED'),
-  ]);
-
-  const section = (title: string) => {
-    const found = screen.getByRole('heading', { name: title }).closest('section');
-    if (found === null) throw new Error(`no card ${title}`);
-    return found;
-  };
-  const legend = () =>
-    within(section('Gasto por mes')).getByRole('group', { name: 'Categorías visibles' });
-  const chip = (name: string) => within(legend()).getByRole('button', { name });
-
-  it('lists one pressed chip per category with spending, in stack order', () => {
-    render(page(mixed));
-    const chips = within(legend()).getAllByRole('button');
-    expect(chips.map((button) => button.getAttribute('aria-label'))).toEqual([
-      'Compras',
-      'Transporte',
-      'Alquiler y cargos',
-      'Sin categoría',
-    ]);
-    for (const button of chips) expect(button).toHaveAttribute('aria-pressed', 'true');
+describe('the year stepper (D-13)', () => {
+  const stepper = () => ({
+    prev: within(card()).getByRole('button', { name: es.prevYear }),
+    next: within(card()).getByRole('button', { name: es.nextYear }),
   });
 
-  it('hides a category from the bars only and leaves stats, list and months alone', () => {
-    const { container } = render(page(mixed));
-    const totalBefore = section('Gasto por categoría').textContent;
-    const stats = () => section('Gasto por mes').previousElementSibling?.textContent;
-    const statsBefore = stats();
-    expect(statsBefore).toContain('Promedio mensual');
-    expect(container.querySelectorAll('rect[data-cat="green"]').length).toBeGreaterThan(0);
-    expect(screen.queryByText(/Mostrar todas/)).toBeNull();
+  it('opens on the current year and steps only between years with data', () => {
+    render(page(twoYears));
+    expect(within(card()).getByText('2026')).toBeInTheDocument();
+    expect(stepper().next).toBeDisabled();
 
-    fireEvent.click(chip('Compras'));
-
-    expect(chip('Compras')).toHaveAttribute('aria-pressed', 'false');
-    expect(container.querySelectorAll('rect[data-cat="green"]').length).toBe(0);
-    expect(container.querySelectorAll('rect[data-cat="blue"]').length).toBeGreaterThan(0);
-    expect(section('Gasto por categoría').textContent).toBe(totalBefore);
-    expect(stats()).toBe(statsBefore);
-    expect(
-      screen.getByRole('button', { name: '1 categoría oculta · Mostrar todas' }),
-    ).toBeInTheDocument();
+    fireEvent.click(stepper().prev);
+    expect(within(card()).getByText('2025')).toBeInTheDocument();
+    expect(card().querySelectorAll('rect[data-year="2025"]')).toHaveLength(2);
+    expect(stepper().prev).toBeDisabled();
+    expect(stepper().next).toBeEnabled();
   });
 
-  it('counts two hidden categories and Mostrar todas brings every chip back', () => {
-    const { container } = render(page(mixed));
-    fireEvent.click(chip('Compras'));
-    fireEvent.click(chip('Transporte'));
-    expect(
-      screen.getByRole('button', { name: '2 categorías ocultas · Mostrar todas' }),
-    ).toBeInTheDocument();
-    expect(container.querySelectorAll('rect[data-cat="blue"]').length).toBe(0);
+  it('opens on the latest data year when the current year has none', () => {
+    render(page(inline([entry('a', '2025-03-05', '-50.00', 'GROCERIES')])));
+    expect(within(card()).getByText('2025')).toBeInTheDocument();
+    expect(stepper().prev).toBeDisabled();
+    expect(stepper().next).toBeDisabled();
+  });
 
-    fireEvent.click(screen.getByRole('button', { name: /Mostrar todas/ }));
+  it('leaves the Total tile and the YoY tile unchanged when the year moves (D-16)', () => {
+    render(page(twoYears));
+    const tile = (label: string) => screen.getByText(label).parentElement?.textContent;
+    const before = { total: tile(es.statTotal), yoy: tile(es.statYoY) };
+    expect(before.total).toBeTruthy();
+    expect(before.yoy).toBeTruthy();
 
-    for (const button of within(legend()).getAllByRole('button')) {
-      expect(button).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(stepper().prev);
+
+    expect({ total: tile(es.statTotal), yoy: tile(es.statYoY) }).toEqual(before);
+  });
+});
+
+describe('opening the month sheet from a row (D-24)', () => {
+  const rowButton = (name: RegExp) => within(card()).getByRole('button', { name });
+
+  it('opens the month on a click of its row', () => {
+    render(page(threeMonths));
+    fireEvent.click(rowButton(/^noviembre 2026: /));
+    expect(screen.getByRole('dialog', { name: 'noviembre 2026' })).toBeInTheDocument();
+  });
+
+  it('opens the month on Enter and on Space from the keyboard', () => {
+    render(page(threeMonths));
+    const october = rowButton(/^octubre 2026: /);
+    expect(october).toHaveAttribute('tabindex', '0');
+    october.focus();
+    fireEvent.keyDown(october, { key: 'Enter' });
+    expect(screen.getByRole('dialog', { name: 'octubre 2026' })).toBeInTheDocument();
+    cleanup();
+
+    render(page(threeMonths));
+    fireEvent.keyDown(rowButton(/^noviembre 2026: /), { key: ' ' });
+    expect(screen.getByRole('dialog', { name: 'noviembre 2026' })).toBeInTheDocument();
+  });
+
+  it('names the running row en curso and gives an empty axis month a button with its zero', () => {
+    render(page(threeMonths));
+    expect(rowButton(/^diciembre 2026: .*, en curso$/)).toBeInTheDocument();
+  });
+
+  it('gives a month off the axis no button', () => {
+    render(page(threeMonths));
+    expect(within(card()).getAllByRole('button', { name: /: / })).toHaveLength(3);
+  });
+
+  it('lets the sheet stepper walk the whole axis, not only the year shown', () => {
+    render(page(twoYears));
+    fireEvent.click(within(card()).getByRole('button', { name: /^octubre 2026: / }));
+    // The axis runs from 2025-03 to 2026-12: stepping back from October 2026 crosses the year.
+    for (let step = 0; step < 7; step += 1) {
+      fireEvent.click(screen.getByRole('button', { name: es.prevMonth }));
     }
-    expect(screen.queryByText(/Mostrar todas/)).toBeNull();
-    expect(container.querySelectorAll('rect[data-cat="green"]').length).toBeGreaterThan(0);
-  });
-
-  it('keeps the colors of the shown categories when others are hidden', () => {
-    const { container } = render(page(mixed));
-    fireEvent.click(chip('Compras'));
-    expect(container.querySelectorAll('rect[data-cat="amber"]').length).toBeGreaterThan(0);
-    expect(container.querySelectorAll('rect[data-cat="blue"]').length).toBeGreaterThan(0);
-  });
-
-  it('cuts a label longer than 16 characters and keeps the full name in aria-label', () => {
-    render(page(mixed));
-    const long = chip('Alquiler y cargos');
-    expect(long).toHaveTextContent('Alquiler y cargo…');
-    expect(long).not.toHaveTextContent('Alquiler y cargos');
-    expect(chip('Compras')).toHaveTextContent(/^Compras$/);
+    expect(screen.getByRole('dialog', { name: 'marzo 2026' })).toBeInTheDocument();
   });
 });

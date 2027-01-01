@@ -180,7 +180,8 @@ describe('Pagado por trend per month (D-12)', () => {
     const monthly = screen.getByRole('heading', { name: es.monthlyTitle }).closest('section');
     const monthlyIds = [...(monthly?.querySelectorAll('pattern') ?? [])].map((p) => p.id);
     const payerIds = [...card().querySelectorAll('pattern')].map((p) => p.id);
-    expect(monthlyIds).toHaveLength(1);
+    // The year chart of Gasto por mes is one solid colour and draws no pattern.
+    expect(monthlyIds).toHaveLength(0);
     expect(payerIds.length).toBeGreaterThan(0);
     const second = payerRects(container).find((rect) => rect.getAttribute('data-payer') === '1');
     const used = /^url\(#(.+)\)$/.exec(second?.getAttribute('fill') ?? '')?.[1];

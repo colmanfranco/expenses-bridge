@@ -21,6 +21,7 @@ import {
   topNames,
   yearOverYear,
 } from '../../domain/insights.ts';
+import { dataYears, defaultYear } from '../../domain/list.ts';
 import type { Ledger } from '../../domain/normalize.ts';
 import { es } from '../../i18n/es.ts';
 import { ChevronRightIcon } from '../../ui/icons.tsx';
@@ -84,6 +85,18 @@ export function InsightsPage({
   // The amount ladder of the whole loaded tricount (D-07), not of the filtered rows.
   const stops = useMemo(() => expenseStops(rows), [rows]);
   const hasSpending = useMemo(() => countedRows(rows, EMPTY_INSIGHT_FILTERS).length > 0, [rows]);
+  // The year view of Gasto por mes (D-05, D-13): plain view state next to the applied filters, never
+  // persisted and never part of them. The years offered do not follow the filters, so the stepper
+  // does not jump; a chosen year that is no longer offered falls back at render, with no effect.
+  const years = useMemo(() => dataYears(countedRows(rows, EMPTY_INSIGHT_FILTERS)), [rows]);
+  const [chosenYear, setChosenYear] = useState<number | null>(null);
+  const year =
+    chosenYear !== null && years.includes(chosenYear) ? chosenYear : defaultYear(years, today);
+  const [chosenCompare, setChosenCompare] = useState<number | null>(null);
+  const compareYear =
+    chosenCompare !== null && chosenCompare !== year && years.includes(chosenCompare)
+      ? chosenCompare
+      : null;
 
   if (!hasSpending) return <p className="text-gray-600">{es.nothingToSummarize}</p>;
 
@@ -165,7 +178,12 @@ export function InsightsPage({
           )}
           <MonthlyCard
             months={months}
-            order={order}
+            year={year}
+            years={years}
+            compareYear={compareYear}
+            onYear={setChosenYear}
+            onCompare={setChosenCompare}
+            today={today}
             custom={custom}
             onMonthDrill={(month) => onDrill(monthDrill(filters, month))}
           />

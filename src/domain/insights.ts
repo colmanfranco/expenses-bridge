@@ -138,6 +138,19 @@ function monthStatus(
   return (from !== null && from > firstDay) || (to !== null && to < lastDay) ? 'cut' : 'full';
 }
 
+export type YearSlot = { month: string; bucket: MonthBucket | null };
+
+// The 12 months of `year`, January first, each with the bucket of the axis when the axis has it. A
+// month off the axis (before the first spending, after the last, or outside Desde / Hasta) has no
+// bucket and reads as an empty row.
+export function yearSlots(months: readonly MonthBucket[], year: number): YearSlot[] {
+  const byMonth = new Map(months.map((bucket) => [bucket.month, bucket]));
+  return Array.from({ length: 12 }, (_, index) => {
+    const month = Temporal.PlainYearMonth.from({ year, month: index + 1 }).toString();
+    return { month, bucket: byMonth.get(month) ?? null };
+  });
+}
+
 // Category totals of a counted row set, largest first, ties by category id ascending (code-unit
 // order) so the stack order is the same on every device.
 export function categoryTotals(

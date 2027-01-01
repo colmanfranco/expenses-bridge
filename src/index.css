@@ -81,6 +81,9 @@
   --color-accent: #000000;
   --color-on-accent: #ffffff;
   --color-danger: #b91c1c;
+  /* Year colours of Gasto por mes (D-26). year-a is a neutral slate: 5.43:1 on #ffffff, nearest
+     category colour cyan at CIE76 dE 17.9, farther than the light palette's own closest pair (12.6). */
+  --color-year-a: #5b6b82;
 }
 
 /* Sheets slide up on open and down on close; centred dialogs and the backdrop fade. Used only under
@@ -140,6 +143,9 @@ body {
     --color-accent: #f3f4f6;
     --color-on-accent: #111827;
     --color-danger: #dc2626;
+    /* 6.78:1 on #111827, 5.61:1 on #1f2937; nearest dark category shade charcoal at dE 12.3, above
+       the dark palette's closest pair (9.95). */
+    --color-year-a: #93a1b7;
     --color-gray-50: #1f2937;
     --color-gray-100: #1f2937;
     --color-gray-200: #374151;

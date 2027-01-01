@@ -6,8 +6,11 @@ import { amountStops } from '../../domain/amount.ts';
 import { formatAxisEur, formatEur } from '../../domain/format.ts';
 import { type Ledger, normalize } from '../../domain/normalize.ts';
 import { useTagsStore } from '../../state/tagsStore.ts';
+import { stubChartSize } from '../../test-utils/chartSize.ts';
 import { installTricountApi, renderApp } from '../../test-utils/tricountApi.tsx';
 import { Shell } from './Shell.tsx';
+
+stubChartSize(343, 432);
 
 const TOKEN = 'tSYNTH12345';
 const TODAY = '2026-12-15';
@@ -51,7 +54,7 @@ afterEach(() => {
 });
 
 describe('Gastos | Resumen tabs (tracer: INS-01, D-03)', () => {
-  it('opens on Gastos and draws one bar per month, the empty month included, on Resumen', () => {
+  it('opens on Gastos and draws the year chart on Resumen', () => {
     const scrollTo = vi.spyOn(window, 'scrollTo');
     const ledger = inline([
       entry('a1', '2026-10-05', '-40.00', 'GROCERIES'),
@@ -65,11 +68,9 @@ describe('Gastos | Resumen tabs (tracer: INS-01, D-03)', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Resumen' }));
     expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
     expect(screen.getByRole('heading', { name: 'Gasto por mes' })).toBeInTheDocument();
-    // 2026-11 has no spending and still sits on the axis.
-    const chart = screen.getByRole('img', {
-      name: /^Gasto por mes: 3 meses, de octubre 2026 a diciembre 2026, /,
-    });
-    expect(chart.querySelectorAll('rect[data-cat]').length).toBeGreaterThan(0);
+    // The year chart draws the 12 months of 2026; November has no spending and no bar.
+    const chart = screen.getByRole('group', { name: 'Gasto por mes de 2026' });
+    expect(chart.querySelectorAll('rect[data-year="2026"]').length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole('radio', { name: 'Gastos' }));
     expect(screen.queryByRole('heading', { name: 'Gasto por mes' })).toBeNull();
