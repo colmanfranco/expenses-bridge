@@ -126,7 +126,13 @@ export function formatShare(value: number | null): string {
   return sharePercent.format(value);
 }
 
-// Compile-only stub for the RED commit (replaced in GREEN).
-export function formatWholeEuros(_minor: number): string {
-  return '';
+// Whole euros with grouping and no symbol ('1.500'), for the amount range parts of a summary line;
+// the caller adds ' €'. Grouping is forced for the same reason as formatAxisEur.
+const wholeEuros = new Intl.NumberFormat('es-ES', {
+  maximumFractionDigits: 0,
+  useGrouping: 'always',
+});
+
+export function formatWholeEuros(minor: number): string {
+  return wholeEuros.format(minor / 100);
 }

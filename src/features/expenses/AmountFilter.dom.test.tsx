@@ -159,9 +159,7 @@ describe('amount in the summary and the one-amount ledger (D-04, D-07)', () => {
     const user = userEvent.setup();
     renderAll();
     const dialog = await openFilters(user);
-    fireEvent.change(within(dialog).getByLabelText('Categoría'), {
-      target: { value: 'UNCATEGORIZED' },
-    });
+    await user.selectOptions(within(dialog).getByLabelText('Categoría'), 'Sin categoría');
     fireEvent.change(within(dialog).getByLabelText('Desde'), { target: { value: '2026-12-01' } });
     fireEvent.change(within(dialog).getByLabelText('Hasta'), { target: { value: '2026-12-31' } });
     fireEvent.change(within(dialog).getByRole('slider', { name: 'Importe mínimo' }), {

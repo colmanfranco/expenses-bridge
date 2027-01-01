@@ -6,7 +6,7 @@ import {
   UNCATEGORIZED_ID,
 } from '../../domain/categories.ts';
 import type { Filters } from '../../domain/filter.ts';
-import { numericDay } from '../../domain/format.ts';
+import { formatWholeEuros, numericDay } from '../../domain/format.ts';
 import { es } from '../../i18n/es.ts';
 import { AmountRangeField } from '../../ui/AmountRangeField.tsx';
 import { DateRangeFields } from '../../ui/DateRangeFields.tsx';
@@ -19,7 +19,7 @@ const SELECT_CLASS =
 // The fields the sheet edits as a draft until Aplicar; the Gastos search is live and not part of it.
 export type SheetValues = Pick<Filters, 'categoryId' | 'period' | 'amount'>;
 
-// What the applied sheet filters are, in words: category, then period. Empty when none is set. The
+// What the applied sheet filters are, in words: category, period, then amount. Empty when none is set. The
 // caller adds its own parts (the Gastos search) after these.
 export function filterParts(values: SheetValues, custom: readonly Category[]): string[] {
   const parts: string[] = [];
@@ -34,6 +34,11 @@ export function filterParts(values: SheetValues, custom: readonly Category[]): s
   if (from !== null && to !== null) parts.push(es.periodBetween(numericDay(from), numericDay(to)));
   else if (from !== null) parts.push(es.periodSince(numericDay(from)));
   else if (to !== null) parts.push(es.periodUntil(numericDay(to)));
+  const { min, max } = values.amount;
+  if (min !== null && max !== null) {
+    parts.push(es.amountBetween(formatWholeEuros(min), formatWholeEuros(max)));
+  } else if (min !== null) parts.push(es.amountSince(formatWholeEuros(min)));
+  else if (max !== null) parts.push(es.amountUntil(formatWholeEuros(max)));
   return parts;
 }
 

@@ -21,7 +21,7 @@
 ### Expenses tab
 
 - [x] **EXP-01**: User sees the list of expenses with date, name, amount, who paid, category and a badge for income/transfer entries
-- [x] **EXP-02**: User can search by name and filter by category (including "Sin categoría")~~, payer~~ and period — Payer filter dropped 2026-12-31 by user decision (quick 261231-rlg); the payer still shows on every row
+- [x] **EXP-02**: User can search by name and filter by category (including "Sin categoría"), period and amount range~~, payer~~ from a bottom filter sheet — Payer filter dropped 2026-12-31 by user decision (quick 261231-rlg); the payer still shows on every row; amount range and filter sheet added in Phase 03.1 (D-01, D-06)
 - [x] **EXP-03**: User can sort by date ~~or amount~~ — Sort by amount dropped 2026-12-31 by user decision (quick 261231-qjx); the list is always newest first
 - [x] **EXP-04**: ~~User can switch to a group-by-name view (sorted by total, untagged first) for fast tagging~~ — Dropped 2026-12-30 by user decision (quick 261230-olv)
 - [ ] **EXP-05**: ~~User can mark a single expense "excluir de los gráficos"; excluded expenses are left out of insights with a visible count~~ — Deferred 2026-12-31 by user decision (Phase 3 D-01); revisit once the insights have been used
@@ -105,7 +105,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DATA-09 | Phase 1 | Complete |
 | DATA-10 | Phase 1 | Complete |
 | EXP-01 | Phase 2 | Complete |
-| EXP-02 | Phase 2 | Complete |
+| EXP-02 | Phase 2, revised in 03.1 | Complete |
 | EXP-03 | Phase 1 | Complete |
 | EXP-04 | Phase 2 | Dropped (quick 261230-olv) |
 | EXP-05 | Phase 3 | Deferred (D-01) |
@@ -144,4 +144,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-12-29*
-*Last updated: 2026-12-30 after Phase 02.1 planning*
+*Last updated: 2027-01-01 after Phase 03.1 execution*
