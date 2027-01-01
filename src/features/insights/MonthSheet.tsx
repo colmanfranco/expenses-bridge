@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { Pie, PieChart, Sector } from 'recharts';
 import { type Category, categoryById, UNCATEGORIZED_ID } from '../../domain/categories.ts';
 import { formatEur, formatShare, monthLabel, monthName } from '../../domain/format.ts';
@@ -25,50 +25,71 @@ const HATCH_STYLE = {
 // keyboard and screen-reader path.
 function MonthPie({
   rows,
+  total,
   custom,
 }: {
   rows: readonly (readonly [string, number])[];
+  total: number;
   custom: readonly Category[];
 }) {
   const hatchId = useId();
+  // The slice whose readout shows. The parent keys this component by month, so stepping resets it.
+  const [active, setActive] = useState<number | null>(null);
+  const activeRow = active === null ? undefined : rows[active];
+  const activeCategory =
+    activeRow === undefined || activeRow[0] === UNCATEGORIZED_ID
+      ? null
+      : categoryById(activeRow[0], custom);
   return (
-    <div aria-hidden="true" className="mx-auto mt-3 size-40">
-      <PieChart width={160} height={160} accessibilityLayer={false}>
-        <HatchPattern id={hatchId} stripeClassName="stroke-gray-500" />
-        <Pie
-          data={rows.map(([, amount]) => ({ value: amount }))}
-          dataKey="value"
-          cx="50%"
-          cy="50%"
-          innerRadius={0}
-          outerRadius={76}
-          startAngle={90}
-          endAngle={-270}
-          isAnimationActive={false}
-          shape={(props) => {
-            const [categoryId] = rows[props.index] ?? [UNCATEGORIZED_ID];
-            const category =
-              categoryId === UNCATEGORIZED_ID ? null : categoryById(categoryId, custom);
-            return category === null ? (
-              <Sector
-                {...props}
-                data-slice={props.index}
-                fill={`url(#${hatchId})`}
-                className="stroke-surface"
-                strokeWidth={1}
-              />
-            ) : (
-              <Sector
-                {...props}
-                data-slice={props.index}
-                data-cat={category.color}
-                className="fill-(--cat-chart) stroke-surface"
-                strokeWidth={1}
-              />
-            );
-          }}
-        />
-      </PieChart>
+    <div className="mt-3">
+      <div aria-hidden="true" className="mx-auto size-40">
+        <PieChart width={160} height={160} accessibilityLayer={false}>
+          <HatchPattern id={hatchId} stripeClassName="stroke-gray-500" />
+          <Pie
+            data={rows.map(([, amount]) => ({ value: amount }))}
+            dataKey="value"
+            cx="50%"
+            cy="50%"
+            innerRadius={0}
+            outerRadius={76}
+            startAngle={90}
+            endAngle={-270}
+            isAnimationActive={false}
+            shape={(props) => {
+              const [categoryId] = rows[props.index] ?? [UNCATEGORIZED_ID];
+              const category =
+                categoryId === UNCATEGORIZED_ID ? null : categoryById(categoryId, custom);
+              const isActive = props.index === active;
+              // The shape's own index, never a chart-level one, which goes stale on touch. The pie
+              // is aria-hidden and the list below is the keyboard path, so the handlers add no
+              // keyboard access of their own.
+              return (
+                <Sector
+                  {...props}
+                  data-slice={props.index}
+                  data-cat={category?.color}
+                  fill={category === null ? `url(#${hatchId})` : undefined}
+                  className={`${category === null ? '' : 'fill-(--cat-chart) '}${isActive ? 'stroke-gray-900' : 'stroke-surface'}`}
+                  strokeWidth={isActive ? 2 : 1}
+                  onClick={() => setActive(props.index)}
+                  onMouseEnter={() => setActive(props.index)}
+                />
+              );
+            }}
+          />
+        </PieChart>
+      </div>
+      <p aria-live="polite" className="mt-2 min-h-5 text-center text-sm">
+        {activeRow === undefined ? (
+          <span className="text-gray-600">{es.pieHint}</span>
+        ) : (
+          es.sliceReadout(
+            activeCategory?.label ?? es.uncategorized,
+            formatEur(activeRow[1]),
+            formatShare(share(activeRow[1], total)),
+          )
+        )}
+      </p>
     </div>
   );
 }
@@ -153,7 +174,9 @@ export function MonthSheet({
       </div>
       {note !== null && <p className="mt-2 text-sm text-gray-600">{note}</p>}
       {rows.length === 0 && <p className="mt-3 text-sm text-gray-600">{es.monthEmpty}</p>}
-      {rows.length > 0 && <MonthPie key={month} rows={rows} custom={custom} />}
+      {rows.length > 0 && (
+        <MonthPie key={month} rows={rows} total={bucket.totalMinor} custom={custom} />
+      )}
       <ul className="mt-3 space-y-2">
         {rows.map(([categoryId, amount]) => {
           const category =

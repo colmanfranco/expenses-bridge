@@ -284,4 +284,6 @@ export const es = {
   prevMonth: 'Mes anterior',
   nextMonth: 'Mes siguiente',
   monthEmpty: 'Sin gastos este mes.',
+  sliceReadout: (label: string, amount: string, share: string) => `${label} · ${amount} · ${share}`,
+  pieHint: 'Toca una porción para ver su importe y su porcentaje.',
 };
