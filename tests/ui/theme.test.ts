@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { PALETTE_IDS, type PaletteId } from '../../src/domain/categories.ts';
+import { THEME_KEY } from '../../src/storage/theme.ts';
 
 // Pins the light and dark theme tokens of src/index.css against the UI-SPEC (Color, "Dark mode
 // mechanism" and "Chart colors" tables, D-16, D-17). jsdom does not evaluate media queries, so the
@@ -128,5 +129,60 @@ describe('theme tokens', () => {
   it('has a dark shade only for real palette ids', () => {
     const ids = [...darkMedia.matchAll(/\[data-cat="([a-z]+)"\]/g)].map((match) => match[1]);
     expect(ids.sort()).toEqual([...PALETTE_IDS].sort());
+  });
+});
+
+// D-22: the header button forces a mode with data-theme on <html>. The forced-dark rules repeat the
+// media block's tokens, so these tests fail when the two copies drift apart.
+const FORCED_DARK = ':root[data-theme="dark"]';
+const forcedDarkRoot = declarations(block(css, `${FORCED_DARK} {`));
+
+describe('forced theme (data-theme)', () => {
+  it('keeps the forced dark tokens equal to the media block tokens', () => {
+    expect(Object.keys(forcedDarkRoot).length).toBeGreaterThan(20);
+    expect(forcedDarkRoot).toEqual(darkRoot);
+  });
+
+  it.each(PALETTE_IDS)('gives forced dark palette id %s the media block shade', (id) => {
+    const forced = css.match(
+      new RegExp(`:root\\[data-theme="dark"\\] \\[data-cat="${id}"\\]\\s*\\{([^}]*)\\}`),
+    );
+    expect(forced, `no forced dark [data-cat="${id}"] rule`).not.toBeNull();
+    expect(declarations(forced?.[1] ?? '')['--cat-chart']).toBe(DARK_CHART[id]);
+  });
+
+  it('forces color-scheme light and dark', () => {
+    expect(css).toMatch(/:root\[data-theme="light"\]\s*\{\s*color-scheme:\s*light;/);
+    expect(css).toMatch(/:root\[data-theme="dark"\]\s*\{\s*color-scheme:\s*dark;/);
+  });
+
+  it('lets a forced Claro beat a dark system: the media tokens skip data-theme="light"', () => {
+    expect(darkMedia).toContain(':root:not([data-theme="light"]) {');
+    expect(darkMedia).not.toMatch(/^\s*:root\s*\{/m);
+  });
+
+  it('reads the same key in the inline script as the app stores', () => {
+    expect(THEME_KEY).toBe('eb:theme');
+    expect(html).toContain(`localStorage.getItem('${THEME_KEY}')`);
+  });
+
+  it('runs a classic inline script in head before the module script, accepting only light and dark', () => {
+    const head = html.slice(html.indexOf('<head>'), html.indexOf('</head>'));
+    const script = head.match(/<script>([\s\S]*?)<\/script>/);
+    expect(script, 'no classic inline script in head').not.toBeNull();
+    const body = script?.[1] ?? '';
+    expect(html.indexOf('<script>')).toBeLessThan(html.indexOf('type="module"'));
+    expect(body).toContain('try');
+    expect(body).toMatch(/===\s*'light'/);
+    expect(body).toMatch(/===\s*'dark'/);
+    expect(body).toContain('dataset.theme');
+  });
+
+  it('declares the dark custom variant after the forced dark rules and the first dark media block', () => {
+    const variant = css.indexOf('@custom-variant dark');
+    expect(variant).toBeGreaterThan(css.lastIndexOf(`${FORCED_DARK} [data-cat=`));
+    expect(variant).toBeGreaterThan(css.indexOf('@media (prefers-color-scheme: dark)'));
+    expect(css).toContain('[data-theme=dark]');
+    expect(css).toContain(':root:not([data-theme=light])');
   });
 });
