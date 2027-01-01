@@ -184,6 +184,7 @@ describe('activeFilterCount', () => {
     expect(activeFilterCount(withQuery('cafe'))).toBe(0);
     expect(
       activeFilterCount({
+        ...EMPTY_FILTERS,
         query: 'x',
         categoryId: 'none',
         period: { from: '2026-01-01', to: '2026-12-31' },

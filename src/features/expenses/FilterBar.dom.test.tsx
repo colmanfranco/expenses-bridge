@@ -411,6 +411,7 @@ describe('draft filters and Aplicar (quick 261231-scp, D-03, D-04)', () => {
       query: 'alq',
       categoryId: 'GROCERIES',
       period: { from: '2026-11-01', to: null },
+      amount: { min: null, max: null },
     });
     expect(screen.queryByLabelText('Categoría')).toBeNull();
   });

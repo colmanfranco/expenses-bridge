@@ -92,7 +92,7 @@ describe('incomplete months (D-14)', () => {
 
   it('fades and names each month the Desde bound cuts, in axis order', () => {
     const { container } = render(
-      page(threeMonths, { categoryId: null, period: { from: '2026-11-10', to: null } }),
+      page(threeMonths, { ...EMPTY_INSIGHT_FILTERS, period: { from: '2026-11-10', to: null } }),
     );
     for (const rect of rectsOf(container, '2026-11'))
       expect(rect).toHaveAttribute('opacity', '0.45');
@@ -105,7 +105,7 @@ describe('incomplete months (D-14)', () => {
 
   it('shows no caption when every month is full', () => {
     const { container } = render(
-      page(threeMonths, { categoryId: null, period: { from: null, to: '2026-11-30' } }),
+      page(threeMonths, { ...EMPTY_INSIGHT_FILTERS, period: { from: null, to: '2026-11-30' } }),
     );
     for (const rect of container.querySelectorAll('rect[data-month]')) {
       expect(rect).toHaveAttribute('opacity', '1');

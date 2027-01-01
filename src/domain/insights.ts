@@ -1,5 +1,5 @@
 import type { CategorizedRow } from './categorize.ts';
-import { type Filters, filterRows, type Period } from './filter.ts';
+import { type AmountRange, EMPTY_AMOUNT, type Filters, filterRows, type Period } from './filter.ts';
 import { displayLabel } from './list.ts';
 
 // Pure aggregation behind Resumen (Phase 3). Every figure of the page comes from one counted row
@@ -7,11 +7,12 @@ import { displayLabel } from './list.ts';
 // Money stays integer cents; dates are 'YYYY-MM-DD' / 'YYYY-MM' text. The module never reads the
 // clock: `today` is injected.
 
-export type InsightFilters = { categoryId: string | null; period: Period };
+export type InsightFilters = { categoryId: string | null; period: Period; amount: AmountRange };
 
 export const EMPTY_INSIGHT_FILTERS: InsightFilters = Object.freeze({
   categoryId: null,
   period: Object.freeze({ from: null, to: null }),
+  amount: EMPTY_AMOUNT,
 });
 
 export const MAX_AXIS_MONTHS = 600; // 50 years
@@ -27,7 +28,7 @@ export type MonthBucket = {
   byPayer: ReadonlyMap<string, number>; // payerName -> cents
 };
 
-// The rows Resumen sums: expenses that count, under the Desde / Hasta / Categoría filters. A filter
+// The rows Resumen sums: expenses that count, under the Desde / Hasta / Categoría / importe filters. A filter
 // with no category keeps income and transfer rows, so the kind and counts checks are mandatory.
 export function countedRows(rows: readonly CategorizedRow[], f: InsightFilters): CategorizedRow[] {
   return filterRows(rows, { query: '', ...f }).filter(
@@ -184,7 +185,7 @@ export function share(part: number, total: number): number | null {
 // Desde / Hasta and an empty search. A new object, so it overwrites whatever Gastos had and never
 // aliases the Resumen state; the caller passes the applied filters, never a draft.
 export function categoryDrill(applied: InsightFilters, categoryId: string): Filters {
-  return { query: '', categoryId, period: applied.period };
+  return { query: '', categoryId, period: applied.period, amount: applied.amount };
 }
 
 // The biggest expenses of a counted row set (INS-08, D-11): by amount, ties newest first, then by id,
@@ -204,7 +205,12 @@ export function biggestExpenses(counted: readonly CategorizedRow[], limit = 10):
 // search plus the applied category and dates. The query is matched as a substring of the normalized
 // name, never as a RegExp, so Gastos may list more rows than the row's own count.
 export function nameDrill(applied: InsightFilters, label: string): Filters {
-  return { query: label, categoryId: applied.categoryId, period: applied.period };
+  return {
+    query: label,
+    categoryId: applied.categoryId,
+    period: applied.period,
+    amount: applied.amount,
+  };
 }
 
 // Names with the most spending in a counted row set (INS-08): rows group by `nameKey` (accents,
@@ -265,6 +271,7 @@ export function monthDrill(applied: InsightFilters, month: string): Filters {
       from: from !== null && from > first ? from : first,
       to: to !== null && to < last ? to : last,
     },
+    amount: applied.amount,
   };
 }
 
@@ -320,10 +327,10 @@ export function monthOverMonth(
 }
 
 // The period's full months against the same calendar months one year earlier, read from the whole
-// ledger under the same category filter and whatever the Desde / Hasta range (D-15). A month counts
-// only when its earlier counterpart is on or after the first month with spending, so a tricount
-// younger than a year compares what it can. Nothing comparable, or an earlier total of 0 (D-18), is
-// `noPriorYear`.
+// ledger under the same category and amount filters and whatever the Desde / Hasta range (D-15, D-10).
+// A month counts only when its earlier counterpart is on or after the first month with spending, so a
+// tricount younger than a year compares what it can. Nothing comparable, or an earlier total of 0
+// (D-18), is `noPriorYear`.
 export function yearOverYear(
   all: readonly CategorizedRow[],
   f: InsightFilters,
@@ -352,9 +359,11 @@ export function yearOverYear(
     .toPlainDate({ day: 1 })
     .toString();
   const earlier = new Map(
-    buildMonths(all, { categoryId: f.categoryId, period: EMPTY_INSIGHT_FILTERS.period }, after).map(
-      (bucket) => [bucket.month, bucket.totalMinor] as const,
-    ),
+    buildMonths(
+      all,
+      { categoryId: f.categoryId, period: EMPTY_INSIGHT_FILTERS.period, amount: f.amount },
+      after,
+    ).map((bucket) => [bucket.month, bucket.totalMinor] as const),
   );
 
   let periodTotal = 0;

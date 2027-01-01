@@ -157,7 +157,9 @@ describe('Año anterior', () => {
       entry('c', '2026-09-05', '-150.00'),
       entry('d', '2026-10-05', '-150.00'),
     ]);
-    render(page(ledger, { categoryId: null, period: { from: '2026-09-01', to: '2026-10-31' } }));
+    render(
+      page(ledger, { ...EMPTY_INSIGHT_FILTERS, period: { from: '2026-09-01', to: '2026-10-31' } }),
+    );
     expect(tile('Año anterior').getByText('+50 %')).toBeInTheDocument();
     expect(tile('Año anterior').getByText('vs mismo periodo 2025')).toBeInTheDocument();
   });
@@ -171,7 +173,9 @@ describe('Año anterior', () => {
         entry(`n-${month}`, `${month}-05`, '-150.00'),
       ),
     ]);
-    render(page(ledger, { categoryId: null, period: { from: '2025-11-01', to: '2026-02-28' } }));
+    render(
+      page(ledger, { ...EMPTY_INSIGHT_FILTERS, period: { from: '2025-11-01', to: '2026-02-28' } }),
+    );
     expect(tile('Año anterior').getByText('+50 %')).toBeInTheDocument();
     expect(tile('Año anterior').getByText('vs nov 24–feb 25')).toBeInTheDocument();
   });
@@ -185,7 +189,9 @@ describe('Año anterior', () => {
         entry(`n-${month}`, `${month}-05`, '-150.00'),
       ),
     ]);
-    render(page(ledger, { categoryId: null, period: { from: '2026-08-01', to: '2026-11-30' } }));
+    render(
+      page(ledger, { ...EMPTY_INSIGHT_FILTERS, period: { from: '2026-08-01', to: '2026-11-30' } }),
+    );
     expect(tile('Año anterior').getByText('+50 %')).toBeInTheDocument();
     expect(
       tile('Año anterior').getByText('vs mismo periodo 2025 · solo 3 meses comparables'),

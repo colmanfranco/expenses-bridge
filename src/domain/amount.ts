@@ -1,7 +1,5 @@
 import type { CategorizedRow } from './categorize.ts';
-
-// Integer cents, inclusive, null = open end (declared here until filter.ts owns the type).
-type AmountRange = { min: number | null; max: number | null };
+import type { AmountRange } from './filter.ts';
 
 // Upper bound on the stops of one slider: a malformed upstream amount cannot build a huge array (T-03.1-02).
 export const MAX_STOPS = 200;

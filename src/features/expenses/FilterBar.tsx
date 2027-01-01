@@ -77,7 +77,11 @@ export function FilterBar({
       </div>
       {open && (
         <FilterSheet
-          values={{ categoryId: filters.categoryId, period: filters.period }}
+          values={{
+            categoryId: filters.categoryId,
+            period: filters.period,
+            amount: filters.amount,
+          }}
           custom={custom}
           showPeriod={showPeriod}
           onApply={(values) => {

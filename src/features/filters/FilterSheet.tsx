@@ -16,7 +16,7 @@ const SELECT_CLASS =
   'min-h-11 w-full rounded border border-gray-500 bg-surface px-3 text-base hover:border-gray-900';
 
 // The fields the sheet edits as a draft until Aplicar; the Gastos search is live and not part of it.
-export type SheetValues = Pick<Filters, 'categoryId' | 'period'>;
+export type SheetValues = Pick<Filters, 'categoryId' | 'period' | 'amount'>;
 
 // What the applied sheet filters are, in words: category, then period. Empty when none is set. The
 // caller adds its own parts (the Gastos search) after these.
