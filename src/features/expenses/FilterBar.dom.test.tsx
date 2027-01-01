@@ -150,31 +150,32 @@ describe('search and summary (EXP-02)', () => {
   });
 });
 
-describe('filter panel (EXP-02)', () => {
-  it('is collapsed by default, opens from the Filtros button and lays out in one column then two', async () => {
+const sheet = () => screen.getByRole('dialog', { name: 'Filtros' });
+const openSheet = (user: ReturnType<typeof userEvent.setup>, name: string | RegExp = /^Filtros/) =>
+  user.click(screen.getByRole('button', { name }));
+const apply = (user: ReturnType<typeof userEvent.setup>) =>
+  user.click(within(sheet()).getByRole('button', { name: 'Aplicar' }));
+
+describe('filter sheet (EXP-02)', () => {
+  it('is closed by default, opens from the Filtros button beside the search and lays out the fields', async () => {
     const user = userEvent.setup();
     renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
     const button = screen.getByRole('button', { name: 'Filtros' });
-    expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(button).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(screen.queryByRole('dialog', { name: 'Filtros' })).toBeNull();
     expect(screen.queryByLabelText('Categoría')).toBeNull();
 
     await user.click(button);
-    expect(button).toHaveAttribute('aria-expanded', 'true');
-    const panel = document.getElementById(button.getAttribute('aria-controls') as string);
-    expect(panel).toHaveClass('grid', 'sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]');
     expect(button.parentElement).toContainElement(
       screen.getByRole('searchbox', { name: 'Buscar por nombre' }),
     );
-    expect(within(panel as HTMLElement).getByLabelText('Categoría')).toBeInTheDocument();
-    expect(within(panel as HTMLElement).queryByLabelText('Pagó')).toBeNull();
-    const period = within(panel as HTMLElement).getByRole('group', { name: 'Período' });
-    expect(within(period).getByLabelText('Desde')).toBeInTheDocument();
-    expect(within(period).getByLabelText('Hasta')).toBeInTheDocument();
-    expect(period.querySelectorAll('label')).toHaveLength(2);
+    const dialog = sheet();
+    expect(within(dialog).getByLabelText('Categoría')).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText('Pagó')).toBeNull();
     for (const name of ['Desde', 'Hasta']) {
-      const input = within(period).getByLabelText(name);
+      const input = within(dialog).getByLabelText(name);
       expect(input).toHaveAttribute('type', 'date');
-      const caption = within(period).getByText(name);
+      const caption = within(dialog).getByText(name);
       expect(caption).toHaveClass('text-sm');
       const box = caption.closest('label');
       expect(box).toContainElement(input);
@@ -182,10 +183,23 @@ describe('filter panel (EXP-02)', () => {
     }
   });
 
+  it('shows no visible Categoría or Período label while the select keeps its accessible name (D-02)', async () => {
+    const user = userEvent.setup();
+    renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
+    await openSheet(user);
+    const dialog = sheet();
+    const categoryLabel = within(dialog).getByText('Categoría', { selector: 'label' });
+    expect(categoryLabel).toHaveClass('sr-only');
+    expect(within(dialog).queryByText('Período')).toBeNull();
+    expect(within(dialog).getByLabelText('Categoría').tagName).toBe('SELECT');
+    expect(within(dialog).getByText('Desde')).toBeInTheDocument();
+    expect(within(dialog).getByText('Hasta')).toBeInTheDocument();
+  });
+
   it('lists the category options in order, and the period as two empty date inputs', async () => {
     const user = userEvent.setup();
     renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
-    await user.click(screen.getByRole('button', { name: 'Filtros' }));
+    await openSheet(user);
     const labels = (name: string) =>
       within(screen.getByLabelText(name))
         .getAllByRole('option')
@@ -206,9 +220,9 @@ describe('filter panel (EXP-02)', () => {
     const user = userEvent.setup();
     renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
     const all = screen.getAllByRole('listitem').length;
-    await user.click(screen.getByRole('button', { name: 'Filtros' }));
+    await openSheet(user, 'Filtros');
     await user.selectOptions(screen.getByLabelText('Categoría'), 'GROCERIES');
-    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
+    await apply(user);
 
     expect(screen.getByRole('button', { name: 'Filtros (1)' })).toBeInTheDocument();
     expect(screen.getByText(/^\d+ movimientos? · /)).toBeInTheDocument();
@@ -217,37 +231,37 @@ describe('filter panel (EXP-02)', () => {
     await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
     expect(screen.getByRole('button', { name: 'Filtros' })).toBeInTheDocument();
     expect(screen.getAllByRole('listitem')).toHaveLength(all);
-    await user.click(screen.getByRole('button', { name: 'Filtros' }));
+    await openSheet(user, 'Filtros');
     expect(screen.getByLabelText('Categoría')).toHaveValue('');
   });
 
   it('filters by period and by category', async () => {
     const user = userEvent.setup();
     renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
-    await user.click(screen.getByRole('button', { name: 'Filtros' }));
+    await openSheet(user, 'Filtros');
     fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-11-01' } });
     fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2026-11-30' } });
-    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
+    await apply(user);
     const items = screen.getAllByRole('listitem');
     expect(items).toHaveLength(1);
     expect(within(items[0] as HTMLElement).getAllByText('Supermercado')[0]).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Filtros (1)' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Filtros (1)' }));
+    await openSheet(user, 'Filtros (1)');
     fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '' } });
     fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '' } });
-    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
+    await apply(user);
     expect(screen.getAllByRole('listitem').length).toBeGreaterThan(1);
     expect(screen.getByRole('button', { name: 'Filtros' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Filtros' }));
+    await openSheet(user, 'Filtros');
     await user.selectOptions(screen.getByLabelText('Categoría'), 'GROCERIES');
-    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
+    await apply(user);
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Filtros (1)' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Filtros (1)' }));
+    await openSheet(user, 'Filtros (1)');
     await user.selectOptions(screen.getByLabelText('Categoría'), 'Sin categoría');
-    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
+    await apply(user);
     for (const item of screen.getAllByRole('listitem')) {
       expect(item.textContent).not.toContain('Nómina compartida');
       expect(item.textContent).not.toContain('Liquidación');
@@ -259,12 +273,12 @@ describe('period range and search row (quick 261231-qjx)', () => {
   it('shows the empty state when Desde is after Hasta and constrains each input by the other', async () => {
     const user = userEvent.setup();
     renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
-    await user.click(screen.getByRole('button', { name: 'Filtros' }));
+    await openSheet(user, 'Filtros');
     fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-12-01' } });
     fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2026-11-01' } });
     expect(screen.getByLabelText('Hasta')).toHaveAttribute('min', '2026-12-01');
     expect(screen.getByLabelText('Desde')).toHaveAttribute('max', '2026-11-01');
-    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
+    await apply(user);
     expect(screen.getByText('Nada coincide con tu búsqueda')).toBeInTheDocument();
   });
 
@@ -300,7 +314,7 @@ describe('clickable looks (quick 261231-rlg)', () => {
 });
 
 describe('showPeriod={false}', () => {
-  it('leaves the period filter out and lays out in two columns', async () => {
+  it('leaves the period filter out of the sheet', async () => {
     const user = userEvent.setup();
     render(
       <FilterBar
@@ -311,110 +325,73 @@ describe('showPeriod={false}', () => {
         showPeriod={false}
       />,
     );
-    await user.click(screen.getByRole('button', { name: /^Filtros/ }));
+    await openSheet(user);
     expect(screen.getByLabelText('Categoría')).toBeInTheDocument();
     expect(screen.queryByLabelText('Pagó')).toBeNull();
-    expect(screen.queryByRole('group', { name: 'Período' })).toBeNull();
     expect(screen.queryByLabelText('Desde')).toBeNull();
-    const panel = screen.getByLabelText('Categoría').closest('div.grid');
-    expect(panel).toHaveClass('sm:grid-cols-2');
+    expect(screen.queryByLabelText('Hasta')).toBeNull();
   });
 });
 
-describe('draft filters and Aplicar (quick 261231-scp)', () => {
+describe('draft filters and Aplicar (quick 261231-scp, D-03, D-04)', () => {
   const searchbox = () => screen.getByRole('searchbox', { name: 'Buscar por nombre' });
 
-  it('does not change the list before Aplicar, then applies, closes and focuses the toggle', async () => {
+  it('does not change the list before Aplicar, then applies, closes the sheet and summarizes the parts', async () => {
     const user = userEvent.setup();
     renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
     const all = screen.getAllByRole('listitem').length;
-    await user.click(screen.getByRole('button', { name: 'Filtros' }));
+    await openSheet(user, 'Filtros');
     await user.selectOptions(screen.getByLabelText('Categoría'), 'GROCERIES');
     expect(screen.getAllByRole('listitem')).toHaveLength(all);
     expect(screen.getByRole('button', { name: 'Filtros' })).toBeInTheDocument();
     expect(screen.queryByText(/movimientos? · /)).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
+    const submit = within(sheet()).getByRole('button', { name: 'Aplicar' });
+    expect(submit).toHaveAttribute('type', 'submit');
+    expect(submit.closest('form')).toBeNull();
+    expect(submit).toHaveAttribute(
+      'form',
+      within(sheet()).getByLabelText('Categoría').closest('form')?.id,
+    );
+    await user.click(submit);
+    expect(screen.queryByRole('dialog', { name: 'Filtros' })).toBeNull();
     expect(screen.getAllByRole('listitem').length).toBeLessThan(all);
-    const toggle = screen.getByRole('button', { name: 'Filtros (1)' });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByLabelText('Categoría')).toBeNull();
-    expect(toggle).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Filtros (1)' })).toBeInTheDocument();
+    expect(screen.getByText('Compras', { selector: 'p' })).toBeInTheDocument();
   });
 
-  it('discards the draft when the panel is closed with the toggle', async () => {
+  it('discards the draft when the sheet is closed without Aplicar, and reopening shows the applied filters', async () => {
     const user = userEvent.setup();
     renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
     const all = screen.getAllByRole('listitem').length;
-    await user.click(screen.getByRole('button', { name: 'Filtros' }));
+    await openSheet(user, 'Filtros');
     await user.selectOptions(screen.getByLabelText('Categoría'), 'GROCERIES');
     fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-11-01' } });
-    await user.click(screen.getByRole('button', { name: 'Filtros' }));
-    expect(screen.getByRole('button', { name: 'Filtros' })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
+    await user.click(within(sheet()).getByRole('button', { name: 'Cerrar' }));
+    expect(screen.queryByRole('dialog', { name: 'Filtros' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Filtros' })).toBeInTheDocument();
     expect(screen.getAllByRole('listitem')).toHaveLength(all);
 
-    await user.click(screen.getByRole('button', { name: 'Filtros' }));
+    await openSheet(user, 'Filtros');
     expect(screen.getByLabelText('Categoría')).toHaveValue('');
     expect(screen.getByLabelText('Desde')).toHaveValue('');
-  });
-
-  it('seeds a reopened panel from the applied filters', async () => {
-    const user = userEvent.setup();
-    renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
-    await user.click(screen.getByRole('button', { name: 'Filtros' }));
     await user.selectOptions(screen.getByLabelText('Categoría'), 'GROCERIES');
-    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
-    await user.click(screen.getByRole('button', { name: 'Filtros (1)' }));
+    await apply(user);
+    await openSheet(user, 'Filtros (1)');
+    expect(screen.getByLabelText('Categoría')).toHaveValue('GROCERIES');
+    await user.selectOptions(screen.getByLabelText('Categoría'), '');
+    await user.click(within(sheet()).getByRole('button', { name: 'Cerrar' }));
+    await openSheet(user, 'Filtros (1)');
     expect(screen.getByLabelText('Categoría')).toHaveValue('GROCERIES');
   });
 
-  it('does not bring cleared filters back when Limpiar filtros is pressed with the panel open', async () => {
-    const user = userEvent.setup();
-    renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
-    const all = screen.getAllByRole('listitem').length;
-    await user.click(screen.getByRole('button', { name: 'Filtros' }));
-    await user.selectOptions(screen.getByLabelText('Categoría'), 'GROCERIES');
-    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
-    await user.click(screen.getByRole('button', { name: 'Filtros (1)' }));
-    await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
-    expect(screen.getByLabelText('Categoría')).toHaveValue('');
-    expect(screen.getAllByRole('listitem')).toHaveLength(all);
-    expect(screen.getByRole('button', { name: 'Filtros' })).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
-    expect(screen.getAllByRole('listitem')).toHaveLength(all);
-    expect(screen.getByRole('button', { name: 'Filtros' })).toBeInTheDocument();
-  });
-
-  it('does not bring cleared filters back when the empty-state Limpiar filtros is pressed with the panel open', async () => {
-    const user = userEvent.setup();
-    renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
-    await user.click(screen.getByRole('button', { name: 'Filtros' }));
-    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-12-01' } });
-    fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2026-11-01' } });
-    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
-    expect(screen.getByText('Nada coincide con tu búsqueda')).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'Filtros (1)' }));
-    const clear = screen.getAllByRole('button', { name: 'Limpiar filtros' });
-    await user.click(clear[clear.length - 1] as HTMLElement);
-    expect(screen.getByLabelText('Desde')).toHaveValue('');
-    expect(screen.getByLabelText('Hasta')).toHaveValue('');
-    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
-    expect(screen.getAllByRole('listitem').length).toBeGreaterThan(1);
-    expect(screen.getByRole('button', { name: 'Filtros' })).toBeInTheDocument();
-  });
-
-  it('keeps pending panel edits while the search is live and calls onChange once on Aplicar', async () => {
+  it('keeps pending sheet edits while the search is live and calls onChange once on Aplicar', async () => {
     const user = userEvent.setup();
     const spy = vi.fn();
     const { rerender } = render(
       <FilterBar filters={EMPTY_FILTERS} onChange={spy} custom={[]} summary={null} />,
     );
-    await user.click(screen.getByRole('button', { name: 'Filtros' }));
+    await openSheet(user, 'Filtros');
     await user.selectOptions(screen.getByLabelText('Categoría'), 'GROCERIES');
     fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-11-01' } });
     expect(spy).not.toHaveBeenCalled();
@@ -428,7 +405,7 @@ describe('draft filters and Aplicar (quick 261231-scp)', () => {
       />,
     );
     expect(screen.getByLabelText('Categoría')).toHaveValue('GROCERIES');
-    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
+    await apply(user);
     expect(spy).toHaveBeenCalledTimes(1);
     expect(spy).toHaveBeenCalledWith({
       query: 'alq',
@@ -438,21 +415,21 @@ describe('draft filters and Aplicar (quick 261231-scp)', () => {
     expect(screen.queryByLabelText('Categoría')).toBeNull();
   });
 
-  it('filters on every keystroke of the search while panel edits are pending', async () => {
+  it('filters on every keystroke of the search while sheet edits are pending', async () => {
     const user = userEvent.setup();
     renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
-    await user.click(screen.getByRole('button', { name: 'Filtros' }));
+    await openSheet(user, 'Filtros');
     await user.selectOptions(screen.getByLabelText('Categoría'), 'GROCERIES');
     await user.type(searchbox(), 'alq');
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
     expect(screen.getByLabelText('Categoría')).toHaveValue('GROCERIES');
   });
 
-  it('gives Aplicar a full-width primary look with hover, pressed and focus states', async () => {
+  it('puts Aplicar in the sheet footer with a full-width primary look and hover, pressed and focus states', async () => {
     const user = userEvent.setup();
     renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
-    await user.click(screen.getByRole('button', { name: 'Filtros' }));
-    expect(screen.getByRole('button', { name: 'Aplicar' })).toHaveClass(
+    await openSheet(user, 'Filtros');
+    expect(within(sheet()).getByRole('button', { name: 'Aplicar' })).toHaveClass(
       'min-h-11',
       'w-full',
       'bg-accent',
@@ -466,21 +443,23 @@ describe('draft filters and Aplicar (quick 261231-scp)', () => {
 });
 
 describe('filter icon button (quick 261231-scp)', () => {
-  it('is an icon-only 44px button named Filtros, with no badge at zero', () => {
+  it('is an icon-only 44px button named Filtros that opens a dialog, with no badge at zero', () => {
     renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
     const button = screen.getByRole('button', { name: 'Filtros' });
     expect(button.textContent).toBe('');
     expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     expect(button).toHaveClass('min-h-11', 'min-w-11');
+    expect(button).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(button).not.toHaveAttribute('aria-expanded');
   });
 
   it('shows the count in a decorative badge and drops it on Limpiar filtros', async () => {
     const user = userEvent.setup();
     renderAll(<ExpenseList ledger={ledger} token={TOKEN} today={TODAY} />);
-    await user.click(screen.getByRole('button', { name: 'Filtros' }));
+    await openSheet(user, 'Filtros');
     await user.selectOptions(screen.getByLabelText('Categoría'), 'GROCERIES');
     fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-11-01' } });
-    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
+    await apply(user);
     const button = screen.getByRole('button', { name: 'Filtros (2)' });
     const badge = within(button).getByText('2');
     expect(badge).toHaveAttribute('aria-hidden', 'true');

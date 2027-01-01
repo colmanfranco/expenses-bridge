@@ -159,6 +159,7 @@ export const es = {
   clearFilters: 'Limpiar filtros',
   applyFilters: 'Aplicar',
   filtersButton: (n: number) => (n === 0 ? 'Filtros' : `Filtros (${n})`),
+  filtersTitle: 'Filtros',
   filterCategory: 'Categoría',
   filterPeriod: 'Período',
   periodFrom: 'Desde',

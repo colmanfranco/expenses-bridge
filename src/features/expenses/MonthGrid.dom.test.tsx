@@ -169,6 +169,13 @@ describe('month sheet', () => {
     expect(within(dialog).getByLabelText('Categoría')).toBeInTheDocument();
     expect(within(dialog).queryByLabelText('Pagó')).toBeNull();
     expect(within(dialog).queryByLabelText('Desde')).toBeNull();
+    // The filter sheet is a second dialog above the month sheet: close it before using the list.
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Filtros' })).getByRole('button', {
+        name: 'Cerrar',
+      }),
+    );
+    expect(screen.queryByRole('dialog', { name: 'Filtros' })).toBeNull();
 
     await user.type(within(dialog).getByRole('searchbox'), 'ips');
     expect(within(dialog).getAllByRole('listitem')).toHaveLength(1);

@@ -1,62 +1,15 @@
-import { type ReactNode, useId, useRef, useState } from 'react';
-import {
-  allCategories,
-  type Category,
-  categoryById,
-  UNCATEGORIZED_ID,
-} from '../../domain/categories.ts';
+import { useId, useState } from 'react';
+import type { Category } from '../../domain/categories.ts';
 import { activeFilterCount, EMPTY_FILTERS, type Filters } from '../../domain/filter.ts';
-import { numericDay } from '../../domain/format.ts';
 import { es } from '../../i18n/es.ts';
-import { DateRangeFields } from '../../ui/DateRangeFields.tsx';
-import { CloseIcon, FilterIcon, SearchIcon } from '../../ui/icons.tsx';
+import { CloseIcon, SearchIcon } from '../../ui/icons.tsx';
+import { FilterButton, FilterSheet, filterParts } from '../filters/FilterSheet.tsx';
 
-const SELECT_CLASS =
-  'min-h-11 w-full rounded border border-gray-500 bg-surface px-3 text-base hover:border-gray-900';
-
-// The panel fields (Categoría, Período) are a draft until Aplicar; the search is live and not part of it.
-type PanelValues = Pick<Filters, 'categoryId' | 'period'>;
-
-function samePanel(a: PanelValues, b: PanelValues): boolean {
-  return (
-    a.categoryId === b.categoryId && a.period.from === b.period.from && a.period.to === b.period.to
-  );
-}
-
-// What the applied filters are, in words: category, period, search. Empty when none is set.
-function filterParts(filters: Filters, custom: readonly Category[]): string {
-  const parts: string[] = [];
-  if (filters.categoryId !== null) {
-    parts.push(
-      filters.categoryId === UNCATEGORIZED_ID
-        ? es.uncategorized
-        : (categoryById(filters.categoryId, custom)?.label ?? es.uncategorized),
-    );
-  }
-  const { from, to } = filters.period;
-  if (from !== null && to !== null) parts.push(es.periodBetween(numericDay(from), numericDay(to)));
-  else if (from !== null) parts.push(es.periodSince(numericDay(from)));
-  else if (to !== null) parts.push(es.periodUntil(numericDay(to)));
-  if (filters.query.trim() !== '') parts.push(es.searchPart(filters.query.trim()));
-  return parts.join(' · ');
-}
-
-function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) {
-  return (
-    <div className="space-y-1">
-      <label htmlFor={id} className="block text-sm font-semibold">
-        {label}
-      </label>
-      {children}
-    </div>
-  );
-}
-
-// Search row (icon, box, filter icon button with a count badge), filters panel and summary of the movements list (EXP-02,
-// UI-SPEC toolbar). There is no sort control: the list is always newest first (quick 261231-qjx).
+// Search row (icon, box, filter icon button with a count badge) and summary of the movements list
+// (EXP-02, UI-SPEC toolbar). There is no sort control: the list is always newest first (quick 261231-qjx).
 // Filters are plain state of the list, owned by the parent and never persisted (D-07). The search is
-// live; the panel fields are a local draft, seeded when the panel opens, applied by Aplicar and
-// discarded when the panel is closed with the toggle (quick 261231-scp).
+// live; the category and period fields live in the filter sheet (D-01), a draft until Aplicar that
+// closing the sheet discards (D-03).
 export function FilterBar({
   filters,
   onChange,
@@ -74,20 +27,8 @@ export function FilterBar({
   // A one-shot request from the Shell after a drill-down: the summary takes keyboard focus once.
   focusSummary?: { current: boolean };
 }) {
-  // null means the panel is closed. `base` is the applied panel values the draft was last written against.
-  const [draft, setDraft] = useState<{ base: PanelValues; value: PanelValues } | null>(null);
-  const toggleRef = useRef<HTMLButtonElement>(null);
-  const open = draft !== null;
+  const [open, setOpen] = useState(false);
   const count = activeFilterCount(filters);
-  const applied: PanelValues = { categoryId: filters.categoryId, period: filters.period };
-  // When the applied panel filters change while the panel is open (Limpiar filtros, or a deleted
-  // category that now reads as null), the draft restarts from them, so Aplicar cannot bring cleared
-  // values back. The search query is not compared, so typing keeps pending panel edits.
-  const shown = draft !== null && samePanel(draft.base, applied) ? draft.value : applied;
-  // Re-basing on every edit keeps an edit made after an external clear valid.
-  function edit(patch: Partial<PanelValues>) {
-    setDraft({ base: applied, value: { ...shown, ...patch } });
-  }
   // A callback ref, not an effect: focusing a DOM node is the external system, and the node only
   // exists once rendered. It consumes the request, so a later render or tab switch never refocuses.
   const summaryRef = (node: HTMLDivElement | null) => {
@@ -96,10 +37,13 @@ export function FilterBar({
       node.focus();
     }
   };
-  const parts = summary !== null ? filterParts(filters, custom) : '';
+  const query = filters.query.trim();
+  const parts = (
+    summary !== null
+      ? [...filterParts(filters, custom), ...(query !== '' ? [es.searchPart(query)] : [])]
+      : []
+  ).join(' · ');
   const searchId = useId();
-  const panelId = useId();
-  const categoryId = useId();
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2">
@@ -129,67 +73,19 @@ export function FilterBar({
             </button>
           )}
         </div>
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={panelId}
-          ref={toggleRef}
-          aria-label={es.filtersButton(count)}
-          onClick={() => setDraft(open ? null : { base: applied, value: applied })}
-          className="relative flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded border border-gray-300 motion-safe:transition-colors hover:bg-gray-100 active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        >
-          <FilterIcon />
-          {count > 0 && (
-            <span
-              aria-hidden="true"
-              className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-sm leading-none font-semibold text-on-accent"
-            >
-              {count}
-            </span>
-          )}
-        </button>
+        <FilterButton count={count} onClick={() => setOpen(true)} />
       </div>
       {open && (
-        <div
-          id={panelId}
-          className={`grid gap-4 rounded border border-gray-300 bg-gray-50 p-4 ${showPeriod ? 'sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : 'sm:grid-cols-2'}`}
-        >
-          <Field id={categoryId} label={es.filterCategory}>
-            <select
-              id={categoryId}
-              value={shown.categoryId ?? ''}
-              onChange={(event) => edit({ categoryId: event.target.value || null })}
-              className={SELECT_CLASS}
-            >
-              <option value="">{es.allCategories}</option>
-              <option value={UNCATEGORIZED_ID}>{es.uncategorized}</option>
-              {allCategories(custom).map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.label}
-                </option>
-              ))}
-            </select>
-          </Field>
-          {showPeriod && (
-            <fieldset className="min-w-0 space-y-1 border-0 p-0">
-              <legend className="block text-sm font-semibold">{es.filterPeriod}</legend>
-              <div className="grid grid-cols-2 gap-2">
-                <DateRangeFields value={shown.period} onChange={(period) => edit({ period })} />
-              </div>
-            </fieldset>
-          )}
-          <button
-            type="button"
-            onClick={() => {
-              onChange({ ...filters, categoryId: shown.categoryId, period: shown.period });
-              setDraft(null);
-              toggleRef.current?.focus();
-            }}
-            className="min-h-11 w-full cursor-pointer rounded bg-accent px-4 text-sm font-semibold text-on-accent motion-safe:transition-colors hover:bg-gray-700 active:bg-gray-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:col-span-full sm:w-auto sm:justify-self-end"
-          >
-            {es.applyFilters}
-          </button>
-        </div>
+        <FilterSheet
+          values={{ categoryId: filters.categoryId, period: filters.period }}
+          custom={custom}
+          showPeriod={showPeriod}
+          onApply={(values) => {
+            onChange({ ...filters, ...values });
+            setOpen(false);
+          }}
+          onClose={() => setOpen(false)}
+        />
       )}
       {summary !== null && (
         <div
