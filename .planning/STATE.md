@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 04
-current_phase_name: Edit Expenses
-status: planning
-stopped_at: Phase 03 complete, ready to plan Phase 04
-last_updated: "2027-01-01T12:53:53.489Z"
+current_phase: "03.1"
+current_phase_name: Insights refinements
+status: Ready to discuss
+stopped_at: Phase 03.1 context gathered
+last_updated: "2027-01-01T15:27:26.670Z"
 last_activity: 2027-01-01
 last_activity_desc: Phase 03 complete, transitioned to Phase 04
-state_head: ee25a7e437250dd6f7142ed363c94ac21844d0f5
+state_head: 5969902e05d9064f1ab6b64a6a35883f5b14b490
 progress:
-  total_phases: 5
+  total_phases: 6
   completed_phases: 4
-  total_plans: 53
+  total_plans: 60
   completed_plans: 53
-  percent: 80
+  percent: 67
 ---
 
 # Project State
@@ -23,16 +23,16 @@ progress:
 See: .planning/PROJECT.md (updated 2027-01-01)
 
 **Core value:** Paste the Tricount link and immediately see up-to-date, categorized spending — no manual export.
-**Current focus:** Phase 03.1 — Insights refinements (to be inserted), then Phase 04 — Edit Expenses
+**Current focus:** Phase 03.1 — Insights refinements, then Phase 04 — Edit Expenses
 
 ## Current Position
 
-Phase: 04 — Edit Expenses
+Phase: 03.1 (Insights refinements) — READY TO EXECUTE
 Plan: Not started
-Status: Ready to plan
+Status: Ready to discuss
 Last activity: 2027-01-01 — Phase 03 complete, transitioned to Phase 04
 
-Progress: [████████░░] 80%
+Progress: [███████░░░] 67%
 
 ## Performance Metrics
 
@@ -229,6 +229,7 @@ None yet.
 
 - Phase 02.1 inserted after Phase 2: Sync tags to Tricount — write categories back to Tricount so tags match on every device; reverses the read-only proxy decision (URGENT)
 - Phase 4 added: Edit Expenses: edit title, amount and date of an expense from the app; spike first; widens the category-only proxy write path
+- Phase 03.1 inserted after Phase 03: Insights refinements (URGENT)
 
 ## Deferred Items
 
@@ -240,6 +241,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2027-01-01
-Stopped at: Phase 03 complete, ready to plan Phase 04
-Resume file: None
+Last session: 2027-01-01T13:10:10.415Z
+Stopped at: Phase 03.1 context gathered
+Resume file: .planning/phases/03.1-insights-refinements/03.1-CONTEXT.md

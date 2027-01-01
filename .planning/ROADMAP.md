@@ -16,6 +16,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 2: Categorize Expenses** - Tag expenses by name with exceptions, keyword suggestions, custom categories, persistent tags and a tags export/import file (completed 2026-12-31)
 - [x] **Phase 02.1: Sync tags to Tricount** (completed 2026-12-31)
 - [x] **Phase 3: Spending Insights** - Charts by category, month and who paid, with filters, averages, trends and drill-down (completed 2027-01-01)
+- [ ] **Phase 03.1: Insights refinements**
 - [ ] **Phase 4: Edit Expenses**
 
 ## Phase Details
@@ -215,7 +216,7 @@ Plans:
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 2.1 → 3 → 4
+Phases execute in numeric order: 1 → 2 → 2.1 → 3 → 3.1 → 4
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -223,7 +224,46 @@ Phases execute in numeric order: 1 → 2 → 2.1 → 3 → 4
 | 2. Categorize Expenses | 14/14 | Complete    | 2026-12-31 |
 | 2.1. Sync tags to Tricount | 19/19 | Complete    | 2026-12-31 |
 | 3. Spending Insights | 11/11 | Complete    | 2027-01-01 |
+| 3.1. Insights refinements | 0/7 | Not started | - |
 | 4. Edit Expenses | 0/0 | Not started | - |
+
+### Phase 03.1: Insights refinements (INSERTED)
+
+**Goal:** As a member of our shared tricount, I want cleaner filters and simpler, mobile-friendly Resumen charts, so that I can read our spending at a glance and compare years.
+**Source:** User feedback after Phase 03 UAT (2027-01-01), screenshots in the conversation.
+**Scope (from the user, to refine in /gsd-discuss-phase 03.1):**
+  1. Gastos filters: same style as the Resumen filters; drop the "Categoría" and "Período" labels (boxes are self-explanatory); open them in a dialog/popover so they don't push the list down.
+  2. Resumen filters: drop the "Categoría" label.
+  3. New amount filter: a two-handle range slider whose min/max numbers update while dragging; Aplicar shows expenses within the range.
+  4. "Gasto por mes": remove category stacking, colors and legend; replace "Elegir mes" with a year selector showing one year (current by default); horizontal bars (months on the Y axis) for mobile; optionally pick a second year for a YoY comparison (grouped bars, two colors). Tapping a month keeps the month sheet but shows a pie chart of that month's categories (category colors); hover/tap a slice shows amount and percentage.
+  5. "Pagado por": different colors instead of white/hatch; the split bar on top becomes a pie; the per-month chart uses the same orientation as 4.
+  6. Resumen filters move into an icon-only filter button next to the Total tile, like the filter button in Gastos.
+  Candidate: the icon-only light/dark toggle from backlog 999.1.
+**Requirements**: EXP-02, INS-01, INS-03, INS-04, INS-10 (revised)
+**Depends on:** Phase 03
+**Plans:** 7 plans
+
+Plans:
+**Wave 1**
+- [ ] 03.1-01-PLAN.md — Gastos filters in the shared bottom sheet; amount-range ladder and model in the domain (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 03.1-02-PLAN.md — Two-handle amount slider in Gastos, amount in the summary, EXP-02 amended (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 03.1-03-PLAN.md — Resumen filter button next to the Total tile, shared sheet with amount, drill carries the amount, INS-04 amended (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 03.1-04-PLAN.md — Gasto por mes as a horizontal year chart with year stepper and compare year, INS-01 amended (wave 4)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 03.1-05-PLAN.md — Category pie with tap readout in the month sheet (wave 5)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 03.1-06-PLAN.md — Pagado por in two payer colours: pie with legend and horizontal monthly chart, INS-03 amended (wave 6)
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 03.1-07-PLAN.md — Sistema / Claro / Oscuro theme button, UI-SPEC revision, INS-10, backlog 999.1 closed, end-of-phase gate (wave 7)
 
 ### Phase 4: Edit Expenses
 
