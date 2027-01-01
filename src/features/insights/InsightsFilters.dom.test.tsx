@@ -171,8 +171,11 @@ function apply(values: { category?: string; from?: string; to?: string; minIndex
 }
 
 const summaryBlock = () => {
-  const line = screen.getByRole('button', { name: 'Limpiar filtros' }).closest('[aria-live]');
-  if (line === null) throw new Error('no summary line');
+  // The empty state has a Limpiar filtros button of its own; the line's is the first in the page.
+  const line = screen
+    .getAllByRole('button', { name: 'Limpiar filtros' })[0]
+    ?.closest('[aria-live]');
+  if (line === null || line === undefined) throw new Error('no summary line');
   return line;
 };
 

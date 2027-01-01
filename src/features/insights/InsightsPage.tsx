@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { expenseStops } from '../../domain/amount.ts';
-import { categoryById, knownCategoryIds, UNCATEGORIZED_ID } from '../../domain/categories.ts';
+import { knownCategoryIds } from '../../domain/categories.ts';
 import { activeFilterCount, type Filters, summarize } from '../../domain/filter.ts';
-import { formatEur, numericDay } from '../../domain/format.ts';
+import { formatEur } from '../../domain/format.ts';
 import {
   biggestExpenses,
   buildMonths,
@@ -25,7 +25,7 @@ import type { Ledger } from '../../domain/normalize.ts';
 import { es } from '../../i18n/es.ts';
 import { ChevronRightIcon } from '../../ui/icons.tsx';
 import { ReviewHost } from '../expenses/ReviewHost.tsx';
-import { FilterButton, FilterSheet } from '../filters/FilterSheet.tsx';
+import { FilterButton, FilterSheet, filterParts } from '../filters/FilterSheet.tsx';
 import { useCategorized } from '../shell/useCategorized.ts';
 import { CategoryList } from './CategoryList.tsx';
 import { MonthlyCard } from './MonthlyCard.tsx';
@@ -39,13 +39,6 @@ function withKnownCategory(filters: InsightFilters, known: ReadonlySet<string>):
   return filters.categoryId === null || known.has(filters.categoryId)
     ? filters
     : { ...filters, categoryId: null };
-}
-
-function periodText({ from, to }: InsightFilters['period']): string {
-  if (from !== null && to !== null) return es.periodBetween(numericDay(from), numericDay(to));
-  if (from !== null) return es.periodSince(numericDay(from));
-  if (to !== null) return es.periodUntil(numericDay(to));
-  return es.periodAll;
 }
 
 // The Resumen page. It mounts only with a loaded ledger and makes no request of its own (it only
@@ -94,15 +87,8 @@ export function InsightsPage({
 
   if (!hasSpending) return <p className="text-gray-600">{es.nothingToSummarize}</p>;
 
-  const filtering =
-    filters.categoryId !== null || filters.period.from !== null || filters.period.to !== null;
   const { from, to } = filters.period;
-  const category =
-    filters.categoryId === null
-      ? es.categoriesAll
-      : filters.categoryId === UNCATEGORIZED_ID
-        ? es.uncategorized
-        : (categoryById(filters.categoryId, custom)?.label ?? es.categoriesAll);
+  const filterCount = activeFilterCount({ query: '', ...filters });
 
   return (
     <div className="space-y-4">
@@ -115,10 +101,7 @@ export function InsightsPage({
             sub={es.statCount(shown.count)}
           />
         </div>
-        <FilterButton
-          count={activeFilterCount({ query: '', ...filters })}
-          onClick={() => setSheetOpen(true)}
-        />
+        <FilterButton count={filterCount} onClick={() => setSheetOpen(true)} />
       </div>
       {sheetOpen && (
         <FilterSheet
@@ -133,14 +116,20 @@ export function InsightsPage({
           onClose={() => setSheetOpen(false)}
         />
       )}
-      <p
-        aria-live="polite"
-        className={`text-sm wrap-break-word ${filtering ? 'text-gray-900' : 'text-gray-600'}`}
-      >
-        <span className="font-semibold">{es.showing}</span> {periodText(filters.period)}
-        {' · '}
-        {category}
-      </p>
+      {filterCount > 0 && (
+        <div aria-live="polite" className="text-sm text-gray-600">
+          <p className="text-gray-900 wrap-break-word">
+            {filterParts(filters, custom).join(' · ')}
+          </p>
+          <button
+            type="button"
+            onClick={() => onFiltersChange(EMPTY_INSIGHT_FILTERS)}
+            className="min-h-11 -mx-2 cursor-pointer rounded px-2 font-semibold text-accent underline motion-safe:transition-colors hover:bg-gray-100 active:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            {es.clearFilters}
+          </button>
+        </div>
+      )}
       {counted.length === 0 ? (
         <div className="space-y-2 py-6">
           <h2 className="text-base font-semibold">{es.summaryEmptyTitle}</h2>

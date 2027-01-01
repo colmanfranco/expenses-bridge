@@ -57,7 +57,7 @@
 - [x] **INS-01**: User sees monthly spending as stacked bars by category, with a legend toggle to hide categories; empty months show as zero
 - [x] **INS-02**: User sees spending by category as ranked bars with totals and share
 - [x] **INS-03**: User sees spending by who paid ("Pagado por")
-- [x] **INS-04**: User can filter insights by a start and end date (calendar pickers; either may be left empty) and by category — the date range replaced the presets 2026-12-31 by user decision (quick 261231-qjx, D-05)
+- [x] **INS-04**: User can filter insights by a start and end date (calendar pickers; either may be left empty), by category and by an amount range, from a filter button next to the Total — the date range replaced the presets 2026-12-31 by user decision (quick 261231-qjx, D-05); amount range and filter sheet added in Phase 03.1 (D-01, D-06)
 - [x] **INS-05**: User sees the monthly average (full months only) and the median next to it
 - [x] **INS-06**: User sees month-over-month change for the latest full month
 - [x] **INS-07**: User sees a year-over-year comparison of the same months across years
@@ -129,7 +129,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | INS-01 | Phase 3 | Complete |
 | INS-02 | Phase 3 | Complete |
 | INS-03 | Phase 3 | Complete |
-| INS-04 | Phase 3 | Complete |
+| INS-04 | Phase 3, revised in 03.1 | Complete |
 | INS-05 | Phase 3 | Complete |
 | INS-06 | Phase 3 | Complete |
 | INS-07 | Phase 3 | Complete |
