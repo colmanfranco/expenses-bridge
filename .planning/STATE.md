@@ -3,11 +3,11 @@ gsd_state_version: "1.0"
 current_phase: "03.1"
 current_phase_name: Insights refinements
 status: executing
-stopped_at: Completed 03.1-01-PLAN.md
-last_updated: "2027-01-01T15:41:11.983Z"
+stopped_at: Phase 03.1 UI-SPEC approved
+last_updated: "2027-01-01T15:52:59.935Z"
 last_activity: 2027-01-01
 last_activity_desc: Phase 03.1 execution started
-state_head: 4ea1bd71ee119dafd7191aa536924e3d701ad95f
+state_head: 7839b2790d6d9689f3403ec82f360a307f55e806
 progress:
   total_phases: 6
   completed_phases: 4
@@ -244,6 +244,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2027-01-01T15:41:11.761Z
-Stopped at: Completed 03.1-01-PLAN.md
-Resume file: None
+Last session: 2027-01-01T15:52:59.650Z
+Stopped at: Phase 03.1 UI-SPEC approved
+Resume file: .planning/phases/03.1-insights-refinements/03.1-UI-SPEC.md
