@@ -56,7 +56,7 @@
 
 - [x] **INS-01**: User sees monthly spending for a chosen year as horizontal bars, one per month Jan-Dec in one colour with the amount at the bar end, can add a second year to compare, and taps a month for its category breakdown; empty months show as zero — stacked-by-category bars and the legend replaced in Phase 03.1 (D-11, D-12, D-13)
 - [x] **INS-02**: User sees spending by category as ranked bars with totals and share
-- [x] **INS-03**: User sees spending by who paid ("Pagado por")
+- [x] **INS-03**: User sees spending by who paid ("Pagado por") in two fixed payer colors: a pie with a legend of share and amount, and a per-month chart for the year chosen in Gasto por mes — ink / hatch and the split bar replaced in Phase 03.1 (D-19, D-20, D-21)
 - [x] **INS-04**: User can filter insights by a start and end date (calendar pickers; either may be left empty), by category and by an amount range, from a filter button next to the Total — the date range replaced the presets 2026-12-31 by user decision (quick 261231-qjx, D-05); amount range and filter sheet added in Phase 03.1 (D-01, D-06)
 - [x] **INS-05**: User sees the monthly average (full months only) and the median next to it
 - [x] **INS-06**: User sees month-over-month change for the latest full month
@@ -128,7 +128,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | SYNC-07 | Phase 02.1 | Complete |
 | INS-01 | Phase 3, revised in 03.1 | Complete |
 | INS-02 | Phase 3 | Complete |
-| INS-03 | Phase 3 | Complete |
+| INS-03 | Phase 3, revised in 03.1 | Complete |
 | INS-04 | Phase 3, revised in 03.1 | Complete |
 | INS-05 | Phase 3 | Complete |
 | INS-06 | Phase 3 | Complete |

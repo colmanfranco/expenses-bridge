@@ -229,8 +229,8 @@ export const es = {
   showLess: 'Ver menos',
   payerShare: (share: string, amount: string) => `${share} · ${amount}`,
   byMonth: 'Por mes',
-  payerChartLabel: (names: readonly string[], first: string, last: string) =>
-    `Pagado por mes: ${names.join(' y ')}, de ${first} a ${last}`,
+  payerChartLabel: (names: readonly string[], year: number) =>
+    `Pagado por mes en ${year}: ${names.join(' y ')}`,
   categoryRowLabel: (label: string, amount: string, share: string) =>
     `${label}: ${amount}, ${share}. Ver gastos`,
   periodBetween: (a: string, b: string) => `del ${a} al ${b}`,

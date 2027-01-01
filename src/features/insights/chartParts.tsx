@@ -1,18 +1,12 @@
-import { shortMonth } from '../../domain/format.ts';
 import type { MonthStatus } from '../../domain/insights.ts';
 
-// Pieces both Resumen charts (monthly stacked bars, payer trend) draw the same way.
+// Pieces the Resumen charts (monthly year bars, payer year bars, the pies) draw the same way.
 
 // The month name opens a sentence, so its first letter is upper case.
 export const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 // Axis tick text: small and gray, like the rest of the secondary copy.
 export const TICK = { className: 'text-sm', fill: 'var(--color-gray-600)' };
-
-// 'ene' on every tick, with the two-digit year on January and on the first tick of the axis.
-export function monthTickFormatter(month: string, index: number): string {
-  return shortMonth(month, index === 0 || month.endsWith('-01'));
-}
 
 // A month that is running or cut by the Desde / Hasta bounds is drawn faded (D-14).
 const FADED_OPACITY = 0.45;

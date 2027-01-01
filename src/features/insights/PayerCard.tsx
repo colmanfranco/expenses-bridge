@@ -1,8 +1,8 @@
 import { Bar, BarChart, CartesianGrid, Pie, PieChart, Sector, XAxis, YAxis } from 'recharts';
-import { formatAxisEur, formatEur, formatShare, monthLabel } from '../../domain/format.ts';
-import { type MonthBucket, share } from '../../domain/insights.ts';
+import { formatAxisEur, formatEur, formatShare, shortMonth } from '../../domain/format.ts';
+import { type MonthBucket, share, yearSlots } from '../../domain/insights.ts';
 import { es } from '../../i18n/es.ts';
-import { fadeOpacity, monthTickFormatter, TICK } from './chartParts.tsx';
+import { fadeOpacity, TICK } from './chartParts.tsx';
 
 // The first two members of the tricount get two fixed app colours (D-19); any further member and the
 // unknown payer '—' are neutral gray. The class names are literals picked by member index, never
@@ -21,7 +21,7 @@ const fillClass = (index: 0 | 1 | null) => (index === null ? 'fill-gray-500' : F
 
 type Segment = { x?: number; y?: number; width?: number; height?: number };
 
-// One <rect> per payer per month. A zero-height bar draws nothing. `payer` is the position of the
+// One <rect> per payer per month. A zero-width bar draws nothing. `payer` is the position of the
 // payer in the totals (the chart's p0, p1 key); `fill` is its literal class.
 function PayerRect({
   x = 0,
@@ -38,7 +38,7 @@ function PayerRect({
   month: string;
   opacity: number;
 }) {
-  if (height <= 0) return null;
+  if (width <= 0) return null;
   return (
     <rect
       x={x}
@@ -54,8 +54,8 @@ function PayerRect({
 }
 
 // Pagado por (INS-03, D-12, D-19, D-20): a small pie with one legend row per payer (share and amount,
-// largest first), then a small grouped chart of what each paid per month (same axes, zero months and
-// fade as the monthly chart). Payer colours follow the member, not the amount order. Chart data keys
+// largest first), then a horizontal grouped chart of what each paid per month of the year chosen in
+// Gasto por mes (Ene at the top, zero months and fade as the monthly chart, D-21). Payer colours follow the member, not the amount order. Chart data keys
 // are indexes (p0, p1, ...) so a name never becomes a dataKey (T-03-12). The payer totals add up to
 // the filtered Total (D-08), so the share needs no extra prop. Names are untrusted text and only ever
 // render as React text nodes. Rows are not interactive.
@@ -63,13 +63,27 @@ export function PayerCard({
   payers,
   months,
   memberNames,
+  year,
+  today,
 }: {
   payers: readonly { payerName: string; totalMinor: number }[];
   months: readonly MonthBucket[];
   memberNames: readonly string[];
+  year: number;
+  today: string;
 }) {
   const grandTotal = payers.reduce((sum, { totalMinor }) => sum + totalMinor, 0);
   const colours = payers.map(({ payerName }) => payerIndex(payerName, memberNames));
+  const current = today.slice(0, 7);
+  const slots = yearSlots(months, year);
+  // Index keys per payer (T-03-12): a name never becomes a dataKey.
+  const rows = slots.map((slot) => {
+    const row: Record<string, string | number> = { label: shortMonth(slot.month, false) };
+    payers.forEach(({ payerName }, index) => {
+      row[`p${index}`] = slot.bucket?.byPayer.get(payerName) ?? 0;
+    });
+    return row;
+  });
   return (
     <section className="rounded-lg border border-gray-300 bg-surface p-4">
       <h2 className="text-lg leading-tight font-semibold">{es.payerTitle}</h2>
@@ -113,59 +127,70 @@ export function PayerCard({
           ))}
         </ul>
       </div>
-      {months.length > 0 && (
+      {payers.length > 0 && (
         <>
           <h3 className="mt-4 font-semibold">{es.byMonth}</h3>
           <div
             role="img"
             aria-label={es.payerChartLabel(
               payers.map(({ payerName }) => payerName),
-              monthLabel(months[0]?.month ?? ''),
-              monthLabel(months.at(-1)?.month ?? ''),
+              year,
             )}
-            className="mt-2 h-40"
+            className="mt-2 h-84"
           >
             <BarChart
+              layout="vertical"
               responsive
               width="100%"
-              height={160}
-              data={months.map((bucket) => {
-                const point: Record<string, string | number> = { month: bucket.month };
-                payers.forEach(({ payerName }, index) => {
-                  point[`p${index}`] = bucket.byPayer.get(payerName) ?? 0;
-                });
-                return point;
-              })}
+              height={336}
+              data={rows}
               accessibilityLayer={false}
+              barGap={2}
+              margin={{ top: 0, right: 16, bottom: 0, left: 0 }}
             >
-              <CartesianGrid vertical={false} stroke="var(--color-gray-200)" />
+              <CartesianGrid horizontal={false} stroke="var(--color-gray-200)" />
               <XAxis
-                dataKey="month"
-                tickFormatter={monthTickFormatter}
-                tick={TICK}
-                tickLine={false}
-              />
-              <YAxis
-                width={64}
+                type="number"
                 domain={[0, 'auto']}
                 tickFormatter={(value: number) => formatAxisEur(value)}
                 tick={TICK}
+                tickCount={3}
+              />
+              <YAxis
+                type="category"
+                dataKey="label"
+                width={48}
+                interval={0}
+                tick={TICK}
+                tickLine={false}
+                axisLine={false}
               />
               {payers.map(({ payerName }, index) => (
                 <Bar
                   key={payerName}
                   dataKey={`p${index}`}
-                  maxBarSize={24}
+                  barSize={10}
                   isAnimationActive={false}
-                  shape={(props) => (
-                    <PayerRect
-                      {...props}
-                      fill={fillClass(colours[index] ?? null)}
-                      payer={index}
-                      month={months[props.index]?.month ?? ''}
-                      opacity={fadeOpacity(months[props.index]?.status)}
-                    />
-                  )}
+                  shape={(props) => {
+                    const slot = slots[props.index];
+                    return (
+                      <PayerRect
+                        {...props}
+                        fill={fillClass(colours[index] ?? null)}
+                        payer={index}
+                        month={slot?.month ?? ''}
+                        opacity={
+                          slot === undefined
+                            ? 1
+                            : fadeOpacity(
+                                slot.month === current
+                                  ? 'running'
+                                  : (slot.bucket?.status ?? 'full'),
+                              )
+                        }
+                      />
+                    );
+                  }}
                 />
               ))}
             </BarChart>

@@ -172,7 +172,7 @@ describe('Pagado por trend per month (D-12)', () => {
   it('shows the 12 months of the year on the Y axis, Ene at the top, with no compare of its own', () => {
     render(page(ledger));
     const labels = [
-      ...card().querySelectorAll('.recharts-yAxis .recharts-cartesian-axis-tick-value'),
+      ...card().querySelectorAll('.recharts-yAxis-tick-labels .recharts-cartesian-axis-tick-value'),
     ].map((node) => node.textContent);
     expect(labels).toEqual([
       'ene',
@@ -183,7 +183,7 @@ describe('Pagado por trend per month (D-12)', () => {
       'jun',
       'jul',
       'ago',
-      'sep',
+      'sept',
       'oct',
       'nov',
       'dic',
@@ -194,7 +194,7 @@ describe('Pagado por trend per month (D-12)', () => {
   it('prints whole-euro X ticks in text-sm', () => {
     render(page(ledger));
     const ticks = [
-      ...card().querySelectorAll('.recharts-xAxis .recharts-cartesian-axis-tick-value'),
+      ...card().querySelectorAll('.recharts-xAxis-tick-labels .recharts-cartesian-axis-tick-value'),
     ];
     expect(ticks.length).toBeGreaterThan(0);
     for (const tick of ticks) {
