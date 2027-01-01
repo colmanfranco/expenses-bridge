@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 current_phase: "03.1"
 current_phase_name: Insights refinements
 status: executing
-stopped_at: Phase 03.1 UI-SPEC approved
-last_updated: "2027-01-01T15:52:59.935Z"
+stopped_at: Completed 03.1-02-PLAN.md
+last_updated: "2027-01-01T15:59:41.669Z"
 last_activity: 2027-01-01
 last_activity_desc: Phase 03.1 execution started
-state_head: 7839b2790d6d9689f3403ec82f360a307f55e806
+state_head: bca1d33b5ac33f063838dcc4c57b24e316bca44c
 progress:
   total_phases: 6
   completed_phases: 4
   total_plans: 60
-  completed_plans: 54
-  percent: 69
+  completed_plans: 55
+  percent: 71
 ---
 
 # Project State
@@ -28,11 +28,11 @@ See: .planning/PROJECT.md (updated 2027-01-01)
 ## Current Position
 
 Phase: 03.1 (Insights refinements) — EXECUTING
-Plan: 2 of 7
+Plan: 3 of 7
 Status: In progress
 Last activity: 2027-01-01 — Phase 03.1 execution started
 
-Progress: [███████░░░] 69%
+Progress: [███████░░░] 71%
 
 ## Performance Metrics
 
@@ -113,6 +113,7 @@ Progress: [███████░░░] 69%
 | Phase 03 P10 | 20 min | 3 tasks | 8 files |
 | Phase 03 P11 | 2 min | 2 tasks | 8 files |
 | Phase 03.1 P01 | 12 min | 3 tasks | 13 files |
+| Phase 03.1 P02 | 10 min | 2 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -199,6 +200,8 @@ Recent decisions affecting current work:
 - [Phase 03]: 03-11: EXP-05 deferred (D-01), not marked complete; the review confirm flow lives once in ReviewHost shared by Gastos and Resumen
 - [Phase 03.1]: 03.1-01: amountStops keeps exact rounded-out ends (never widened to a ladder stop) and returns [] for non-finite input; slider positions are indexes into the stops array
 - [Phase 03.1]: 03.1-01: FilterSheet draft is useState seeded at mount (parent mounts the sheet only while open), so no effect hook and no re-base logic
+- [Phase 03.1]: AmountRangeField handles the zero-stop and one-stop cases itself (nothing / amount plus note), so callers always pass stops
+- [Phase 03.1]: Amount slider thumb stacking flips at low > last/2 so handles parked at the top stay separable
 
 ### Pending Todos
 
@@ -244,6 +247,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2027-01-01T15:52:59.650Z
-Stopped at: Phase 03.1 UI-SPEC approved
-Resume file: .planning/phases/03.1-insights-refinements/03.1-UI-SPEC.md
+Last session: 2027-01-01T15:59:41.420Z
+Stopped at: Completed 03.1-02-PLAN.md
+Resume file: None
