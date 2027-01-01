@@ -7,6 +7,7 @@ import {
   formatDelta,
   formatEur,
   formatShare,
+  formatWholeEuros,
   monthLabel,
   monthName,
   shortMonth,
@@ -160,6 +161,12 @@ describe('chart axis formats', () => {
     expect(formatAxisEur(150000)).toBe('1.500\u00a0€');
     expect(formatAxisEur(1000000)).toBe('10.000\u00a0€');
     expect(formatAxisEur(0)).toBe('0\u00a0€');
+  });
+
+  it('prints whole euros with grouping and no symbol', () => {
+    expect(formatWholeEuros(2000)).toBe('20');
+    expect(formatWholeEuros(150000)).toBe('1.500');
+    expect(formatWholeEuros(1250000)).toBe('12.500');
   });
 
   it('prints a short month, with a two-digit year when asked', () => {

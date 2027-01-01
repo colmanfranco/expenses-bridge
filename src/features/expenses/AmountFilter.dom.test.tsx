@@ -153,3 +153,41 @@ describe('amount slider in Gastos (D-06..D-09, D-25)', () => {
     );
   });
 });
+
+describe('amount in the summary and the one-amount ledger (D-04, D-07)', () => {
+  it('names the applied range after the category and period parts', async () => {
+    const user = userEvent.setup();
+    renderAll();
+    const dialog = await openFilters(user);
+    fireEvent.change(within(dialog).getByLabelText('Categoría'), {
+      target: { value: 'UNCATEGORIZED' },
+    });
+    fireEvent.change(within(dialog).getByLabelText('Desde'), { target: { value: '2026-12-01' } });
+    fireEvent.change(within(dialog).getByLabelText('Hasta'), { target: { value: '2026-12-31' } });
+    fireEvent.change(within(dialog).getByRole('slider', { name: 'Importe mínimo' }), {
+      target: { value: String(indexOf(2000)) },
+    });
+    fireEvent.change(within(dialog).getByRole('slider', { name: 'Importe máximo' }), {
+      target: { value: String(indexOf(15000)) },
+    });
+    await user.click(within(dialog).getByRole('button', { name: 'Aplicar' }));
+    expect(
+      screen.getByText('Sin categoría · del 01/12/2026 al 31/12/2026 · 20–150 €'),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the amount and a note instead of handles when every expense is the same', async () => {
+    const user = userEvent.setup();
+    const same = inline([
+      entry('a', 'Uno', '2026-12-03 10:00:00.000000', '-12.00'),
+      entry('b', 'Dos', '2026-12-02 10:00:00.000000', '-12.00'),
+    ]);
+    render(<ExpenseList ledger={same} token={TOKEN} today={TODAY} />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Todos' }));
+    const dialog = await openFilters(user);
+    const group = within(dialog).getByRole('group', { name: 'Importe' });
+    expect(group).toHaveTextContent('12 €');
+    expect(group).toHaveTextContent('Todos los gastos tienen el mismo importe.');
+    expect(within(group).queryByRole('slider')).toBeNull();
+  });
+});

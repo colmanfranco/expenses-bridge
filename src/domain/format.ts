@@ -125,3 +125,8 @@ export function formatShare(value: number | null): string {
   if (value > 0 && value < 0.01) return `<${sharePercent.format(0.01)}`;
   return sharePercent.format(value);
 }
+
+// Compile-only stub for the RED commit (replaced in GREEN).
+export function formatWholeEuros(_minor: number): string {
+  return '';
+}
