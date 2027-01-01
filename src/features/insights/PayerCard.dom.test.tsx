@@ -93,15 +93,36 @@ describe('Pagado por rows (INS-03, D-12)', () => {
     expect(printed).toBe(122820);
     expect(screen.getByText(es.statTotal).parentElement).toHaveTextContent(ws('1.228,20 €'));
   });
+});
 
-  it('draws one split segment per payer in ink styles, never a category color', () => {
-    const { container } = render(page(ledger));
-    const segments = container.querySelectorAll('[data-split]');
-    expect(segments).toHaveLength(2);
-    expect(segments[0]).toHaveClass('bg-gray-900');
-    expect((segments[1] as HTMLElement).style.backgroundImage).toContain(
-      'repeating-linear-gradient',
-    );
+describe('payer colours and pie (D-19, D-20)', () => {
+  const swatches = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>('[data-swatch]')];
+
+  it('colours the first member teal and the second orange, even when the second paid more', () => {
+    render(page(inline([entry('a', '-10.00', 'mem-a'), entry('b', '-90.00', 'mem-b')])));
+    const [first, second] = swatches(card());
+    // Largest first: Persona B leads the legend, and keeps the second member's colour.
+    expect(first?.parentElement).toHaveTextContent('Persona B');
+    expect(first).toHaveClass('bg-payer-1');
+    expect(second?.parentElement).toHaveTextContent('Persona A');
+    expect(second).toHaveClass('bg-payer-0');
+  });
+
+  it('reads a payer that is not a member as neutral gray', () => {
+    render(page(inline([entry('a', '-10.00', 'mem-a'), entry('b', '-90.00', 'ghost')])));
+    const [unknown] = swatches(card());
+    expect(unknown?.parentElement).toHaveTextContent('—');
+    expect(unknown).toHaveClass('bg-gray-500');
+  });
+
+  it('draws one pie slice per payer in the same colour as its legend swatch, hidden from AT', () => {
+    render(page(inline([entry('a', '-10.00', 'mem-a'), entry('b', '-90.00', 'mem-b')])));
+    const slices = [...card().querySelectorAll('path[data-payer]')];
+    expect(slices).toHaveLength(2);
+    // Slice 0 is the largest payer (Persona B, second member).
+    expect(slices[0]).toHaveClass('fill-payer-1');
+    expect(slices[1]).toHaveClass('fill-payer-0');
+    expect(slices[0]?.closest('[aria-hidden="true"]')).not.toBeNull();
     expect(card().querySelector('[data-cat]')).toBeNull();
   });
 });
@@ -112,7 +133,7 @@ describe('one payer (zero-one-many)', () => {
       page(inline([entry('a', '-60.00', 'mem-a'), entry('b', '-40.00', 'mem-a')])),
     );
     expect(within(card()).getByRole('listitem')).toHaveTextContent(ws('Persona A100 % · 100,00 €'));
-    expect(container.querySelectorAll('[data-split]')).toHaveLength(1);
+    expect(container.querySelectorAll('path[data-payer]')).toHaveLength(1);
     const categories = screen.getByRole('heading', { name: es.categoryTitle }).closest('section');
     if (categories === null) throw new Error('no category card');
     const rows = within(categories).getAllByRole('button');
@@ -173,19 +194,5 @@ describe('Pagado por trend per month (D-12)', () => {
       const month = rect.getAttribute('data-payer-month');
       expect(rect).toHaveAttribute('opacity', month === '2026-12' ? '0.45' : '1');
     }
-  });
-
-  it('hatches payer 2 with a pattern id the monthly chart does not use', () => {
-    const { container } = render(page(ledger));
-    const monthly = screen.getByRole('heading', { name: es.monthlyTitle }).closest('section');
-    const monthlyIds = [...(monthly?.querySelectorAll('pattern') ?? [])].map((p) => p.id);
-    const payerIds = [...card().querySelectorAll('pattern')].map((p) => p.id);
-    // The year chart of Gasto por mes is one solid colour and draws no pattern.
-    expect(monthlyIds).toHaveLength(0);
-    expect(payerIds.length).toBeGreaterThan(0);
-    const second = payerRects(container).find((rect) => rect.getAttribute('data-payer') === '1');
-    const used = /^url\(#(.+)\)$/.exec(second?.getAttribute('fill') ?? '')?.[1];
-    expect(payerIds).toContain(used);
-    expect(monthlyIds).not.toContain(used);
   });
 });

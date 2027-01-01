@@ -192,7 +192,7 @@ export function InsightsPage({
             custom={custom}
             onPick={(id) => onDrill(categoryDrill(filters, id))}
           />
-          <PayerCard payers={payers} months={months} />
+          <PayerCard payers={payers} months={months} memberNames={ledger.memberNames} />
           <TopMonthsCard
             items={topMonthItems}
             onPick={(month) => onDrill(monthDrill(filters, month))}

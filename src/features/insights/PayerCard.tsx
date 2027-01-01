@@ -1,119 +1,118 @@
-import { useId } from 'react';
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Pie, PieChart, Sector, XAxis, YAxis } from 'recharts';
 import { formatAxisEur, formatEur, formatShare, monthLabel } from '../../domain/format.ts';
 import { type MonthBucket, share } from '../../domain/insights.ts';
 import { es } from '../../i18n/es.ts';
-import { fadeOpacity, HatchPattern, monthTickFormatter, TICK } from './chartParts.tsx';
+import { fadeOpacity, monthTickFormatter, TICK } from './chartParts.tsx';
 
-// Payers are never colors (they cannot clash with the category palette): ink and gray, solid or
-// hatched, by position, then the four repeat (UI-SPEC Chart colors: Payers). The hatch is a module
-// constant, so no data reaches a style string or a class name.
-const hatch = (ink: string) => ({
-  backgroundImage: `repeating-linear-gradient(45deg, ${ink} 0 2px, transparent 2px 6px)`,
-});
-const PAYER_STYLES = [
-  { className: 'bg-gray-900', style: undefined },
-  { className: 'bg-gray-100', style: hatch('var(--color-gray-900)') },
-  { className: 'bg-gray-500', style: undefined },
-  { className: 'bg-gray-100', style: hatch('var(--color-gray-500)') },
-] as const;
+// The first two members of the tricount get two fixed app colours (D-19); any further member and the
+// unknown payer '—' are neutral gray. The class names are literals picked by member index, never
+// built from data (T-03-02), so a name never reaches a class, a key or a style.
+const SWATCH_CLASSES = ['bg-payer-0', 'bg-payer-1'] as const;
+const FILL_CLASSES = ['fill-payer-0', 'fill-payer-1'] as const;
 
-const payerStyle = (index: number) => PAYER_STYLES[index % PAYER_STYLES.length] ?? PAYER_STYLES[0];
+function payerIndex(name: string, memberNames: readonly string[]): 0 | 1 | null {
+  const index = memberNames.indexOf(name);
+  return index === 0 || index === 1 ? index : null;
+}
+
+const swatchClass = (index: 0 | 1 | null) =>
+  index === null ? 'bg-gray-500' : SWATCH_CLASSES[index];
+const fillClass = (index: 0 | 1 | null) => (index === null ? 'fill-gray-500' : FILL_CLASSES[index]);
 
 type Segment = { x?: number; y?: number; width?: number; height?: number };
 
-// One <rect> per payer per month. A zero-height bar draws nothing. `style` is the position of the
-// payer in the styles above (0 solid ink, 1 hatched ink, 2 solid gray, 3 hatched gray); the class
-// names are literals and the fills point at patterns whose ids come from useId().
+// One <rect> per payer per month. A zero-height bar draws nothing. `payer` is the position of the
+// payer in the totals (the chart's p0, p1 key); `fill` is its literal class.
 function PayerRect({
   x = 0,
   y = 0,
   width = 0,
   height = 0,
-  style,
+  fill,
   payer,
   month,
   opacity,
-  inkHatchId,
-  grayHatchId,
 }: Segment & {
-  style: number;
+  fill: string;
   payer: number;
   month: string;
   opacity: number;
-  inkHatchId: string;
-  grayHatchId: string;
 }) {
   if (height <= 0) return null;
-  const common = { x, y, width, height, opacity, 'data-payer': payer, 'data-payer-month': month };
-  switch (style) {
-    case 0:
-      return <rect {...common} className="fill-gray-900" />;
-    case 1:
-      return <rect {...common} fill={`url(#${inkHatchId})`} />;
-    case 2:
-      return <rect {...common} className="fill-gray-500" />;
-    default:
-      return <rect {...common} fill={`url(#${grayHatchId})`} />;
-  }
+  return (
+    <rect
+      x={x}
+      y={y}
+      width={width}
+      height={height}
+      opacity={opacity}
+      data-payer={payer}
+      data-payer-month={month}
+      className={fill}
+    />
+  );
 }
 
-// Pagado por (INS-03, D-12): a split bar and one row per payer with its share and amount, largest
-// first, then a small grouped chart of what each paid per month (same axes, zero months and fade as
-// the monthly chart; the rows are its legend). Chart data keys are indexes (p0, p1, ...) so a name
-// never becomes a dataKey (T-03-12). The payer totals add up to the filtered Total (D-08), so the share needs no extra prop.
-// Names are untrusted text and only ever render as React text nodes. Rows are not interactive.
+// Pagado por (INS-03, D-12, D-19, D-20): a small pie with one legend row per payer (share and amount,
+// largest first), then a small grouped chart of what each paid per month (same axes, zero months and
+// fade as the monthly chart). Payer colours follow the member, not the amount order. Chart data keys
+// are indexes (p0, p1, ...) so a name never becomes a dataKey (T-03-12). The payer totals add up to
+// the filtered Total (D-08), so the share needs no extra prop. Names are untrusted text and only ever
+// render as React text nodes. Rows are not interactive.
 export function PayerCard({
   payers,
   months,
+  memberNames,
 }: {
   payers: readonly { payerName: string; totalMinor: number }[];
   months: readonly MonthBucket[];
+  memberNames: readonly string[];
 }) {
-  // The monthly card has its own pattern; two charts on one page must not share an id.
-  const baseId = useId();
-  const inkHatchId = `${baseId}-ink`;
-  const grayHatchId = `${baseId}-gray`;
   const grandTotal = payers.reduce((sum, { totalMinor }) => sum + totalMinor, 0);
+  const colours = payers.map(({ payerName }) => payerIndex(payerName, memberNames));
   return (
     <section className="rounded-lg border border-gray-300 bg-surface p-4">
       <h2 className="text-lg leading-tight font-semibold">{es.payerTitle}</h2>
-      <div
-        aria-hidden="true"
-        className="mt-3 flex h-4 w-full divide-x divide-surface overflow-hidden rounded-full bg-gray-100"
-      >
-        {payers.map(({ payerName, totalMinor }, index) => {
-          const part = share(totalMinor, grandTotal);
-          const { className, style } = payerStyle(index);
-          return (
-            <span
-              key={payerName}
-              data-split
-              className={`h-full ${className}`}
-              style={{ ...style, width: `${(part ?? 0) * 100}%` }}
+      <div className="mt-3 flex items-center gap-4">
+        <div aria-hidden="true" className="size-28 shrink-0">
+          <PieChart width={112} height={112} accessibilityLayer={false}>
+            <Pie
+              data={payers.map(({ totalMinor }) => ({ value: totalMinor }))}
+              dataKey="value"
+              cx="50%"
+              cy="50%"
+              innerRadius={0}
+              outerRadius={54}
+              startAngle={90}
+              endAngle={-270}
+              isAnimationActive={false}
+              shape={(props) => (
+                <Sector
+                  {...props}
+                  data-payer={props.index}
+                  className={`${fillClass(colours[props.index] ?? null)} stroke-surface`}
+                  strokeWidth={1}
+                />
+              )}
             />
-          );
-        })}
-      </div>
-      <ul className="mt-3 space-y-2">
-        {payers.map(({ payerName, totalMinor }, index) => {
-          const { className, style } = payerStyle(index);
-          return (
+          </PieChart>
+        </div>
+        <ul className="min-w-0 flex-1 space-y-2">
+          {payers.map(({ payerName, totalMinor }, index) => (
             <li key={payerName} className="flex min-h-7 items-center gap-2">
               <span
                 aria-hidden="true"
                 data-swatch
-                className={`size-3 shrink-0 rounded-sm ${className}`}
-                style={style}
+                className={`size-3 shrink-0 rounded-sm ${swatchClass(colours[index] ?? null)}`}
               />
               <span className="min-w-0 flex-1 truncate font-semibold">{payerName}</span>
               <span className="shrink-0 text-sm text-gray-600 tabular-nums">
                 {es.payerShare(formatShare(share(totalMinor, grandTotal)), formatEur(totalMinor))}
               </span>
             </li>
-          );
-        })}
-      </ul>
+          ))}
+        </ul>
+      </div>
       {months.length > 0 && (
         <>
           <h3 className="mt-4 font-semibold">{es.byMonth}</h3>
@@ -139,8 +138,6 @@ export function PayerCard({
               })}
               accessibilityLayer={false}
             >
-              <HatchPattern id={inkHatchId} stripeClassName="stroke-gray-900" />
-              <HatchPattern id={grayHatchId} stripeClassName="stroke-gray-500" />
               <CartesianGrid vertical={false} stroke="var(--color-gray-200)" />
               <XAxis
                 dataKey="month"
@@ -163,12 +160,10 @@ export function PayerCard({
                   shape={(props) => (
                     <PayerRect
                       {...props}
-                      style={index % PAYER_STYLES.length}
+                      fill={fillClass(colours[index] ?? null)}
                       payer={index}
                       month={months[props.index]?.month ?? ''}
                       opacity={fadeOpacity(months[props.index]?.status)}
-                      inkHatchId={inkHatchId}
-                      grayHatchId={grayHatchId}
                     />
                   )}
                 />

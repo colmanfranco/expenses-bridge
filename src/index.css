@@ -87,6 +87,12 @@
   /* year-b (compare year): 3.84:1 on #ffffff, nearest category colour fuchsia at dE 28.7, farther than
      the light palette's closest pair (12.6); dE 54.5 from year-a, 34.8 under deuteranopia simulation. */
   --color-year-b: #9a6bd8;
+  /* Payer colours of Pagado por (D-19, D-26), by member order. payer-0 teal: 3.44:1 on #ffffff, nearest
+     category colour teal at CIE76 dE 15.1; payer-1 orange: 3.45:1, nearest category colour orange at
+     dE 14.3. Both are farther than the light palette's closest pair (12.6); payer-0 vs payer-1 dE
+     102.1 (68.3 under deuteranopia simulation). */
+  --color-payer-0: #0f9b8e;
+  --color-payer-1: #e0661a;
 }
 
 /* Sheets slide up on open and down on close; centred dialogs and the backdrop fade. Used only under
@@ -152,6 +158,10 @@ body {
     /* 6.89:1 on #111827; nearest dark category shade violet at dE 15.7, above the dark palette's
        closest pair (9.95). */
     --color-year-b: #b491e8;
+    /* Payer colours (D-19, D-26): 8.07:1 and 8.09:1 on #111827; nearest dark category shades teal
+       (dE 25.4) and amber (dE 22.6), above the dark palette's closest pair (9.95). */
+    --color-payer-0: #2cc3b2;
+    --color-payer-1: #f49a4c;
     --color-gray-50: #1f2937;
     --color-gray-100: #1f2937;
     --color-gray-200: #374151;
