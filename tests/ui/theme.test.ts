@@ -69,6 +69,8 @@ describe('theme tokens', () => {
       '--color-danger': '#b91c1c',
       '--color-year-a': '#5b6b82',
       '--color-year-b': '#9a6bd8',
+      '--color-payer-0': '#0f9b8e',
+      '--color-payer-1': '#e0661a',
     });
   });
 
@@ -80,6 +82,8 @@ describe('theme tokens', () => {
       '--color-danger': '#dc2626',
       '--color-year-a': '#93a1b7',
       '--color-year-b': '#b491e8',
+      '--color-payer-0': '#2cc3b2',
+      '--color-payer-1': '#f49a4c',
     });
   });
 

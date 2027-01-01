@@ -1,14 +1,17 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type Snapshot, snapshotSchema } from '../../../shared/snapshot.ts';
 import syntheticSnapshot from '../../../tests/fixtures/synthetic-snapshot.json';
-import { monthLabel } from '../../domain/format.ts';
+import { formatAxisEur } from '../../domain/format.ts';
 import type { InsightFilters } from '../../domain/insights.ts';
 import { EMPTY_INSIGHT_FILTERS } from '../../domain/insights.ts';
 import { type Ledger, normalize } from '../../domain/normalize.ts';
 import { es } from '../../i18n/es.ts';
 import { useTagsStore } from '../../state/tagsStore.ts';
+import { stubChartSize } from '../../test-utils/chartSize.ts';
 import { InsightsPage } from './InsightsPage.tsx';
+
+stubChartSize(343, 336);
 
 const TOKEN = 'tSYNTH12345';
 const TODAY = '2026-12-15';
@@ -155,14 +158,75 @@ describe('Pagado por trend per month (D-12)', () => {
     ...container.querySelectorAll<SVGRectElement>('rect[data-payer]'),
   ];
 
-  it('labels the chart with both payer names and the months covered', () => {
+  it('labels the chart with both payer names and the chosen year', () => {
     render(page(ledger));
     const chart = within(card()).getByRole('img');
     expect(chart).toHaveAttribute(
       'aria-label',
-      es.payerChartLabel(['Persona A', 'Persona B'], monthLabel('2026-09'), monthLabel('2026-12')),
+      es.payerChartLabel(['Persona A', 'Persona B'], 2026),
     );
+    expect(chart).toHaveAttribute('aria-label', 'Pagado por mes en 2026: Persona A y Persona B');
     expect(within(card()).getByRole('heading', { name: es.byMonth })).toBeInTheDocument();
+  });
+
+  it('shows the 12 months of the year on the Y axis, Ene at the top, with no compare of its own', () => {
+    render(page(ledger));
+    const labels = [
+      ...card().querySelectorAll('.recharts-yAxis .recharts-cartesian-axis-tick-value'),
+    ].map((node) => node.textContent);
+    expect(labels).toEqual([
+      'ene',
+      'feb',
+      'mar',
+      'abr',
+      'may',
+      'jun',
+      'jul',
+      'ago',
+      'sep',
+      'oct',
+      'nov',
+      'dic',
+    ]);
+    expect(within(card()).queryByRole('combobox')).toBeNull();
+  });
+
+  it('prints whole-euro X ticks in text-sm', () => {
+    render(page(ledger));
+    const ticks = [
+      ...card().querySelectorAll('.recharts-xAxis .recharts-cartesian-axis-tick-value'),
+    ];
+    expect(ticks.length).toBeGreaterThan(0);
+    for (const tick of ticks) {
+      expect(tick).toHaveClass('text-sm');
+      expect(tick.textContent).toMatch(/^\d[\d.]*\s€$/);
+    }
+    expect(ticks.map((tick) => tick.textContent)).toContain(formatAxisEur(0));
+  });
+
+  it('follows the year chosen in Gasto por mes (D-21)', () => {
+    render(
+      page(
+        inline([
+          entry('a', '-40.00', 'mem-a', 'GROCERIES', '2026-10-05'),
+          entry('b', '-30.00', 'mem-b', 'GROCERIES', '2025-03-05'),
+        ]),
+      ),
+    );
+    expect(within(card()).getByRole('img')).toHaveAttribute(
+      'aria-label',
+      es.payerChartLabel(['Persona A', 'Persona B'], 2026),
+    );
+    fireEvent.click(screen.getByRole('button', { name: es.prevYear }));
+    expect(within(card()).getByRole('img')).toHaveAttribute(
+      'aria-label',
+      es.payerChartLabel(['Persona A', 'Persona B'], 2025),
+    );
+    const drawn = [...card().querySelectorAll('rect[data-payer]')].map((rect) =>
+      rect.getAttribute('data-payer-month'),
+    );
+    expect(drawn).toContain('2025-03');
+    expect(drawn.every((month) => month?.startsWith('2025'))).toBe(true);
   });
 
   it('draws one rect per payer per non-zero month, none for a zero month', () => {
@@ -174,17 +238,15 @@ describe('Pagado por trend per month (D-12)', () => {
     expect(drawn.sort()).toEqual(['0@2026-10', '0@2026-12', '1@2026-09', '1@2026-12']);
   });
 
-  it('groups the bars of a month side by side on one baseline instead of stacking them', () => {
+  it('groups the two bars of a month in one row band: same x start, different y', () => {
     const { container } = render(page(ledger));
     const december = payerRects(container).filter(
       (rect) => rect.getAttribute('data-payer-month') === '2026-12',
     );
     expect(december).toHaveLength(2);
     const [first, second] = december;
-    expect(first?.getAttribute('x')).not.toBe(second?.getAttribute('x'));
-    const bottom = (rect?: SVGRectElement) =>
-      Number(rect?.getAttribute('y')) + Number(rect?.getAttribute('height'));
-    expect(bottom(first)).toBeCloseTo(bottom(second), 5);
+    expect(first?.getAttribute('x')).toBe(second?.getAttribute('x'));
+    expect(first?.getAttribute('y')).not.toBe(second?.getAttribute('y'));
   });
 
   it('fades the running month at 0.45 and keeps full months at 1', () => {
