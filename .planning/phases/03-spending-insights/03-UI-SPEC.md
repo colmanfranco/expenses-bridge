@@ -65,8 +65,8 @@ Named size tokens (declared so the scale stays closed; every value in this spec 
 | touch | 44px (`min-h-11`, `min-w-11`) | Minimum hit area of every interactive control: tabs, date boxes, category select, month select, legend chips, ranked-bar rows, top-list rows, stepper arrows, "Ver más", "Ver gastos" |
 | inset | 12px (`px-3`, `p-3`, `gap-3`) | Padding inside stat tiles and date boxes; page-level `space-y-3` between header, tab bar and the tab panel (inherited from `App.tsx`); gap between a row's text block and its figures |
 | pill | 28px (`h-7`) | Legend chip visual height (hit area is `touch`: chip wrapper `py-2 -my-2`, row gap `gap-y-4` so hit areas do not overlap) |
-| chart-month | 240px (`h-60`) | Height of the monthly stacked-bar chart |
-| chart-payer | 160px (`h-40`) | Height of the per-month payer chart |
+| chart-month | 240px (`h-60`) | Height of the monthly stacked-bar chart (superseded by the Phase 03.1 revision) |
+| chart-payer | 160px (`h-40`) | Height of the per-month payer chart (superseded by the Phase 03.1 revision) |
 | axis-y | 64px (`w-16`) | Width of the Y axis of the monthly chart (fits "10.000 €" at 14px) |
 | bar-track | 8px (`h-2`) | Height of a ranked-bar track and its fill |
 | split-bar | 16px (`h-4`) | Height of the "Pagado por" split bar |
@@ -137,7 +137,7 @@ Destructive: not used in this phase (no delete or irreversible action). The exis
 
 Deltas (MoM, YoY, "sobre el promedio") are plain ink with an explicit sign or word, never green or red: more spending is not inherently bad here, and color alone must not carry meaning.
 
-### Dark mode mechanism (D-16, INS-10)
+### Dark mode mechanism (D-16, INS-10) (superseded by the Phase 03.1 revision)
 
 The whole app follows `prefers-color-scheme`; there is no toggle and nothing is stored (D-06). Contract:
 
@@ -190,7 +190,7 @@ In light mode every `--cat-chart` is at least 4.99:1 on white and 4.78:1 on `#f9
 
 - Declared in `index.css` beside each `[data-cat="…"] { --cat }` rule (`--cat-chart: var(--cat)`), plus a dark-media block with the dark column. A series is drawn with `fill="var(--cat-chart)"` on an element that carries `data-cat={paletteId}`; class names are never assembled from data (the 02-UI-SPEC rule).
 - **Sin categoría** is not a palette id and is never a solid grey (it would be confused with `stone` and `charcoal`). It is a diagonal hatch: 45-degree stripes, 2px stroke on a 6px pitch, stripe color `gray-500` (`#6b7280` light 4.8:1, `#9ca3af` dark 7.0:1) over the `gray-100` fill. In SVG it is one `<pattern>`; in HTML bars and swatches the same look is `repeating-linear-gradient(45deg, <stripe> 0 2px, transparent 2px 6px)`. Its label is always shown as text (D-09).
-- **Payers** (Pagado por) are not colors, so they cannot clash with categories: payer 1 is solid `gray-900` (ink), payer 2 is the same ink as a 45-degree hatch on `gray-100`, payer 3 is solid `gray-500`, payer 4 is hatched `gray-500`, then the four styles repeat. A person is always identified by name text next to the swatch.
+- **Payers** (superseded by the Phase 03.1 revision) (Pagado por) are not colors, so they cannot clash with categories: payer 1 is solid `gray-900` (ink), payer 2 is the same ink as a 45-degree hatch on `gray-100`, payer 3 is solid `gray-500`, payer 4 is hatched `gray-500`, then the four styles repeat. A person is always identified by name text next to the swatch.
 - Chart furniture: grid lines `gray-200`, axis and tick text `gray-600`, 1px separator between stacked segments in the `surface` color, current-month cursor band `gray-100`. Tooltip: `bg-surface border border-gray-300 rounded-lg p-3`, 14px text.
 
 ---
@@ -460,6 +460,62 @@ Prose-owned verification notes (not shape-rooted element states, so outside the 
 | Third-party | none | not applicable, no third-party registries declared and no `components.json` |
 
 The only new dependency is the npm package Recharts 3.11.3 (with `react-is` 19.3.1 pinned), both listed in CLAUDE.md's verified stack; it is not a registry block. It goes through the Phase 1 package-legitimacy gate when installed.
+
+---
+
+## Phase 03.1 revision (2027-01-01)
+
+Supersedes the marked rows and headings above; everything not named here stays as written. Decisions D-xx refer to `03.1-CONTEXT.md`. Values are those built in plans 03.1-01 to 03.1-07.
+
+### Sizes and spacing (D-11, D-20, D-21, D-22, D-26)
+
+| Token | Value | Replaces | Usage |
+|-------|-------|----------|-------|
+| chart-year | 432px (`h-108`: 12 rows x 36px) | chart-month 240px | Gasto por mes, one row per month of the chosen year, Ene at the top |
+| chart-payer-year | 336px (`h-84`: 12 rows x 28px) | chart-payer 160px | Per-month payer chart of the chosen year, one 10px bar per payer in each row band |
+| pie-month | 160px (`size-40`, outer radius 76) | none | Category pie in the month sheet |
+| pie-payer | 112px (`size-28`) | the split bar (16px) | Pagado por pie beside its legend |
+| slider-thumb | 28px (`size-7`) on a 44px tall track row | none | Two-handle Importe slider; the row keeps the `touch` hit area |
+| theme-button | 44px (`min-h-11 min-w-11`) | none | Icon-only theme button in the header |
+
+All are accepted off-scale chart or control dimensions, named and bounded here like the tokens above; spacing between elements stays on the scale.
+
+### Colors (D-19, D-22, D-26)
+
+`--color-year-a`, `--color-year-b`, `--color-payer-0` and `--color-payer-1` live in `@theme static` (light) and in the dark token rule. Contrast is against the surface (`#ffffff` light, `#111827` dark). ΔE is CIE76 to the nearest category chart colour of the same theme.
+
+| Token | Light | Light contrast | Light nearest category (ΔE) | Dark | Dark contrast | Dark nearest category (ΔE) |
+|-------|-------|----------------|-----------------------------|------|---------------|----------------------------|
+| year-a (main year) | `#5b6b82` | 5.43:1 | cyan, 17.9 | `#93a1b7` | 6.78:1 | charcoal, 12.3 |
+| year-b (compare year) | `#9a6bd8` | 3.84:1 | fuchsia, 28.7 | `#b491e8` | 6.89:1 | violet, 15.7 |
+| payer-0 (member 1) | `#0f9b8e` | 3.44:1 | teal, 15.1 | `#2cc3b2` | 8.07:1 | teal, 25.4 |
+| payer-1 (member 2) | `#e0661a` | 3.45:1 | orange, 14.3 | `#f49a4c` | 8.09:1 | amber, 22.6 |
+
+- Every nearest-category distance is above the palette's own closest pair (light 12.6, dark 9.95), so no year or payer colour reads as a category colour.
+- Pair distances: payer pair 102.1 light / 88.8 dark; year pair 54.5 light / 40.2 dark.
+- Payer colour follows the tricount member by order (index 0 payer-0, index 1 payer-1), never the amount order. A third member and the unknown payer "—" use `gray-500`. The name is always printed next to the swatch.
+- The "Payers" bullet under "Chart colors" (ink / hatch styles) is superseded by this rule.
+
+### Typography (D-15, D-26)
+
+Still 4 sizes and 2 weights; nothing below 14px. Year-chart bar end labels are 16px (`text-base`) with a single year and 14px (`text-sm`) in compare mode; the pie slice readout line is 14px; the payer chart X ticks are 14px.
+
+### Components
+
+- **Bottom filter sheet (D-01, D-02, D-03).** Gastos and Resumen open one shared `bottom` Sheet titled Filtros from an icon button with a count badge. Fields in order: Categoría, Desde / Hasta, Importe (a fieldset with legend Importe). The Categoría and Período labels are not shown; the fields carry their own accessible names. Aplicar is a submit button in the sticky footer; closing discards the draft. It opens over the month sheet too (nested dialog) and Aplicar / Cerrar return to it.
+- **Amount slider (D-05 to D-08).** Two native range inputs over a non-linear stop ladder, ends rounded out to whole euros, the two numbers above the track update while dragging, both thumbs at the ends means the filter is off, thumb 28px on a 44px track row.
+- **Year chart (D-11 to D-18, D-24).** A horizontal one-colour bar per month of the chosen year (`fill-year-a`), Ene at the top, whole-euro end labels, running month at 0.45 opacity. Year stepper arrows (44px) limited to data years; `Comparar con` adds grouped `fill-year-b` bars, a key row and a `sin gastos` marker; each row with data is a keyboard button (Tab, Enter or Space) that opens the month sheet, and in compare mode the compare bar opens the compare year's month.
+- **Month pie (D-20).** `pie-month` above the unchanged category list, one slice per row in palette colours, Sin categoría hatched; a tap or hover names category, amount and percentage in a polite live line under the pie and outlines the slice 2px in `gray-900`.
+- **Payer pie (D-19, D-20, D-21).** `pie-payer` beside a legend with colour swatch, name, amount and share; below it the horizontal per-month payer chart `chart-payer-year`, following the year picked in Gasto por mes.
+
+### Theme (D-22, D-23, D-26)
+
+Replaces "Dark mode mechanism (D-16, INS-10)".
+
+- **Mechanism.** `data-theme="light"` or `data-theme="dark"` on `<html>` forces a mode; no attribute follows `prefers-color-scheme`. `:root[data-theme="light"]` sets `color-scheme: light`; the dark media block is scoped to `:root:not([data-theme="light"])`; `:root[data-theme="dark"]` repeats the same dark tokens (including year, payer and the 20 dark category shades) with `color-scheme: dark`. `tests/ui/theme.test.ts` fails if the two dark copies drift. `@custom-variant dark` makes `dark:` utilities (sheet backdrop, stale banner) follow the forced mode.
+- **Button.** An icon-only 44px button in the shared header right after Actualizar cycles Sistema, Claro, Oscuro, Sistema. The icon shows the current mode (monitor, sun, moon) and the accessible name says it in words: "Tema: sistema. Cambiar a claro".
+- **Storage.** The choice is saved on the device under `eb:theme` ('light' or 'dark'; Sistema removes the key). A missing or unknown value reads as Sistema.
+- **No flash.** A classic inline script in `index.html` head, before the module script, reads `eb:theme` in a try / catch and sets `data-theme` only for the exact strings 'light' and 'dark'.
 
 ---
 

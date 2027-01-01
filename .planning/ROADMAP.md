@@ -284,4 +284,4 @@ Plans:
 **Source phase:** 03
 **Deferred at:** 2027-01-01 during /gsd-verify-work 03 session completion
 **Follow-ups:**
-- [ ] Test 3: pass, the only issue is that I would like a button to toggle to dark or light mode (button with an icon only) (deferred 2027-01-01)
+- [x] Test 3: pass, the only issue is that I would like a button to toggle to dark or light mode (button with an icon only) (deferred 2027-01-01) (closed by Phase 03.1, D-22)
