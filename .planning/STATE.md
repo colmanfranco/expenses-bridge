@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 current_phase: "03.1"
 current_phase_name: Insights refinements
 status: executing
-stopped_at: Completed 03.1-02-PLAN.md
-last_updated: "2027-01-01T15:59:41.669Z"
+stopped_at: Completed 03.1-03-PLAN.md
+last_updated: "2027-01-01T16:05:25.077Z"
 last_activity: 2027-01-01
 last_activity_desc: Phase 03.1 execution started
-state_head: bca1d33b5ac33f063838dcc4c57b24e316bca44c
+state_head: 4bf284446b295875bcc21fd5407e6fb19a24b240
 progress:
   total_phases: 6
   completed_phases: 4
   total_plans: 60
-  completed_plans: 55
-  percent: 71
+  completed_plans: 56
+  percent: 74
 ---
 
 # Project State
@@ -28,11 +28,11 @@ See: .planning/PROJECT.md (updated 2027-01-01)
 ## Current Position
 
 Phase: 03.1 (Insights refinements) — EXECUTING
-Plan: 3 of 7
+Plan: 4 of 7
 Status: In progress
 Last activity: 2027-01-01 — Phase 03.1 execution started
 
-Progress: [███████░░░] 71%
+Progress: [███████░░░] 74%
 
 ## Performance Metrics
 
@@ -114,6 +114,7 @@ Progress: [███████░░░] 71%
 | Phase 03 P11 | 2 min | 2 tasks | 8 files |
 | Phase 03.1 P01 | 12 min | 3 tasks | 13 files |
 | Phase 03.1 P02 | 10 min | 2 tasks | 11 files |
+| Phase 03.1 P03 | 10 min | 2 tasks | 15 files |
 
 ## Accumulated Context
 
@@ -202,6 +203,8 @@ Recent decisions affecting current work:
 - [Phase 03.1]: 03.1-01: FilterSheet draft is useState seeded at mount (parent mounts the sheet only while open), so no effect hook and no re-base logic
 - [Phase 03.1]: AmountRangeField handles the zero-stop and one-stop cases itself (nothing / amount plus note), so callers always pass stops
 - [Phase 03.1]: Amount slider thumb stacking flips at low > last/2 so handles parked at the top stay separable
+- [Phase 03.1]: 03.1-03: Resumen shares the Gastos filter button and sheet; applied filters live in Shell, the draft in the sheet and is discarded on close
+- [Phase 03.1]: 03.1-03: the Resumen applied-filters line shows only while a filter is applied (the Mostrando line is gone); the toolbar stays on an empty result
 
 ### Pending Todos
 
@@ -247,6 +250,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2027-01-01T15:59:41.420Z
-Stopped at: Completed 03.1-02-PLAN.md
+Last session: 2027-01-01T16:05:24.848Z
+Stopped at: Completed 03.1-03-PLAN.md
 Resume file: None
