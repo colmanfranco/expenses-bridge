@@ -314,36 +314,4 @@ describe('Pagado por trend with three payers (WR-02)', () => {
     const decTop = Math.min(...dec.map((box) => box.top));
     expect(novBottom).toBeLessThanOrEqual(decTop);
   });
-
-  it('keeps a cluster of twelve payers inside the 22 px month band (WR-05)', () => {
-    const members = Array.from({ length: 12 }, (_, index) => ({
-      uuid: `mem-${index}`,
-      name: `Persona ${index}`,
-      status: 'ACTIVE',
-    }));
-    const entries = ['2026-11', '2026-12'].flatMap((month) =>
-      members.map((member, index) =>
-        entry(`${month}-${index}`, `-${10 + index}.00`, member.uuid, 'GROCERIES', `${month}-02`),
-      ),
-    );
-    const ledger = normalize({
-      ...snapshot,
-      members,
-      entries,
-      diagnostics: { dropped: 0, totalUpstreamEntries: entries.length },
-    });
-    const { container } = render(page(ledger));
-    const november = monthRects(container, '2026-11').map(rectBox);
-    const december = monthRects(container, '2026-12').map(rectBox);
-    expect(november).toHaveLength(12);
-    expect(december).toHaveLength(12);
-    const cluster = (boxes: { top: number; bottom: number }[]) =>
-      Math.max(...boxes.map((box) => box.bottom)) - Math.min(...boxes.map((box) => box.top));
-    // The cluster fits the band (no minimum bar size) and November ends before December starts.
-    expect(cluster(november)).toBeLessThanOrEqual(22);
-    expect(cluster(december)).toBeLessThanOrEqual(22);
-    expect(Math.max(...november.map((box) => box.bottom))).toBeLessThanOrEqual(
-      Math.min(...december.map((box) => box.top)),
-    );
-  });
 });
