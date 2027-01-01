@@ -19,6 +19,7 @@ import {
   topMonths,
   topNames,
   yearOverYear,
+  yearSlots,
 } from '../../src/domain/insights.ts';
 import { nameKey } from '../../src/domain/names.ts';
 
@@ -721,5 +722,29 @@ describe('drills and year over year carry the amount range (D-10)', () => {
     );
     expect(countedRows(rows, f)).toEqual(expected);
     expect(summarize(countedRows(rows, f)).totalMinor).toBe(5000);
+  });
+});
+
+describe('yearSlots (D-12)', () => {
+  const axis = buildMonths(ledger, EMPTY_INSIGHT_FILTERS, TODAY);
+
+  it('always returns the 12 months Jan-Dec of the year, in order', () => {
+    const slots = yearSlots(axis, 2025);
+    expect(slots.map((slot) => slot.month)).toEqual(
+      Array.from({ length: 12 }, (_, index) => `2025-${String(index + 1).padStart(2, '0')}`),
+    );
+    expect(yearSlots([], 2031)).toHaveLength(12);
+  });
+
+  it('carries the axis bucket for a month on the axis and null for every other month', () => {
+    const slots = yearSlots(axis, 2025);
+    expect(slots[0]?.bucket?.totalMinor).toBe(1000);
+    expect(slots[1]?.bucket?.totalMinor).toBe(0);
+    expect(slots[2]?.bucket?.totalMinor).toBe(3000);
+    expect(slots.slice(3).every((slot) => slot.bucket === null)).toBe(true);
+  });
+
+  it('gives a year the axis does not reach twelve empty slots', () => {
+    expect(yearSlots(axis, 2024).every((slot) => slot.bucket === null)).toBe(true);
   });
 });
