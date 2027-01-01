@@ -20,12 +20,14 @@ const swatchClass = (index: 0 | 1 | null) =>
 const fillClass = (index: 0 | 1 | null) => (index === null ? 'fill-gray-500' : FILL_CLASSES[index]);
 
 // A month band in the 336 px chart leaves about 22 px for its grouped bars. Two payers keep the
-// original 10 px bars (2 * 10 + 2 gap = 22); more payers shrink the bars so a cluster never spills
-// into the neighbouring month (WR-02).
-const BAR_GAP = 2;
+// original 10 px bars with a 2 px gap (2 * 10 + 2 = 22). More payers shrink the bars so a cluster
+// never spills into the neighbouring month (WR-02); from seven payers the 2 px gaps alone would eat
+// the band, so the gap drops to 0 and the bars share the band equally (WR-05). The bar size has no
+// minimum, so the cluster is always exactly as tall as the band or shorter.
 const CLUSTER_HEIGHT = 22;
+const barGap = (count: number) => (count > 6 ? 0 : 2);
 const payerBarSize = (count: number) =>
-  Math.max(2, Math.min(10, Math.floor((CLUSTER_HEIGHT - BAR_GAP * (count - 1)) / count)));
+  Math.min(10, (CLUSTER_HEIGHT - barGap(count) * (count - 1)) / count);
 
 type Segment = { x?: number; y?: number; width?: number; height?: number };
 
@@ -153,7 +155,7 @@ export function PayerCard({
               height={336}
               data={rows}
               accessibilityLayer={false}
-              barGap={BAR_GAP}
+              barGap={barGap(payers.length)}
               margin={{ top: 0, right: 16, bottom: 0, left: 0 }}
             >
               <CartesianGrid horizontal={false} stroke="var(--color-gray-200)" />
